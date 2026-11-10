@@ -1,0 +1,38 @@
+# XcodeGen spec — the source of truth for the Xcode project. Never hand-edit Terpy.xcodeproj
+# (it is gitignored and regenerated with `xcodegen generate`). See TERPY_MASTER_PROMPT.md §5.1, §8/§9.
+name: Terpy
+options:
+  bundleIdPrefix: com.terpy
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  minimumXcodeGenVersion: "2.38.0"
+
+packages:
+  TerpyKit:
+    path: Packages/TerpyKit
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: ""           # free Apple ID: sideload tools re-sign; left blank for CI (no signing)
+    CODE_SIGNING_ALLOWED: NO       # CI builds unsigned; Sideloadly/SideStore sign on the owner's side
+
+targets:
+  Terpy:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    dependencies:
+      - package: TerpyKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app
+        MARKETING_VERSION: "0.0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Terpy connects to your own Puffco over Bluetooth to control heat, lighting and profiles."
+        TARGETED_DEVICE_FAMILY: "1"   # iPhone
