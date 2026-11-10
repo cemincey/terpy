@@ -239,7 +239,7 @@ public actor DeviceSession {
             var p = Pending(continuation: cont, opcode: op, context: context, timeoutTask: nil)
             p.timeoutTask = Task {
                 do { try await clock.sleep(seconds: timeoutS) } catch { return }
-                await self.expire(seq: s)
+                self.expire(seq: s)
             }
             pending[s] = p
             let bytes = frame.bytes
@@ -277,7 +277,7 @@ public actor DeviceSession {
         guard pumpTask == nil else { return }
         let stream = transport.events
         pumpTask = Task {
-            for await event in stream { await self.handle(event) }
+            for await event in stream { self.handle(event) }
         }
     }
 

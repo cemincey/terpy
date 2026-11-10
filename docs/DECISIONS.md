@@ -13,3 +13,19 @@ Append-only log of choices, with date and why. The locked decisions D1–D8 live
 
 ## 2026-11-10 — No web version
 - **Terpy stays a sideloaded native iOS app only** (owner, 2026-11-10). A web/Web-Bluetooth copy (e.g. a Cloudflare Worker like MinceWare) was proposed and dropped by the owner. _Why:_ focus on the app. _Alternatives considered:_ read-only Web BLE twin in TypeScript; TerpyKit compiled to WebAssembly.
+
+## 2026-11-10 — M1 protocol core + MockPuffco
+- **SHA-256 is a small pure-Swift implementation** (`Protocol/Auth.swift`), not swift-crypto. _Why:_ TerpyKit stays Foundation-only with zero dependencies; swift-crypto drags BoringSSL into the Windows build. Verified against the NIST FIPS 180-4 vectors (empty, "abc", 448-bit, 1 M × "a") plus .NET-computed vectors for the unlock token. _Alternatives:_ swift-crypto (§5.2's first choice); CryptoKit (Apple-only). The app may swap in CryptoKit later; results are identical.
+- **Golden vectors are hand-built from the documented frame layouts** (research 02 §3.5 and 03 §A.4), written field by field in the tests. _Why:_ the research has no captured hex frames. Real Proxy captures go into `PROTOCOL_NOTES.md` at M3 and become extra vectors.
+- **Fixture key = bytes 00…0f.** The unlock-token vector's expected value was computed independently with .NET SHA-256. The real key never enters git, chat or docs.
+- **Secret name `PUFFCO_ACCESS_KEY`** (per spec §9.3 and §12.3); `Config/Secrets.example.xcconfig` said `PUFFCO_LORAX_KEY` and was corrected. **The key is stored as hex (`PUFFCO_ACCESS_KEY_HEX`), not base64.** _Why:_ base64 can contain `//`, which starts a comment in `.xcconfig`. `scripts/extract-protocol-constants.ps1` is written but not run; the owner runs it before M3.
+- **Request timeout 2 s** (§5.3) rather than 3 s (§6.3); ≤ 2 retries for idempotent opcodes only (readShort/statShort/read/stat/limits). Writes, mode commands and heat start never auto-retry.
+- **Queue = one request in flight, FIFO, plus a high-priority lane** used by Stop, Start, Boost and Unlock. _Why:_ "keep heat writes on a high-priority lane" (research 02 §9). Stop still waits for the in-flight request (≤ 2 s worst case); bypassing the queue would break the one-in-flight rule.
+- **Mode commands are a closed enum** (`ModeCommand`: 0, 1, 2, 5, 7, 8, 9). Factory test 10 and bonding 11 cannot be expressed. Raw `writeShort` to `/p/app/mc` is refused, and start requires a `UserHeatRequest`.
+- **Hard-block check normalises the path** (case, duplicate slashes, trailing slash) before matching `/p/app/facr`, `/p/htr/tun/*`, `/p/htn/*`.
+- **Write guard decodes the bytes and checks them**: temperatures stay inside the user limits and below 600 °F (0.05 °F margin, because float32 puts 600 °F at 599.9999 °F); times need a proven unit and 15–120 s; boost ≤ +40 °F / 60 s; `/p/app/tmpo` ≤ ±60 °F; charge limit 50–100 %. UI-side values are clamped first (`clampTemperatureF`/`clampTimeS`), and NaN/∞ are rejected.
+- **Emergency stop is automatic inside `DeviceSession.ingest`** (stop only, never start): ≥ 600 °F, no temperature > 4 s while heating, or target > min(590, user max) + 5 °F; at most once per 3 s.
+- **Time reads fall back to float32 seconds** when the unit isn't learned (current-firmware encoding per report 02). Time writes still require a proven unit.
+- **Watch ACKs are sent one per event frame** through the queue (no 30 ms batching yet). Revisit at M3 if the Proxy's push rate makes this chatty.
+- **MockPuffco's thermal model is a tuned guess** (heat τ 6 s, cool τ 25 s, draw −18 °C/s at intensity 1, ready band 3 °C, 3 s fade, cooldown ends < 150 °C) and uses the modern float32 encodings. It is not device truth; calibrate it against Proxy captures at M3/M4.
+- **Operating-state values are research 03's best guess** (§13 #4); unknown raw values are kept as `.unknown(raw)` and block Start.
