@@ -1,0 +1,353 @@
+import SwiftUI
+
+/// Onboarding (§7.1): welcome → theme (live preview) → Bluetooth explainer → scan list.
+/// M2 is UI only: the scan list is a mock and tapping a device opens Demo mode. Real scanning,
+/// claiming and the Bluetooth permission prompt arrive in M3.
+struct OnboardingView: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+            Group {
+                switch model.onboardingStep {
+                case .welcome: WelcomeStep()
+                case .theme: ThemeStep()
+                case .bluetooth: BluetoothStep()
+                case .scan: ScanStep()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background { ThemedBackdrop(animated: !model.screenshotMode).ignoresSafeArea() }
+    }
+
+    private var topBar: some View {
+        let steps = OnboardingStep.allCases
+        let index = steps.firstIndex(of: model.onboardingStep) ?? 0
+        return HStack {
+            Button {
+                withAnimation(theme.spring) { model.onboardingStep = steps[max(index - 1, 0)] }
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.body.weight(.bold))
+                    .foregroundStyle(theme.palette.textPrimary)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .opacity(index == 0 ? 0 : 1)
+            .disabled(index == 0)
+            .accessibilityLabel("Back")
+            Spacer()
+            HStack(spacing: 6) {
+                ForEach(0..<steps.count, id: \.self) { i in
+                    Capsule()
+                        .fill(i == index ? theme.palette.accentText : theme.palette.track)
+                        .frame(width: i == index ? 22 : 8, height: 8)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Step \(index + 1) of \(steps.count)")
+            Spacer()
+            Color.clear.frame(width: 44, height: 44)
+        }
+        .padding(.horizontal, 12)
+    }
+}
+
+/// Shared layout for an onboarding step: content on top, actions pinned at the bottom.
+private struct StepLayout<Content: View, Actions: View>: View {
+    var id: String
+    @ViewBuilder var content: () -> Content
+    @ViewBuilder var actions: () -> Actions
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18, content: content)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.hidden)
+            VStack(spacing: 12, content: actions)
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .padding(.bottom, 12)
+        }
+        .accessibilityIdentifier("screen.\(id)")
+    }
+}
+
+private struct WelcomeStep: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let p = theme.palette
+        StepLayout(id: "welcome") {
+            Spacer(minLength: 40)
+            TerpyMark(size: 132)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+            TScreenHeader(title: "Terpy", subtitle: nil)
+            Text("Full, local control of your own Puffco. No account, no cloud, no feed.")
+                .font(theme.type.title)
+                .foregroundStyle(p.textPrimary)
+            VStack(alignment: .leading, spacing: 12) {
+                bullet("flame.fill", "Heat, presets and live temperature")
+                bullet("lightbulb.max.fill", "Lighting for every heat phase")
+                bullet("trophy.fill", "1v1 technique faceoffs against local bots")
+            }
+            .padding(.top, 4)
+        } actions: {
+            TButton("Get started", kind: .primary, fullWidth: true) {
+                withAnimation(theme.spring) { model.onboardingStep = .theme }
+            }
+            .accessibilityIdentifier("onboarding.start")
+            TButton("Try Demo mode", systemImage: "play.circle", fullWidth: true) {
+                model.finishOnboarding(demo: true)
+            }
+        }
+    }
+
+    private func bullet(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.body.weight(theme.symbolWeight))
+                .foregroundStyle(theme.palette.accentText)
+                .frame(width: 28)
+            Text(text)
+                .font(theme.type.body)
+                .foregroundStyle(theme.palette.textPrimary)
+        }
+    }
+}
+
+/// Procedural app mark (no stock art): a ring that fills with the heat gradient.
+struct TerpyMark: View {
+    @Environment(\.theme) private var theme
+    var size: CGFloat
+
+    var body: some View {
+        let p = theme.palette
+        ZStack {
+            Circle()
+                .fill(p.surface)
+                .themedSurface(.circle)
+            Circle()
+                .trim(from: 0, to: 0.72)
+                .stroke(AngularGradient(colors: p.heatStops, center: .center),
+                        style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
+                .rotationEffect(.degrees(126))
+                .padding(size * 0.16)
+            Image(systemName: "drop.fill")
+                .font(.system(size: size * 0.26, weight: .semibold))
+                .foregroundStyle(p.accentText)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct ThemeStep: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        StepLayout(id: "themes") {
+            TScreenHeader(title: "Pick a look", subtitle: "You can change it any time in Settings.")
+            ForEach(ThemeID.allCases) { id in
+                ThemePreviewTile(id: id, selected: id == model.themeID) {
+                    model.setTheme(id)
+                }
+            }
+        } actions: {
+            TButton("Continue", kind: .primary, fullWidth: true) {
+                withAnimation(theme.spring) { model.onboardingStep = .bluetooth }
+            }
+            .accessibilityIdentifier("onboarding.themeContinue")
+        }
+    }
+}
+
+/// A live, self-themed miniature of Home for one theme.
+struct ThemePreviewTile: View {
+    @Environment(\.theme) private var current
+    var id: ThemeID
+    var selected: Bool
+    var action: () -> Void
+
+    var body: some View {
+        let theme = Theme.make(id, ThemeContext(dark: id == .tagged ? true : current.isDark,
+                                                reduceTransparency: current.reduceTransparency,
+                                                reduceMotion: true))
+        Button(action: action) {
+            HStack(spacing: 14) {
+                TDial(heaterF: 548, targetF: 565, phase: .active, progress: 0.7, timeRemaining: 24,
+                      boostCount: 1, profileColor: theme.palette.accent, animated: false, diameter: 290)
+                    .scaleEffect(104.0 / 290.0)
+                    .frame(width: 104, height: 104)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(id.displayName)
+                        .font(theme.type.title)
+                        .foregroundStyle(theme.palette.textPrimary)
+                    Text(id.tagline)
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    TBadge(selected ? "Selected" : (id.supportsLight ? "Light + dark" : "Dark only"),
+                           systemImage: selected ? "checkmark.circle.fill" : "circle.lefthalf.filled",
+                           tone: selected ? .accent : .neutral)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .background {
+                ThemedBackdrop(animated: false)
+                    .clipShape(RoundedRectangle(cornerRadius: theme.shape.cardRadius, style: .continuous))
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: theme.shape.cardRadius, style: .continuous)
+                    .stroke(selected ? current.palette.accentText : current.palette.stroke,
+                            lineWidth: selected ? 3 : 1)
+            )
+            .environment(\.theme, theme)
+            .environment(\.colorScheme, theme.colorScheme)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(id.displayName) theme. \(id.tagline)")
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .accessibilityIdentifier("themeTile.\(id.rawValue)")
+    }
+}
+
+private struct BluetoothStep: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let p = theme.palette
+        StepLayout(id: "bluetooth") {
+            Spacer(minLength: 40)
+            Image(systemName: "dot.radiowaves.left.and.right")
+                .font(.system(size: 64, weight: theme.symbolWeight))
+                .foregroundStyle(p.accentText)
+                .frame(width: 132, height: 132)
+                .themedSurface(.circle)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+                .accessibilityHidden(true)
+            TScreenHeader(title: "Bluetooth", subtitle: nil)
+            Text("Terpy uses Bluetooth only to talk to the Puffco you claim; nothing else nearby can be controlled.")
+                .font(theme.type.title)
+                .foregroundStyle(p.textPrimary)
+            TCard {
+                Label("Everything stays on this phone.", systemImage: "lock.fill")
+                Label("Heat never starts without your tap.", systemImage: "hand.tap.fill")
+            }
+            .font(theme.type.callout)
+            .foregroundStyle(p.textPrimary)
+        } actions: {
+            TButton("Continue", kind: .primary, fullWidth: true) {
+                withAnimation(theme.spring) { model.onboardingStep = .scan }
+            }
+            TButton("Not now, use Demo mode", fullWidth: true) {
+                model.finishOnboarding(demo: true)
+            }
+        }
+    }
+}
+
+private struct ScanStep: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    struct Sample: Identifiable {
+        var id: String { name }
+        var name: String
+        var model: String
+        var rssi: Int
+        var untested: Bool
+    }
+
+    static let samples = [
+        Sample(name: "Proxy", model: "Puffco Proxy", rssi: -48, untested: false),
+        Sample(name: "Peak Pro", model: "Puffco Peak Pro", rssi: -71, untested: true),
+    ]
+
+    var body: some View {
+        let p = theme.palette
+        StepLayout(id: "scan") {
+            TScreenHeader(title: "Nearby devices", subtitle: "Sample list. Real scanning arrives with Bluetooth pairing.")
+            HStack(spacing: 10) {
+                ProgressView().tint(p.accentText)
+                Text("Scanning for Puffco devices…")
+                    .font(theme.type.callout)
+                    .foregroundStyle(p.textSecondary)
+            }
+            ForEach(Self.samples) { sample in
+                Button {
+                    model.finishOnboarding(demo: true)
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "flame.circle.fill")
+                            .font(.system(size: 30, weight: theme.symbolWeight))
+                            .foregroundStyle(p.accentText)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(sample.name)
+                                .font(theme.type.headline)
+                                .foregroundStyle(p.textPrimary)
+                            Text(sample.model)
+                                .font(theme.type.caption)
+                                .foregroundStyle(p.textSecondary)
+                            if sample.untested {
+                                TBadge("Untested on hardware", systemImage: "exclamationmark.triangle.fill", tone: .warning)
+                            }
+                        }
+                        Spacer()
+                        SignalBars(rssi: sample.rssi)
+                    }
+                    .padding(16)
+                    .themedSurface(.card, stickerShadow: p.accent2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Sample device. Opens Demo mode.")
+            }
+        } actions: {
+            TButton("Use Demo mode", systemImage: "play.circle", kind: .primary, fullWidth: true) {
+                model.finishOnboarding(demo: true)
+            }
+            .accessibilityIdentifier("onboarding.demo")
+        }
+    }
+}
+
+/// Signal strength as bars + dBm text (never bars alone).
+struct SignalBars: View {
+    @Environment(\.theme) private var theme
+    var rssi: Int
+
+    var body: some View {
+        let bars = rssi > -55 ? 4 : (rssi > -65 ? 3 : (rssi > -75 ? 2 : 1))
+        VStack(alignment: .trailing, spacing: 4) {
+            HStack(alignment: .bottom, spacing: 3) {
+                ForEach(0..<4, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(i < bars ? theme.palette.textPrimary : theme.palette.track)
+                        .frame(width: 5, height: CGFloat(6 + i * 4))
+                }
+            }
+            Text("\(rssi) dBm")
+                .font(theme.type.caption)
+                .foregroundStyle(theme.palette.textSecondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Signal \(bars) of 4, \(rssi) dBm")
+    }
+}

@@ -1,0 +1,96 @@
+import SwiftUI
+
+enum AppTab: String, CaseIterable, Identifiable, Sendable {
+    case home, heat, lights, faceoff, settings
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .heat: "Heat"
+        case .lights: "Lights"
+        case .faceoff: "1v1"
+        case .settings: "Settings"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .home: "house.fill"
+        case .heat: "flame.fill"
+        case .lights: "lightbulb.max.fill"
+        case .faceoff: "trophy.fill"
+        case .settings: "gearshape.fill"
+        }
+    }
+}
+
+/// Themed bottom tab bar. Selected state = accent icon/text + a shape cue (glass pill, inset
+/// clay well, or Tagged spray stroke) so it never relies on color alone.
+struct TTabBar: View {
+    @Environment(\.theme) private var theme
+    @Binding var selection: AppTab
+    @Namespace private var ns
+
+    init(selection: Binding<AppTab>) {
+        self._selection = selection
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(AppTab.allCases) { tab in
+                item(tab)
+            }
+        }
+        .padding(6)
+        .themedSurface(theme.surface == .sticker ? .control : .capsule, stickerShadow: theme.palette.accent2)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 4)
+    }
+
+    private func item(_ tab: AppTab) -> some View {
+        let p = theme.palette
+        let selected = tab == selection
+        return Button {
+            guard tab != selection else { return }
+            withAnimation(theme.spring) { selection = tab }
+            Haptics.selection()
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: tab.symbol)
+                    .font(.system(size: 19, weight: selected ? .bold : theme.symbolWeight))
+                Text(tab.title)
+                    .font(theme.type.caption.weight(selected ? .bold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(selected ? p.accentText : p.textSecondary)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background {
+                if selected { selectionCue.matchedGeometryEffect(id: "tab", in: ns) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .accessibilityIdentifier("tab.\(tab.rawValue)")
+    }
+
+    @ViewBuilder private var selectionCue: some View {
+        let p = theme.palette
+        switch theme.surface {
+        case .glass:
+            Capsule().fill(p.accent.opacity(theme.isDark ? 0.18 : 0.16))
+                .overlay(Capsule().stroke(p.accentText.opacity(0.5), lineWidth: 1))
+        case .clay:
+            Capsule().fill(p.surface).themedSurface(.capsule, state: .pressed)
+        case .sticker:
+            SprayStroke(color: p.accent2, seed: 7)
+                .frame(height: 22)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .offset(y: 4)
+        }
+    }
+}
