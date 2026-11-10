@@ -105,6 +105,7 @@ struct Theme: Sendable {
     var reduceTransparency: Bool
     var increaseContrast: Bool
     var reduceMotion: Bool
+    var context: ThemeContext         // inputs this theme was resolved from
 
     var colorScheme: ColorScheme { isDark ? .dark : .light }
 }
@@ -130,6 +131,16 @@ extension Theme {
 
     /// Spring for this theme's interactions (honors Reduce Motion).
     var spring: Animation { motion.spring }
+
+    /// Same theme with Dynamic Type capped at `limit`. Needed because Tagged's bundled fonts are
+    /// scaled when the theme is resolved, so `.dynamicTypeSize(...)` alone doesn't shrink them.
+    @MainActor
+    func cappingDynamicType(at limit: DynamicTypeSize) -> Theme {
+        guard context.dynamicType > limit else { return self }
+        var c = context
+        c.dynamicType = limit
+        return Theme.make(id, c)
+    }
 }
 
 // MARK: - Environment

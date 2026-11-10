@@ -27,6 +27,7 @@ struct HomeView: View {
                 onAdjust: { demo.targetF = $0 },
                 onLongPress: { editProfile = true }
             )
+            .environment(\.theme, theme.cappingDynamicType(at: .xLarge))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
 
