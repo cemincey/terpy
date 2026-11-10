@@ -32,6 +32,7 @@ struct TDial: View {
             }
         }
         .frame(width: diameter, height: diameter)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)   // fixed-size graphic; VoiceOver reads the full value
         .contentShape(Circle())
         .onLongPressGesture(minimumDuration: 0.45) {
             Haptics.tick(theme)

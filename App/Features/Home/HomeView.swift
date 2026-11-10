@@ -4,6 +4,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicType
     @State var showProfiles = false
     @State var editProfile = false
 
@@ -39,7 +40,6 @@ struct HomeView: View {
                             TButton(profile.name, kind: .chip, isSelected: profile.id == demo.activeProfileID) {
                                 demo.selectProfile(profile.id)
                             }
-                            .disabled(demo.phase.isRunning)
                         }
                     }
                     .padding(.vertical, 8)
@@ -47,6 +47,11 @@ struct HomeView: View {
                     .padding(.trailing, 8)
                 }
                 .scrollIndicators(.hidden)
+                if demo.phase.isRunning {
+                    Text("Stop the cycle to switch presets.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                }
             }
 
             NavigationLink {
@@ -80,12 +85,14 @@ struct HomeView: View {
                 }
             }
         } else if demo.phase.isRunning && demo.phase != .cooldown {
-            HStack(spacing: 12) {
+            let layout = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12))
+                                                         : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) {
                     demo.stopHeat()
                 }
                 .accessibilityIdentifier("action.stop")
-                TButton("Boost", systemImage: "bolt.fill", kind: .secondary) {
+                TButton("Boost", systemImage: "bolt.fill", kind: .secondary, fullWidth: dynamicType.isAccessibilitySize) {
                     demo.boost()
                 }
             }
@@ -104,18 +111,24 @@ struct HomeView: View {
 struct StatusRail: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicType
     @Binding var showProfiles: Bool
 
     var body: some View {
         let p = theme.palette
         let demo = model.demo
+        let ax = dynamicType.isAccessibilitySize
+        let row = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                     : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        let badges = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                        : AnyLayout(HStackLayout(spacing: 6))
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 10) {
+            row {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.deviceAvailable ? demo.deviceName : "Terpy")
                         .font(theme.type.title)
                         .foregroundStyle(p.textPrimary)
-                    HStack(spacing: 6) {
+                    badges {
                         if model.deviceAvailable {
                             TBadge("Connected", systemImage: "dot.radiowaves.left.and.right", tone: .success)
                         } else {
@@ -124,7 +137,7 @@ struct StatusRail: View {
                         if model.demoMode { TBadge("Demo", systemImage: "play.circle.fill", tone: .accent) }
                     }
                 }
-                Spacer(minLength: 8)
+                if !ax { Spacer(minLength: 8) }
                 if model.deviceAvailable {
                     BatteryPill(level: demo.battery, charging: demo.isCharging)
                 }
@@ -135,9 +148,11 @@ struct StatusRail: View {
                 HStack(spacing: 8) {
                     Circle().fill(demo.activeProfile.color).frame(width: 12, height: 12)
                         .overlay(Circle().stroke(p.stroke, lineWidth: 1))
-                    Text("Profile")
-                        .font(theme.type.caption)
-                        .foregroundStyle(p.textSecondary)
+                    if !ax {
+                        Text("Profile")
+                            .font(theme.type.caption)
+                            .foregroundStyle(p.textSecondary)
+                    }
                     Text(demo.activeProfile.name)
                         .font(theme.type.callout.weight(.semibold))
                         .foregroundStyle(p.textPrimary)
@@ -175,6 +190,7 @@ struct BatteryPill: View {
                 .font(theme.type.numeralsSmall)
                 .foregroundStyle(p.textPrimary)
         }
+        .fixedSize()
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
         .themedSurface(.capsule, stickerShadow: p.accent2)

@@ -47,6 +47,7 @@ struct TTabBar: View {
         .themedSurface(theme.surface == .sticker ? .control : .capsule, stickerShadow: theme.palette.accent2)
         .padding(.horizontal, 14)
         .padding(.bottom, 4)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // tab bar stays compact, like the system one
     }
 
     private func item(_ tab: AppTab) -> some View {
@@ -87,10 +88,11 @@ struct TTabBar: View {
         case .clay:
             Capsule().fill(p.surface).themedSurface(.capsule, state: .pressed)
         case .sticker:
+            // Sits under the label, never over it.
             SprayStroke(color: p.accent2, seed: 7)
-                .frame(height: 22)
+                .frame(width: 44, height: 8)
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .offset(y: 4)
+                .offset(y: 5)
         }
     }
 }
