@@ -18,8 +18,8 @@ public indirect enum CBORValue: Equatable, Sendable {
     case null
 
     /// Convenience for the integer-keyed maps every Proxy document uses.
-    public static func intMap(_ pairs: [(Int64, CBORValue)]) -> CBORValue {
-        .map(pairs.map { CBORMapEntry(key: .int($0.0), value: $0.1) })
+    public static func intMap(_ pairs: [(Int, CBORValue)]) -> CBORValue {
+        .map(pairs.map { CBORMapEntry(key: .int(Int64($0.0)), value: $0.1) })
     }
 
     /// Value for an integer key in a map (first match), or nil.

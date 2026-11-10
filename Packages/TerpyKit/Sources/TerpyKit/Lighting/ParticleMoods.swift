@@ -45,7 +45,7 @@ public enum ParticleMoodBuilder {
 
     /// `Un`: spawn map. Optional keys appear only when set, in MinceWare's order.
     static func spawnMap(_ s: Spawn) -> CBORValue {
-        var e: [(Int64, CBORValue)] = []
+        var e: [(Int, CBORValue)] = []
         if let v = s.posXMin { e.append((0, K(v * 16384))) }
         if let v = s.posXMax { e.append((1, K(v * 16384))) }
         e.append((2, K(s.posYMin * 16384)))

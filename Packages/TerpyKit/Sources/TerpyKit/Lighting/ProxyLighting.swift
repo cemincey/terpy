@@ -82,7 +82,7 @@ public enum ProxyLightingEncoder {
 
     /// `Pn`: `{0: {0: 0, 1: P}}` with P keys in MinceWare's insertion order 0,1,[8],[9],2,3,4,5,6,7,[10].
     public static func colorDocumentValue(_ p: ProxyColorParams) -> CBORValue {
-        var entries: [(Int64, CBORValue)] = [(0, .int(255)), (1, .int(LightingMath.jsRound(p.speed * 16)))]
+        var entries: [(Int, CBORValue)] = [(0, .int(255)), (1, .int(LightingMath.jsRound(p.speed * 16)))]
         if let d0 = p.speedDi0 { entries.append((8, .int(LightingMath.jsRound(d0 * 16)))) }
         if let d1 = p.speedDi1 { entries.append((9, .int(LightingMath.jsRound(d1 * 16)))) }
         entries.append((2, .int(p.anim)))
