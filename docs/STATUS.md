@@ -30,6 +30,8 @@ Done criteria met: golden-vector, auth (fixture key), queue and state-machine te
 2. **Key setup before M3:** run `.\scripts\extract-protocol-constants.ps1 -SetActionsSecret` once `gh` is authenticated (or without the switch, then `gh secret set PUFFCO_ACCESS_KEY` with the hex on stdin). It prints only length and fingerprint. If the site layout changes the script throws with a clear message; update the regex.
 3. **Stop waits behind an in-flight request** (≤ 2 s worst case) because the queue is strictly one-in-flight. If that feels slow on the device, revisit at M4 (e.g. a shorter timeout while heating).
 
+4. **Windows Swift 6.4 is more permissive than CI's Swift 6.0.** The M6 merge passed locally but failed CI on literal-key type inference (fixed in `CBORValue.intMap`). Treat the CI `kit` job as the real gate before calling TerpyKit work done.
+
 ### Owner inputs still open
 - **Proxy firmware version** (official Puffco app → device → About). Asked at M1 start; not answered yet [UNCONFIRMED]. Needed at M3 to pick the api-series encoding table.
 - **iPhone model + iOS version**: decides whether to raise the iOS 18.0 target (D7).
