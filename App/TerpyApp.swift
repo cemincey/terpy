@@ -1,30 +1,92 @@
 import SwiftUI
-import TerpyKit
+import UIKit
 
 @main
 struct TerpyApp: App {
+    @State private var model: AppModel
+
+    init() {
+        TerpyFonts.register()
+        let model = AppModel()
+        if model.screenshotMode { UIView.setAnimationsEnabled(false) }
+        _model = State(initialValue: model)
+    }
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
+                .environment(model)
         }
     }
 }
 
-struct ContentView: View {
+/// Resolves the active `Theme` from the app model plus system accessibility settings and
+/// injects it for every view below. Theme switches crossfade.
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var systemScheme
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+
     var body: some View {
-        VStack(spacing: 12) {
-            Text("Terpy")
-                .font(.largeTitle.bold())
-            Text("TerpyKit v\(TerpyKit.version)")
-                .foregroundStyle(.secondary)
-            Text("M0 pipeline works.")
-                .font(.footnote)
-                .foregroundStyle(.tertiary)
+        let forced = model.forcedScheme
+        let ctx = ThemeContext(
+            dark: (forced ?? systemScheme) == .dark,
+            dynamicType: dynamicType,
+            reduceTransparency: reduceTransparency || model.reduceTransparencyOverride,
+            increaseContrast: contrast == .increased,
+            reduceMotion: reduceMotion || model.reduceMotionOverride || model.screenshotMode
+        )
+        let theme = Theme.make(model.themeID, ctx)
+        ZStack {
+            if model.hasOnboarded {
+                ShellView()
+                    .transition(.opacity)
+            } else {
+                OnboardingView()
+                    .transition(.opacity)
+            }
         }
-        .padding()
+        .id(model.themeID)                       // rebuild under the new theme…
+        .transition(.opacity)                    // …and crossfade it in
+        .animation(theme.motion.crossfade, value: model.themeID)
+        .animation(theme.motion.crossfade, value: model.hasOnboarded)
+        .environment(\.theme, theme)
+        .tint(theme.palette.accentText)
+        .preferredColorScheme(forced)
+        .background(theme.palette.background.ignoresSafeArea())
     }
 }
 
-#Preview {
-    ContentView()
+/// Standard screen scaffold: themed backdrop, scrolling content, themed header.
+struct TScreen<Content: View>: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    var id: String
+    var title: String?
+    var subtitle: String?
+    var showsNavBar = false
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let title {
+                    TScreenHeader(title: title, subtitle: subtitle)
+                        .padding(.bottom, 4)
+                }
+                content()
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 28)
+        }
+        .scrollIndicators(.hidden)
+        .background { ThemedBackdrop(animated: !model.screenshotMode).ignoresSafeArea() }
+        .toolbar(showsNavBar ? .visible : .hidden, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .accessibilityIdentifier("screen.\(id)")
+    }
 }

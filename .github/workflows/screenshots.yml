@@ -1,0 +1,112 @@
+name: Screenshots
+# Demo-mode UI screenshots: every key screen × theme × light/dark (§9.3, §10).
+# macOS minutes are 10x — runs on manual dispatch, or on main when themed UI changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "App/Theme/**"
+      - "App/Features/**"
+      - "App/Components/**"
+      - "UITests/TerpyScreenshots/**"
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick and boot an iPhone simulator
+        id: sim
+        run: |
+          xcodebuild -version
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          data = json.load(sys.stdin)["devices"]
+          best = None
+          for runtime, devices in data.items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if not m:
+                  continue
+              ver = (int(m.group(1)), int(m.group(2)))
+              for d in devices:
+                  name = d["name"]
+                  if not name.startswith("iPhone"):
+                      continue
+                  # Prefer a 6.1/6.3-inch Pro (not Max/Plus/Air/e), newest runtime.
+                  score = (ver, "Pro" in name and "Max" not in name, "Plus" not in name and "Air" not in name)
+                  if best is None or score > best[0]:
+                      best = (score, d["udid"], name, runtime)
+          print(best[1]); print(best[2], best[3], file=sys.stderr)
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active \
+            --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+
+      - name: Run screenshot tests
+        run: |
+          mkdir -p build
+          set +e
+          xcodebuild test \
+            -project Terpy.xcodeproj \
+            -scheme Terpy \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:TerpyScreenshots \
+            -resultBundlePath build/Screens.xcresult \
+            CODE_SIGNING_ALLOWED=NO > build/xcodebuild.log 2>&1
+          STATUS=$?
+          set -e
+          grep -E "error:|\*\* TEST|Test Case .* (passed|failed)|Executed" build/xcodebuild.log | head -n 150 || true
+          tail -n 40 build/xcodebuild.log
+          exit $STATUS
+
+      - name: Export screenshots from the result bundle
+        if: always()
+        run: |
+          if [ ! -d build/Screens.xcresult ]; then echo "No result bundle"; exit 0; fi
+          mkdir -p build/raw build/screenshots
+          xcrun xcresulttool export attachments --path build/Screens.xcresult --output-path build/raw
+          python3 - <<'EOF'
+          import json, os, re, shutil
+          raw, out = "build/raw", "build/screenshots"
+          manifest = os.path.join(raw, "manifest.json")
+          count = 0
+          if os.path.exists(manifest):
+              for test in json.load(open(manifest)):
+                  for a in test.get("attachments", []):
+                      src = os.path.join(raw, a["exportedFileName"])
+                      name = a.get("suggestedHumanReadableName") or a["exportedFileName"]
+                      stem, ext = os.path.splitext(name)
+                      stem = re.sub(r"_\d+_[0-9A-Fa-f-]{36}$", "", stem)
+                      if os.path.exists(src):
+                          shutil.copy(src, os.path.join(out, stem + (ext or ".png")))
+                          count += 1
+          else:
+              for f in os.listdir(raw):
+                  shutil.copy(os.path.join(raw, f), out); count += 1
+          print(f"exported {count} screenshots")
+          EOF
+          ls build/screenshots | head -n 80
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ github.sha }}
+          path: |
+            build/screenshots
+            build/xcodebuild.log
+          if-no-files-found: warn
