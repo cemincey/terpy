@@ -1,0 +1,546 @@
+import Foundation
+
+/// Proof that a heat start came from a direct user action (§12.1). Bots, ramps, schedules,
+/// reconnects and background events must never construct one.
+public struct UserHeatRequest: Sendable, Equatable {
+    public enum Source: String, Sendable { case tap, confirmedShortcut }
+    public let source: Source
+    public init(_ source: Source) { self.source = source }
+}
+
+/// A value pushed by a WATCH on the event characteristic.
+public struct WatchUpdate: Sendable, Equatable {
+    public let handle: UInt16
+    public let path: String?
+    public let value: [UInt8]
+}
+
+public enum StopOutcome: Sendable, Equatable {
+    /// At least one of the stop writes was accepted.
+    case sent(acceptedWrites: Int)
+    /// Every write failed: the user must press the device button.
+    case failedPressDeviceButton
+}
+
+/// One device connection. All I/O goes through a single serialized request queue: one
+/// request in flight, FIFO within a priority lane, the high lane (Stop) ahead of normal (§5.3).
+public actor DeviceSession {
+
+    public enum Priority: Sendable { case high, normal }
+
+    public struct Config: Sendable {
+        /// Per-request timeout (§5.3: 2 s; the device's own reply budget is 3 s, §6.3).
+        public var requestTimeoutS: Double = 2
+        /// Extra attempts for idempotent reads only. Writes and heat commands never auto-retry.
+        public var readRetries: Int = 2
+        public var connectAttempts: Int = 3
+        public var connectBackoffS: Double = 0.7
+        public var settleAfterSubscribeS: Double = 0.08
+        public var silentStateRetryDelayS: Double = 0.7
+        public var stopBurstCount: Int = 3
+        public var stopBurstGapS: Double = 0.045
+        public var tempReadbackToleranceC: Double = 0.6
+        public var timeReadbackToleranceS: Double = 0.5
+        public init() {}
+    }
+
+    /// Counters for tests and the diagnostics screen.
+    public struct Diagnostics: Sendable, Equatable {
+        public var sent = 0
+        public var timeouts = 0
+        public var retries = 0
+        public var lateReplies = 0
+        public var corruptFrames = 0
+        public var maxInFlight = 0
+        public var emergencyStops = 0
+    }
+
+    private struct Pending {
+        let continuation: CheckedContinuation<[UInt8], Error>
+        let opcode: Opcode
+        let context: String
+        var timeoutTask: Task<Void, Never>?
+    }
+
+    public let config: Config
+    public let policy: SafetyPolicy
+    private let transport: PuffcoTransport
+    private let clock: TerpyClock
+    private let log: LogSink
+
+    private var seq = SequenceCounter()
+    private var pending: [UInt16: Pending] = [:]
+    private var busy = false
+    private var highWaiters: [CheckedContinuation<Void, Never>] = []
+    private var normalWaiters: [CheckedContinuation<Void, Never>] = []
+    private var inFlight = 0
+    private var connected = false
+    private var preferWriteWithResponse = false
+    private var pumpTask: Task<Void, Never>?
+    private var watchedPaths: [UInt16: String] = [:]
+    private let watchContinuation: AsyncStream<WatchUpdate>.Continuation
+
+    public private(set) var diagnostics = Diagnostics()
+    public private(set) var formats = FormatCache()
+    public private(set) var machine: HeatStateMachine
+    public private(set) var lastBatteryPct: Double?
+    public private(set) var lastCharging: Bool?
+    public private(set) var limits: DeviceLimits?
+
+    /// Watched values pushed by the device.
+    public nonisolated let watchUpdates: AsyncStream<WatchUpdate>
+
+    public init(transport: PuffcoTransport, clock: TerpyClock = SystemClock(), log: LogSink = NullLogSink(),
+                policy: SafetyPolicy = SafetyPolicy(), config: Config = Config(), formats: FormatCache = FormatCache()) {
+        self.transport = transport
+        self.clock = clock
+        self.log = log
+        self.policy = policy
+        self.config = config
+        self.formats = formats
+        var mc = HeatStateMachine.Config()
+        mc.userMaxF = policy.limits.maxF
+        self.machine = HeatStateMachine(config: mc)
+        (watchUpdates, watchContinuation) = AsyncStream<WatchUpdate>.makeStream()
+    }
+
+    public var isConnected: Bool { connected }
+    public var queuedCount: Int { highWaiters.count + normalWaiters.count }
+
+    // MARK: - Connect + auth (§6.9)
+
+    /// GATT connect (retries) → discover → read version (ignored) → subscribe → settle.
+    public func connect() async throws {
+        var lastError: Error = TerpyError.transport("connect failed")
+        var linked = false
+        for attempt in 1...max(1, config.connectAttempts) {
+            do { try await transport.connect(); linked = true; break } catch {
+                lastError = error
+                log.log(.warning, "connect attempt \(attempt) failed: \(error)")
+                if attempt < config.connectAttempts { try await clock.sleep(seconds: config.connectBackoffS * Double(attempt)) }
+            }
+        }
+        guard linked else { throw (lastError as? TerpyError) ?? TerpyError.transport("\(lastError)") }
+
+        let chars = try await transport.discover()
+        guard chars.contains(.command), chars.contains(.reply) else {
+            throw TerpyError.notSupported("Lorax command/reply characteristics not found (legacy Flat firmware?)")
+        }
+        startPump()
+        _ = try? await transport.read(.version)
+        try await transport.setNotify(true, for: .reply)
+        if chars.contains(.event) { try? await transport.setNotify(true, for: .event) }
+        connected = true
+        try await clock.sleep(seconds: config.settleAfterSubscribeS)
+        log.log(.info, "connected")
+    }
+
+    /// SEED → token → UNLOCK (§6.5). The key is never logged.
+    public func unlock(key: AccessKey) async throws {
+        let seed = try await request(.seed, context: "seed")
+        guard let token = PuffcoAuth.token(key: key, seed: seed) else { throw TerpyError.auth("seed shorter than 16 bytes") }
+        do {
+            _ = try await request(.unlock, token, priority: .high, context: "unlock")
+        } catch TerpyError.protocolError(let code, _) {
+            throw TerpyError.auth("device rejected the token: \(DeviceStatus(code: code).meaning)")
+        }
+        log.log(.info, "unlocked")
+    }
+
+    /// Full ladder: connect, unlock, read state; if the state read is silent, wait, restart
+    /// notifications, unlock again and re-read. Then LIMITS (optional).
+    public func start(key: AccessKey) async throws -> OperatingState {
+        try await connect()
+        var unlocked = true
+        do { try await unlock(key: key) } catch { unlocked = false; log.log(.warning, "first unlock failed: \(error)") }
+        do {
+            return try await finishStart(unlocked: unlocked)
+        } catch {
+            try await clock.sleep(seconds: config.silentStateRetryDelayS)
+            try? await transport.setNotify(false, for: .reply)
+            try await transport.setNotify(true, for: .reply)
+            if !unlocked { try await unlock(key: key) }
+            return try await finishStart(unlocked: true)
+        }
+    }
+
+    private func finishStart(unlocked: Bool) async throws -> OperatingState {
+        let state = try await readState()
+        limits = try? await negotiateLimits()
+        return state
+    }
+
+    public func negotiateLimits() async throws -> DeviceLimits {
+        let b = try await request(.limits, context: "limits")
+        guard let l = DeviceLimits.decode(b) else { throw TerpyError.protocolError(code: 71, context: "limits") }
+        return l
+    }
+
+    public func disconnect() async {
+        await transport.disconnect()
+        markDisconnected(reason: "client disconnect")
+    }
+
+    // MARK: - Request queue
+
+    private func acquire(_ priority: Priority) async {
+        if !busy { busy = true; return }
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            switch priority {
+            case .high: highWaiters.append(c)
+            case .normal: normalWaiters.append(c)
+            }
+        }
+        // Ownership was handed over by `release()`; `busy` is still true.
+    }
+
+    private func release() {
+        if !highWaiters.isEmpty { highWaiters.removeFirst().resume() }
+        else if !normalWaiters.isEmpty { normalWaiters.removeFirst().resume() }
+        else { busy = false }
+    }
+
+    /// Send one command and await its reply data. Idempotent reads retry on timeout (≤ `readRetries`).
+    public func request(_ op: Opcode, _ payload: [UInt8] = [], priority: Priority = .normal, context: String) async throws -> [UInt8] {
+        let attempts = op.isIdempotent ? 1 + max(0, config.readRetries) : 1
+        var lastError: Error = TerpyError.timeout(context)
+        for attempt in 0..<attempts {
+            if attempt > 0 { diagnostics.retries += 1 }
+            await acquire(priority)
+            do {
+                let data = try await sendOnce(op, payload, context: context)
+                release()
+                return data
+            } catch let e as TerpyError {
+                release()
+                if case .timeout = e, attempt < attempts - 1 { lastError = e; continue }
+                throw e
+            } catch {
+                release()
+                throw error
+            }
+        }
+        throw lastError
+    }
+
+    private func sendOnce(_ op: Opcode, _ payload: [UInt8], context: String) async throws -> [UInt8] {
+        guard connected else { throw TerpyError.notConnected }
+        let s = seq.next()
+        let frame = CommandFrame(seq: s, opcode: op, payload: payload)
+        log.log(.debug, FrameLog.describe(command: frame))
+        inFlight += 1
+        diagnostics.maxInFlight = max(diagnostics.maxInFlight, inFlight)
+        diagnostics.sent += 1
+        defer { inFlight -= 1 }
+
+        let timeoutS = config.requestTimeoutS
+        let clock = self.clock
+        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<[UInt8], Error>) in
+            var p = Pending(continuation: cont, opcode: op, context: context, timeoutTask: nil)
+            p.timeoutTask = Task {
+                do { try await clock.sleep(seconds: timeoutS) } catch { return }
+                await self.expire(seq: s)
+            }
+            pending[s] = p
+            let bytes = frame.bytes
+            Task { await self.writeCommand(bytes, seq: s) }
+        }
+    }
+
+    private func writeCommand(_ bytes: [UInt8], seq s: UInt16) async {
+        do {
+            try await transport.write(bytes, to: .command, withResponse: preferWriteWithResponse)
+        } catch {
+            guard !preferWriteWithResponse else { fail(seq: s, error: error); return }
+            // Fall back to write-with-response (§6.1) and remember it for this link.
+            preferWriteWithResponse = true
+            do { try await transport.write(bytes, to: .command, withResponse: true) } catch { fail(seq: s, error: error) }
+        }
+    }
+
+    private func expire(seq s: UInt16) {
+        guard let p = pending.removeValue(forKey: s) else { return }
+        diagnostics.timeouts += 1
+        log.log(.warning, "timeout seq=\(s) \(p.context)")
+        p.continuation.resume(throwing: TerpyError.timeout(p.context))
+    }
+
+    private func fail(seq s: UInt16, error: Error) {
+        guard let p = pending.removeValue(forKey: s) else { return }
+        p.timeoutTask?.cancel()
+        p.continuation.resume(throwing: (error as? TerpyError) ?? TerpyError.transport("\(error)"))
+    }
+
+    // MARK: - Notification pump
+
+    private func startPump() {
+        guard pumpTask == nil else { return }
+        let stream = transport.events
+        pumpTask = Task {
+            for await event in stream { await self.handle(event) }
+        }
+    }
+
+    private func handle(_ event: TransportEvent) {
+        switch event {
+        case .notification(.reply, let bytes):
+            guard let f = ReplyFrame.decode(bytes) else {
+                diagnostics.corruptFrames += 1
+                log.log(.warning, "corrupt reply \(Hex.string(bytes))")
+                return
+            }
+            guard let p = pending.removeValue(forKey: f.seq) else {
+                diagnostics.lateReplies += 1
+                log.log(.debug, "late/unmatched reply seq=\(f.seq)")
+                return
+            }
+            p.timeoutTask?.cancel()
+            log.log(.debug, FrameLog.describe(reply: f, requestOpcode: p.opcode))
+            if f.isOK { p.continuation.resume(returning: f.data) }
+            else { p.continuation.resume(throwing: TerpyError.protocolError(code: f.status, context: p.context)) }
+
+        case .notification(.event, let bytes):
+            guard let f = EventFrame.decode(bytes) else { diagnostics.corruptFrames += 1; return }
+            if case .values(let values) = f.body {
+                for v in values { watchContinuation.yield(WatchUpdate(handle: v.handle, path: watchedPaths[v.handle], value: v.value)) }
+            }
+            if case .pruned(let handles) = f.body { for h in handles { watchedPaths.removeValue(forKey: h) } }
+            let ack = Payload.ack([(f.seq, f.opcode)])
+            Task { _ = try? await self.request(.ack, ack, context: "ack") }
+
+        case .notification:
+            break
+
+        case .disconnected(let reason):
+            markDisconnected(reason: reason ?? "link lost")
+        }
+    }
+
+    private func markDisconnected(reason: String) {
+        connected = false
+        let all = pending
+        pending.removeAll()
+        for (_, p) in all {
+            p.timeoutTask?.cancel()
+            p.continuation.resume(throwing: TerpyError.transport("disconnected: \(reason)"))
+        }
+        log.log(.info, "disconnected: \(reason)")
+    }
+
+    // MARK: - Path I/O
+
+    public func readShort(_ path: String, maxLength: UInt16 = 64, priority: Priority = .normal) async throws -> [UInt8] {
+        try await request(.readShort, Payload.readShort(path: path, maxLength: maxLength), priority: priority, context: "read \(path)")
+    }
+
+    /// Guarded write. Hard-blocked paths, raw mode writes and out-of-limit temps/times throw
+    /// `.unsafeWrite` / `.outOfRange` before anything is queued (§12.1).
+    public func writeShort(_ path: String, _ value: [UInt8], flags: WriteFlags? = nil, priority: Priority = .normal) async throws {
+        try policy.validateWrite(path: path, value: value, timeUnit: formats.timeUnit)
+        try await rawWrite(path, value, flags: flags, priority: priority)
+    }
+
+    private func rawWrite(_ path: String, _ value: [UInt8], flags: WriteFlags?, priority: Priority) async throws {
+        let f = flags ?? ((Paths.spec(for: path)?.truncateOnWrite ?? false) ? .truncate : [])
+        _ = try await request(.writeShort, Payload.writeShort(path: path, value: value, flags: f), priority: priority, context: "write \(path)")
+    }
+
+    private func sendMode(_ cmd: ModeCommand, priority: Priority) async throws {
+        let v = [cmd.rawValue]
+        try policy.validateWrite(path: Paths.mode, value: v, timeUnit: formats.timeUnit, allowModeWrite: true)
+        try await rawWrite(Paths.mode, v, flags: [], priority: priority)
+    }
+
+    /// Non-heat mode commands (sleep, power off, idle, battery sweep). Start/Stop/Boost have their own API.
+    public func send(_ cmd: ModeCommand) async throws {
+        switch cmd {
+        case .start, .stop, .boost:
+            throw TerpyError.unsafeWrite("use startHeatCycle / stopHeatCycle / boost")
+        default:
+            try await sendMode(cmd, priority: .normal)
+        }
+    }
+
+    /// OPEN + WATCH a path; updates arrive on `watchUpdates`.
+    @discardableResult
+    public func watch(_ path: String, size: UInt16, periodMs: UInt16 = 250) async throws -> UInt16 {
+        let h = try await request(.open, Payload.open(path: path), context: "open \(path)")
+        guard let handle = LE.u16(h) else { throw TerpyError.protocolError(code: 71, context: "open \(path)") }
+        guard let p = Payload.watch(handle: handle, periodMs: periodMs, size: size) else {
+            throw TerpyError.outOfRange("watch size \(size) > 255")
+        }
+        _ = try await request(.watch, p, context: "watch \(path)")
+        watchedPaths[handle] = path
+        return handle
+    }
+
+    public func unwatch(handle: UInt16) async throws {
+        _ = try await request(.unwatch, Payload.handle(handle), context: "unwatch")
+        _ = try await request(.close, Payload.handle(handle), context: "close")
+        watchedPaths.removeValue(forKey: handle)
+    }
+
+    // MARK: - Typed reads
+
+    public func readState() async throws -> OperatingState {
+        let b = try await readShort(Paths.state, maxLength: 1)
+        guard let raw = b.first else { throw TerpyError.protocolError(code: 71, context: "empty state") }
+        return OperatingState(raw: raw)
+    }
+
+    /// Chamber temperature °C (falls back to `/p/htr/temp` if the app path is missing).
+    public func readChamberTempC() async throws -> Double? {
+        var b: [UInt8]
+        do { b = try await readShort(Paths.temp, maxLength: 4) }
+        catch TerpyError.protocolError(let code, _) where code == DeviceStatus.pathNotFound.code {
+            b = try await readShort(Paths.tempFallback, maxLength: 4)
+        }
+        guard let d = ValueCodec.chamberTemp(b) else { return nil }
+        formats.numberFormats[Paths.temp] = d.format
+        return d.value
+    }
+
+    public func readTargetC() async throws -> Double? {
+        let b = try await readShort(Paths.target, maxLength: 4)
+        return (ValueCodec.profileTemp(b) ?? ValueCodec.chamberTemp(b))?.value
+    }
+
+    /// Session clock values. Uses the learned unit, else float32 seconds (current firmware).
+    public func readTimeS(_ path: String) async throws -> Double? {
+        let b = try await readShort(path, maxLength: 4)
+        return (formats.timeUnit ?? .f32).decode(b)
+    }
+
+    public func readBattery() async throws -> (pct: Double?, charging: Bool?) {
+        let soc = ValueCodec.battery(try await readShort(Paths.battery, maxLength: 4))
+        let chg = try await readShort(Paths.charging, maxLength: 1).first.map { $0 <= 1 }
+        lastBatteryPct = soc ?? lastBatteryPct
+        lastCharging = chg ?? lastCharging
+        return (soc, chg)
+    }
+
+    public func readDraw() async throws -> Double? {
+        ValueCodec.dual(try await readShort(Paths.drawSensor, maxLength: 4), scale: 4096, plausible: -0.5...8)?.value
+    }
+
+    /// Vote the time unit from the 4 slot times (§6.8) and cache it.
+    @discardableResult
+    public func learnTimeUnit(isProxy: Bool = false) async throws -> TimeUnit? {
+        var slots: [[UInt8]] = []
+        for i in 0..<Paths.slotCount { slots.append(try await readShort(Paths.profile(i, .time), maxLength: 4)) }
+        let unit = TimeUnitLearner.vote(slots: slots, isProxy: isProxy)
+        if let unit { formats.timeUnit = unit }
+        return unit
+    }
+
+    // MARK: - Telemetry → state machine
+
+    /// One read-loop tick (§6.9): state, temp, target (optional), draw, elapsed, total.
+    /// Feeds the state machine and performs any emergency stop it asks for.
+    public func poll(includeTarget: Bool = true, includeBattery: Bool = false) async throws -> (TelemetrySample, [HeatEvent]) {
+        var s = TelemetrySample(time: clock.now)
+        s.state = try await readState()
+        s.tempC = try? await readChamberTempC()
+        if includeTarget { s.targetC = try? await readTargetC() }
+        s.draw = try? await readDraw()
+        s.elapsedS = try? await readTimeS(Paths.elapsed)
+        s.totalS = try? await readTimeS(Paths.total)
+        if includeBattery, let (p, c) = try? await readBattery() { s.batteryPct = p; s.charging = c }
+        s.time = clock.now
+        return (s, try await ingest(s))
+    }
+
+    /// Feed a sample (from polling or watch pushes) to the state machine.
+    public func ingest(_ s: TelemetrySample) async throws -> [HeatEvent] {
+        let events = machine.ingest(s)
+        for case .emergencyStop(let reason) in events {
+            diagnostics.emergencyStops += 1
+            log.log(.error, "emergency stop: \(reason)")
+            _ = try await stopHeatCycle()
+        }
+        return events
+    }
+
+    // MARK: - Heat control (§6.9, §12.1)
+
+    /// Start a heat cycle. Requires a `UserHeatRequest`; checks the interlocks; writes `[7]` once
+    /// (never retried). Throws `.interlock` with a plain reason if refused.
+    public func startHeatCycle(_ request: UserHeatRequest) async throws {
+        let conditions = StartConditions(state: machine.lastState, lastTempC: machine.lastTempC,
+                                         batteryPct: lastBatteryPct, charging: lastCharging ?? false)
+        try Interlocks.checkStart(conditions)
+        log.log(.info, "start requested by \(request.source.rawValue)")
+        try await sendMode(.start, priority: .high)
+    }
+
+    /// Stop: arm the 2.5 s guard, write `[8]` `stopBurstCount` times `stopBurstGapS` apart.
+    @discardableResult
+    public func stopHeatCycle() async throws -> StopOutcome {
+        machine.noteStopSent(at: clock.now)
+        var accepted = 0
+        for i in 0..<max(1, config.stopBurstCount) {
+            if i > 0 { try await clock.sleep(seconds: config.stopBurstGapS) }
+            do { try await sendMode(.stop, priority: .high); accepted += 1 } catch {
+                log.log(.warning, "stop write \(i + 1) failed: \(error)")
+            }
+        }
+        return accepted > 0 ? .sent(acceptedWrites: accepted) : .failedPressDeviceButton
+    }
+
+    /// Boost: only while heating, and only if target + the active slot's boost delta stays within max.
+    public func boost() async throws {
+        guard let state = machine.lastState, state.isHeating else { throw TerpyError.interlock("boost works only while heating") }
+        let slot = Int(try await readShort(Paths.activeProfile, maxLength: 1).first ?? 0)
+        let deltaC = ValueCodec.dual(try await readShort(Paths.profile(min(slot, 3), .btmp), maxLength: 4),
+                                     scale: 10, plausible: 0...60)?.value ?? 0
+        guard let target = try await readTargetC() else { throw TerpyError.interlock("target temperature unknown") }
+        let resultF = Temperature.cToF(target) + deltaC * 9 / 5
+        guard resultF <= policy.limits.maxF else {
+            throw TerpyError.interlock("boost would reach \(Int(resultF)) °F, over \(Int(policy.limits.maxF)) °F")
+        }
+        try await sendMode(.boost, priority: .high)
+    }
+
+    // MARK: - Verified writes
+
+    /// Running-session target (no flash write): clamp → encode in the detected format → write → read back.
+    public func setLiveTarget(fahrenheit: Double) async throws {
+        let f = try policy.clampTemperatureF(fahrenheit)
+        try await writeVerifiedTemp(path: Paths.live(.temp), celsius: Temperature.fToC(f))
+    }
+
+    /// Profile slot temperature (interlocked: not heating, chamber ≤ 480 °F).
+    public func setProfileTemperature(slot: Int, fahrenheit: Double) async throws {
+        guard (0..<Paths.slotCount).contains(slot) else { throw TerpyError.outOfRange("slot \(slot)") }
+        try Interlocks.checkProfileWrite(state: machine.lastState, lastTempC: machine.lastTempC)
+        let f = try policy.clampTemperatureF(fahrenheit)
+        try await writeVerifiedTemp(path: Paths.profile(slot, .temp), celsius: Temperature.fToC(f))
+    }
+
+    /// Profile slot duration — only in the proven time unit (§6.6).
+    public func setProfileTime(slot: Int, seconds: Double) async throws {
+        guard (0..<Paths.slotCount).contains(slot) else { throw TerpyError.outOfRange("slot \(slot)") }
+        try Interlocks.checkProfileWrite(state: machine.lastState, lastTempC: machine.lastTempC)
+        guard let unit = formats.timeUnit else { throw TerpyError.unsafeWrite("time unit for this device isn't proven yet") }
+        let s = try policy.clampTimeS(seconds)
+        guard let bytes = unit.encode(seconds: s) else { throw TerpyError.outOfRange("time") }
+        let path = Paths.profile(slot, .time)
+        try await writeShort(path, bytes)
+        guard let back = unit.decode(try await readShort(path, maxLength: 4)), abs(back - s) <= config.timeReadbackToleranceS else {
+            throw TerpyError.protocolError(code: 22, context: "read-back of \(path)")
+        }
+    }
+
+    private func writeVerifiedTemp(path: String, celsius: Double) async throws {
+        let current = try? await readShort(path, maxLength: 4)
+        let format = current.flatMap { ValueCodec.profileTemp($0)?.format }
+            ?? formats.numberFormats[path] ?? formats.numberFormats[Paths.temp] ?? .f32
+        guard let bytes = ValueCodec.encodeTemp(celsius: celsius, format: format) else { throw TerpyError.outOfRange("temperature") }
+        try await writeShort(path, bytes)
+        formats.numberFormats[path] = format
+        let back = try await readShort(path, maxLength: 4)
+        guard let d = ValueCodec.profileTemp(back), abs(d.value - celsius) <= config.tempReadbackToleranceC else {
+            throw TerpyError.protocolError(code: 22, context: "read-back of \(path)")
+        }
+    }
+}
