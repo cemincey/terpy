@@ -50,7 +50,7 @@ extension Theme {
             motion: ThemeMotion(response: 0.35, damping: 0.8, reduceMotion: ctx.reduceMotion),
             surface: .glass, haptic: .soft, symbolWeight: .regular, appIconName: nil,
             decorated: false, reduceTransparency: ctx.reduceTransparency,
-            increaseContrast: ctx.increaseContrast, reduceMotion: ctx.reduceMotion
+            increaseContrast: ctx.increaseContrast, reduceMotion: ctx.reduceMotion, context: ctx
         )
     }
 
@@ -102,7 +102,7 @@ extension Theme {
             motion: ThemeMotion(response: 0.45, damping: 0.85, reduceMotion: ctx.reduceMotion),
             surface: .clay, haptic: .physical, symbolWeight: .medium, appIconName: nil,
             decorated: false, reduceTransparency: ctx.reduceTransparency,
-            increaseContrast: ctx.increaseContrast, reduceMotion: ctx.reduceMotion
+            increaseContrast: ctx.increaseContrast, reduceMotion: ctx.reduceMotion, context: ctx
         )
     }
 
@@ -152,7 +152,7 @@ extension Theme {
             motion: ThemeMotion(response: 0.25, damping: 0.7, reduceMotion: ctx.reduceMotion),
             surface: .sticker, haptic: .snappy, symbolWeight: .heavy, appIconName: nil,
             decorated: true, reduceTransparency: ctx.reduceTransparency,
-            increaseContrast: ctx.increaseContrast, reduceMotion: ctx.reduceMotion
+            increaseContrast: ctx.increaseContrast, reduceMotion: ctx.reduceMotion, context: ctx
         )
     }
 }
