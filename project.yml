@@ -27,6 +27,7 @@ targets:
       - App
     dependencies:
       - package: TerpyKit
+    scheme: {}                      # emit a shared "Terpy" scheme so CI's `xcodebuild -scheme Terpy` finds it
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app
