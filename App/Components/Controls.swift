@@ -53,7 +53,7 @@ struct TButtonStyle: ButtonStyle {
         let state: SurfaceState = configuration.isPressed ? .pressed : (isSelected ? .selected : .raised)
         return configuration.label
             .font(kind == .chip ? theme.type.callout.weight(.semibold) : theme.type.label)
-            .foregroundStyle(filled ? (kind == .destructive ? Color.white : p.onAccent) : p.textPrimary)
+            .foregroundStyle(filled ? (kind == .destructive && !theme.isDark ? Color.white : p.onAccent) : p.textPrimary)
             .padding(.horizontal, kind == .chip ? 14 : 22)
             .frame(minHeight: kind == .chip ? 44 : 54)
             .contentShape(Capsule())

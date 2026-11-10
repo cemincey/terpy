@@ -33,7 +33,11 @@ struct HeatView: View {
                        selection: Binding(get: { demo.activeProfileID }, set: { demo.selectProfile($0) })) { id in
                 demo.profiles.first { $0.id == id }?.name ?? ""
             }
-            .disabled(demo.phase.isRunning)
+            if demo.phase.isRunning {
+                Text("Stop the cycle to switch presets.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+            }
 
             TCard {
                 TSlider("Temperature", value: Binding(get: { demo.targetF }, set: { demo.targetF = $0 }),
