@@ -14,7 +14,10 @@ Done criteria met: golden-vector, auth (fixture key), queue and state-machine te
   - `Heat/HeatStateMachine`: `OperatingState`, `HeatPhase`, events, `CycleSummary` (≥ 20 s and ≥ 450 °F to count), `Interlocks`, emergency stop.
   - `Util/`: `TerpyClock` (`SystemClock`, `ManualClock`), `SeededRNG`, `LogSink` (+ ring buffer), `Temperature`/`HeatLimits`.
   - `Mock/MockPuffco`: Lorax protocol incl. auth, path store, watches, first-order thermal model, draw dip, battery drain, device button, faults (dropped/corrupt/failed replies, silent temperature, runaway heater) + `MockTransport` (connect failures, link drop, no-response write rejection).
-- **Tests (67):** `GoldenVectorTests` 18, `AuthTests` 9, `QueueTests` 11, `SafetyTests` 9, `StateMachineTests` 10, `HeatCycleTests` 6, `TerpyKitTests` 4.
+- **M5 core** (`Profiles/`, `Heat/Ramp*`): profile model + validation/clamp report, 8 built-in presets, slot-sync planner/executor with diff, backup, read-back rules and rollback offer, slot sets, `RampCurve`, MinceWare parametric shapes, pacer, adaptive governor, `RampEngine` (`RampSink`/`SlotIO` adapters wired at M5 integration). Handoff: `docs/handoff/M5-core.md`.
+- **M6 core** (`Lighting/`): CBOR codec, legacy 8-byte encoder, Proxy color/gradient docs + 7 moods incl. lava/confetti particles, brightness/lantern/stealth planners, per-phase lighting, 10 looks, presets, sunset-fade planner. Handoff: `docs/handoff/M6-core.md`.
+- **M7 core** (`Faceoff/`): draw normalizer, puff counter, temp-dip detector, quality gate, Rip Score + `ScoringConfig`, round engine, bot engine + 13 personas (156 original lines), match modes, Daily Challenge, Elo/ranks/daily cap, ladder/unlocks. Handoff: `docs/handoff/M7-core.md`.
+- **Tests:** 241 total after the M5/M6/M7 merge (Windows, 0 failures). M1's set (67): `GoldenVectorTests` 18, `AuthTests` 9, `QueueTests` 11, `SafetyTests` 9, `StateMachineTests` 10, `HeatCycleTests` 6, `TerpyKitTests` 4.
 - **Scripts:** `scripts/extract-protocol-constants.ps1` (written, **not yet run**); `Config/Secrets.example.xcconfig` now uses `PUFFCO_ACCESS_KEY_HEX` / secret `PUFFCO_ACCESS_KEY`.
 
 ### Verification record
@@ -30,6 +33,10 @@ Done criteria met: golden-vector, auth (fixture key), queue and state-machine te
 ### Owner inputs still open
 - **Proxy firmware version** (official Puffco app → device → About). Asked at M1 start; not answered yet [UNCONFIRMED]. Needed at M3 to pick the api-series encoding table.
 - **iPhone model + iOS version**: decides whether to raise the iOS 18.0 target (D7).
+
+### Parallel work (2026-11-10)
+- M5/M6/M7 cores merged to `main` (owner-approved). M2 (themes + shell) is on branch `claude/m2-shell-8b8843`, awaiting its screenshot review; merge after.
+- Next after M2: **M3** (BLE on the Proxy), **M4** (heat control), then M5/M6/M7 *integration* (adapters + UI) — sequential, each with an on-device round.
 
 ## Next session: M2 — Theme system + component kit + app shell
 - Read §5.4, §7 (shell parts), §8 and Appendix A/B as needed.

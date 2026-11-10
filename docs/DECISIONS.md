@@ -29,3 +29,10 @@ Append-only log of choices, with date and why. The locked decisions D1–D8 live
 - **Watch ACKs are sent one per event frame** through the queue (no 30 ms batching yet). Revisit at M3 if the Proxy's push rate makes this chatty.
 - **MockPuffco's thermal model is a tuned guess** (heat τ 6 s, cool τ 25 s, draw −18 °C/s at intensity 1, ready band 3 °C, 3 s fade, cooldown ends < 150 °C) and uses the modern float32 encodings. It is not device truth; calibrate it against Proxy captures at M3/M4.
 - **Operating-state values are research 03's best guess** (§13 #4); unknown raw values are kept as `.unknown(raw)` and block Start.
+
+## 2026-11-10 — M5/M6/M7 pure-logic cores (built in parallel, merged to `main`)
+Full rationale per item lives in `docs/handoff/M5-core.md`, `M6-core.md`, `M7-core.md`; the headline choices:
+- **Parallel build.** M5/M6/M7 logic built as TerpyKit-only branches alongside M1, each in its own folder with non-colliding names; merged after a combined `swift test` (241/0). _Why:_ owner asked for speed; logic needs no device. Integration (device adapters + UI) stays sequential after M3/M4.
+- **M5:** own `ProfileLimits` (to be built from M1's per-device limits at integration); names limited by UTF-8 bytes; ramp ceiling = min(warn, max, 590) so Max Vapor clamps to 560 at the default warn; within-tolerance fields skipped to save flash; governor counts consecutive failures; ramps have no start action.
+- **M6:** brightness writes index [2] only (official app) instead of MinceWare's `[v,0,0,0]`; Proxy = chamber 4/5; inhale-reactive key 10 is a Terpy extension; stealth/lantern mutually exclusive; no host-timed loops. Golden bytes derived by hand (running the MinceWare JS was blocked) — confirm on device.
+- **M7:** component formulas defined (spec gave weights only); smoothness uses a baseline frozen at pull start; pull-warn fallback 0.85; heat normalization touches only adherence points; daily cap on net gains +150; only gate-passing matches are rated; ties within 0.5 decided on smoothness. All tuning numbers live in `ScoringConfig` / `BotTuning` [UNCONFIRMED until real Proxy sessions].
