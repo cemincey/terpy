@@ -1,0 +1,43 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fast, FREE verification of the pure-Swift core on a Linux runner (1x minutes).
+  kit:
+    name: TerpyKit (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        working-directory: Packages/TerpyKit
+        run: swift test -v
+
+  # App build on macOS (10x minutes — keep it lean). Builds unsigned for the simulator.
+  app:
+    name: App build (macOS)
+    # Manual only for now (10x minutes). A push runs just the free `kit` job; dispatch this
+    # workflow to also build the app. Flip to run on push once the project.yml build is known-good.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build
+        run: >
+          xcodebuild build
+          -project Terpy.xcodeproj
+          -scheme Terpy
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO

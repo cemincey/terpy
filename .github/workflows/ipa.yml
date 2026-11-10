@@ -1,0 +1,35 @@
+name: Unsigned IPA
+# Manual only — builds an unsigned .ipa for sideloading. Run it only for on-device test rounds
+# (macOS minutes are 10x). Sideloadly/SideStore sign it on the owner's side (free Apple ID).
+on:
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Archive (unsigned)
+        run: >
+          xcodebuild archive
+          -project Terpy.xcodeproj
+          -scheme Terpy
+          -archivePath build/Terpy.xcarchive
+          -destination 'generic/platform=iOS'
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Package unsigned IPA
+        run: |
+          APP="build/Terpy.xcarchive/Products/Applications/Terpy.app"
+          if [ ! -d "$APP" ]; then echo "No app in archive"; exit 1; fi
+          rm -rf Payload && mkdir -p Payload
+          cp -R "$APP" Payload/
+          /usr/bin/zip -qr "Terpy-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Terpy-unsigned-ipa
+          path: Terpy-unsigned.ipa
+          if-no-files-found: error
