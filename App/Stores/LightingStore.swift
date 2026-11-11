@@ -283,7 +283,8 @@ final class LightingStore {
     private func writeBrightness(_ pct: Double) {
         perform { session in
             let cached = self.brightnessRaw
-            let raw = if let cached { cached } else { try await session.readBrightnessRaw() }
+            let raw: Data
+            if let cached { raw = cached } else { raw = try await session.readBrightnessRaw() }
             let w = try LightingBrightness.write(current: raw, percent: pct)
             let r = try await session.applyLighting([w])
             self.brightnessRaw = w.value
