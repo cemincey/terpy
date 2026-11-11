@@ -614,6 +614,23 @@ final class DeviceStore {
         }
     }
 
+    // MARK: M5 hooks (profile slots, ramps)
+
+    /// Re-read the slots after a verified slot write (Home chips, boost hint).
+    func reloadSlots() async {
+        guard let session, link.isConnected else { return }
+        await refreshProfiles(session)
+    }
+
+    /// A boost scheduled by a running ramp: same checks as the Boost button (heating, warn limit),
+    /// counted by the recorder. Throws if it wasn't sent. Never starts heat.
+    func rampBoost() async throws {
+        guard frozen == nil, let session, link.isConnected else { throw TerpyError.notConnected }
+        try await session.boost(warnLimitF: heat.warnLimitF)
+        dashboard.noteBoostSent()
+        heat.boostSent(at: session.now)
+    }
+
     // MARK: Demo-only device simulation (the virtual Proxy's physical controls)
 
     /// Demo: press the virtual device's button (starts from idle / stops while heating), to try

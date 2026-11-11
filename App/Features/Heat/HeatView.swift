@@ -2,10 +2,11 @@ import SwiftUI
 import TerpyKit
 
 /// Heat control (§7.3): hold-to-start / Stop / Boost, live telemetry (graph, phase,
-/// elapsed/remaining, draw), reload + session timers, and the recorded cycles. Ramps arrive in M5.
+/// elapsed/remaining, draw), reload + session timers, ramps (M5) and the recorded cycles.
 struct HeatView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @State private var editSlot = false
 
     var body: some View {
         let p = theme.palette
@@ -73,19 +74,16 @@ struct HeatView: View {
                     .foregroundStyle(p.textSecondary)
             }
 
-            TCard {
-                TSlider("Temperature", value: Binding(get: { dev.targetF }, set: { dev.setActiveProfileTemp($0) }),
-                        in: DeviceStore.tempRangeF, step: 5) { temp($0) }
-                TSlider("Time", value: Binding(
-                    get: { Double(dev.activeProfile.seconds) },
-                    set: { dev.setActiveProfileSeconds($0) }), in: 15...120, step: 5) { "\(Int($0)) s" }
+            HStack(spacing: 10) {
+                TButton("Edit slot", systemImage: "slider.horizontal.3", fullWidth: true) { editSlot = true }
+                    .disabled(!model.deviceAvailable || dev.phase.isRunning)
+                NavigationLink { ProfilesView() } label: {
+                    Label("Profiles", systemImage: "books.vertical").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(TButtonStyle(kind: .secondary))
             }
-            .disabled(!dev.canEditProfiles)
-            if model.deviceAvailable && !dev.isDemo {
-                Text("Editing profiles on the device arrives with profile sync (M5). Demo mode lets you try it.")
-                    .font(theme.type.caption)
-                    .foregroundStyle(p.textSecondary)
-            }
+
+            RampStatusCard()
 
             TSectionLabel(text: "Recent cycles")
             TCard {
@@ -101,20 +99,13 @@ struct HeatView: View {
                 }
             }
 
-            TCard {
-                HStack {
-                    Text("Temperature ramping")
-                        .font(theme.type.headline)
-                        .foregroundStyle(p.textPrimary)
-                    Spacer()
-                    TBadge("M5", systemImage: "clock", tone: .neutral)
-                }
-                Text("Step the temperature through a session from a curve you draw. Arrives with profiles and presets.")
-                    .font(theme.type.callout)
-                    .foregroundStyle(p.textSecondary)
-            }
         }
         .heatToasts(model)
+        .tSheet(isPresented: $editSlot, title: "Edit \(dev.activeProfile.name)") {
+            SlotQuickEditView { editSlot = false }
+        }
+        .slotReviewSheet(ProfilesHub.flow(for: model))
+        .task { ProfilesHub.start(model) }
     }
 
     private var timingLine: String {
