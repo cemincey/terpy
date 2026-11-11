@@ -77,3 +77,6 @@ Detail in `docs/handoff/M8-core.md`. Headlines: backup dates stored as reference
 
 ## 2026-11-11 — M8 screens (merged to `main`; detail in `docs/handoff/M8.md`)
 One session store (M8 reads M4's `CycleEntity` through `CycleSessionRepository`); care data is one JSON file in every backup; restore never writes device settings (owner taps in Settings → Device) and refuses in Demo/mid-cycle; first-connect backups survive reinstall and are never deleted; auto-backup one file per day, never pruned; hold-to-start always on; never-exceed stored (≤590 °F) — enforcement in M5's editor pending; Advanced console limited to safe opcodes, `/p/app/mc` and `/p/app/bt/delb` never writable there, hard-blocked paths hidden.
+
+## 2026-11-11 — M5 integration (merged to `main`; detail in `docs/handoff/M5.md`)
+Slot/ramp adapters live in TerpyKit so the write → read-back → verify path is tested on Windows; time/boost-time written only in a proven unit (else the write throws) [UNCONFIRMED: `btim` shares `time`'s unit on the Proxy]; three layers of interlocks; ramps start at Ready/Active, never during preheat, base `ttag` read once; "ramp follows the slot" = per-device slot bindings from verified writes; ramp boosts reuse the Boost button's warn check; emergency stop cancels the ramp; profiles in their own `Profiles.store`; presets touch flash only via "Write to slot…".

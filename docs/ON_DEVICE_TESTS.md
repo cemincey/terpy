@@ -141,7 +141,42 @@ Prereqs: IPA from `ipa.yml`, Proxy claimed (M3), a few real cycles logged (M4).
 15. **Backup → delete app → reinstall → restore:** Data & privacy → Back up now → save to Files (or set an auto-backup folder and Back up to folder). Delete Terpy, reinstall the IPA, claim the Proxy again, Data & privacy → Choose a backup file → preview shows sessions/care/settings to add → Replace → sessions, care log, caps and notification choices are back; restart Terpy → 1v1 rating/trophies and lighting presets are back; Device settings → Restore original profiles is offered (first-connect backup restored).
 16. **Reset app data:** type RESET → history/care/settings gone, device still claimed.
 
-## M5, M10 (to be written)
+## M5 — Profiles, presets, device slots, ramps
+
+**Before you start:** sideload an IPA from this branch (merged). Proxy charged, cold, connected (Home shows Connected). Have the M3 first-connect backup (Settings → Device shows "First-connect backup on file").
+
+1. **Presets clamp.** Home → Profiles → Presets.
+   **Expected:** 8 presets. Max Vapor shows **Clamped** with a "Ramp: … → …" line (its 590 °F end held to your 560 °F warn limit). Warm Q-tip shows "Device minimum (350 °F)" and a Care badge.
+2. **Library basics.** Presets → Balanced → **Add to library**; back to Profiles. Long-press it → Duplicate, Rename (type 20 characters), Favorite.
+   **Expected:** "Balanced 2" appears; the rename keeps ≤ 16 bytes; the star shows; Favorites chip filters to it; search "bal" finds both.
+3. **Delete + undo.** Long-press a profile → Delete → tap **Undo** in the banner within 8 s.
+   **Expected:** it comes back in the same position. Force-quit and relaunch: the library is still there.
+4. **Edit + ramp.** Open "Balanced 2" → turn on **Ramp through the cycle**, drag the last point up and the first down, add a point.
+   **Expected:** points snap to 5 °F / whole seconds with a light tick; nothing goes above 560 °F or below 350 °F; the preview line updates. Save → the row shows **Terpy-enhanced**.
+5. **Write to a slot (diff → confirm → verify).** Profiles → Device slots → drag "Balanced 2" onto **slot 4** (or Write to slot → pick it).
+   **Expected:** the review lists old → new for name/temp/time (and boost if changed). Tap **Write N changes**: a progress line, then "Written and verified." with a success buzz. Slot 4's card shows the new values and "From your library: Balanced 2" + Terpy-enhanced. The Proxy's own slot 4 shows the new name/temp.
+6. **Interlock.** Start a cycle, open Device slots → Write to slot.
+   **Expected:** the review shows "A cycle is running. Stop it first." and the write button is disabled.
+7. **Ramp follows the slot (device button).** Select slot 4 on the device; press the **device button** to start.
+   **Expected:** Heat tab → ramp card "Running", then the target line on the graph moves along your curve after Ready; "N writes · path live". Terpy never starts heat on its own. When the cycle ends: "Last: Balanced 2 — Finished with the cycle".
+8. **Stop ramp.** Start slot 4 again from Terpy (hold to start) → after Ready tap **Stop ramp**.
+   **Expected:** the cycle keeps running at the device's own target; card says "Stopped by you".
+9. **Ramp interrupted.** Start slot 4, wait for Ready, then switch Bluetooth off on the phone (or walk out of range).
+   **Expected:** the device finishes its base cycle. After reconnecting, the Heat card shows ⚠ "Ramp interrupted (link lost)". Diagnostics export contains "ramp interrupted".
+10. **Home quick edit.** Home → long-press the dial → move temp/time (haptic detents) → **Review and save to slot N**.
+    **Expected:** the review sheet appears with only temp/time changes; after writing, the Home chip shows the new values; if the slot is bound, the library profile shows them too.
+11. **Slot set.** Profiles → Slot sets → New → assign two slots → Save → **Write set**.
+    **Expected:** one review with both slots' changes; one write; both verified.
+12. **Restore originals.** Device slots → **Review restore…** → Write.
+    **Expected:** the diff shows your changes going back to the factory/first-connect values; after writing, all 4 slots match the first-connect backup (names and temps as before M5 testing).
+13. **Export / import.** Profiles → ⊕ → Export library → save to Files. Delete one profile; ⊕ → Import JSON… → pick the file.
+    **Expected:** "Imported N profiles · …" — copies arrive with "2"-suffixed names where names clash; nothing overwrites existing profiles.
+14. **Demo.** Settings → Demo mode on → repeat 5, 7 (Demo card → Device button) and 12.
+    **Expected:** same behaviour against the virtual Proxy; the real device is untouched.
+
+Send: the diagnostics export after steps 5, 7 and 9 (ramp log lines + slot write/verify lines), and a screenshot of any review sheet that shows a mismatch.
+
+## M10 (to be written)
 - Start / stop / boost a heat cycle from Terpy.
 - Write a profile and read it back.
 - Lighting; Live Activity; notifications; a faceoff round.
