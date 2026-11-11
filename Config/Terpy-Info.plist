@@ -10,5 +10,12 @@
 	<!-- Filled from the PUFFCO_ACCESS_KEY_HEX build setting (Config/Terpy.xcconfig). Empty = no key. -->
 	<key>TerpyAccessKeyHex</key>
 	<string>$(PUFFCO_ACCESS_KEY_HEX)</string>
+	<!-- M9: Live Activities (Heat Cycle, Session, Faceoff) drawn by the TerpyWidgets extension. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<!-- M9: App Group we ask for (widget snapshot). Sideload tools may rewrite it; see
+	     Extensions/Shared/AppGroup.swift for the runtime lookup and graceful fallback. -->
+	<key>TerpyAppGroupID</key>
+	<string>$(TERPY_APP_GROUP_ID)</string>
 </dict>
 </plist>

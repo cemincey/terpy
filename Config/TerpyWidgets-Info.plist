@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- TerpyWidgets extension Info.plist, merged with the generated one (GENERATE_INFOPLIST_FILE = YES). -->
+<plist version="1.0">
+<dict>
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.widgetkit-extension</string>
+	</dict>
+	<!-- App Group we ask for. Sideload tools may rewrite it; AppGroup.swift also checks the
+	     provisioning profile and ALTAppGroups, and degrades gracefully if none resolves. -->
+	<key>TerpyAppGroupID</key>
+	<string>$(TERPY_APP_GROUP_ID)</string>
+</dict>
+</plist>
