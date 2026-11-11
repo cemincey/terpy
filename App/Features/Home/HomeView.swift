@@ -1,4 +1,5 @@
 import SwiftUI
+import TerpyKit
 
 /// Home dashboard (§7.2): status rail, hero heat dial, primary action, quick presets, Today strip.
 struct HomeView: View {
@@ -7,6 +8,7 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicType
     @State var showProfiles = false
     @State var editProfile = false
+    @State var showLibrary = false
 
     var body: some View {
         let dev = model.device
@@ -56,6 +58,14 @@ struct HomeView: View {
             }
 
             NavigationLink {
+                ProfilesView()
+            } label: {
+                ProfilesEntryCard()
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("profilesEntry")
+
+            NavigationLink {
                 StatsPlaceholderView()
             } label: {
                 TodayStrip()
@@ -65,11 +75,15 @@ struct HomeView: View {
         }
         .heatToasts(model)
         .tSheet(isPresented: $showProfiles, title: "Profiles") {
-            ProfilePicker { showProfiles = false }
+            ProfilePicker(onPick: { showProfiles = false },
+                          onOpenLibrary: { showProfiles = false; showLibrary = true })
         }
         .tSheet(isPresented: $editProfile, title: "Edit \(dev.activeProfile.name)") {
-            ProfileEditor()
+            SlotQuickEditView { editProfile = false }
         }
+        .navigationDestination(isPresented: $showLibrary) { ProfilesView() }
+        .slotReviewSheet(ProfilesHub.flow(for: model))
+        .task { ProfilesHub.start(model) }
     }
 
     @ViewBuilder private var primaryActions: some View {
@@ -272,6 +286,7 @@ struct ProfilePicker: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     var onPick: () -> Void
+    var onOpenLibrary: () -> Void = {}
 
     var body: some View {
         let dev = model.device
@@ -284,9 +299,16 @@ struct ProfilePicker: View {
                 } label: {
                     HStack(spacing: 12) {
                         Circle().fill(profile.color).frame(width: 18, height: 18)
-                        Text(profile.name)
-                            .font(theme.type.headline)
-                            .foregroundStyle(theme.palette.textPrimary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(profile.name)
+                                .font(theme.type.headline)
+                                .foregroundStyle(theme.palette.textPrimary)
+                            if let bound = ProfilesHub.store(for: model).boundProfile(slot: profile.id), bound.isTerpyEnhanced {
+                                Label(bound.ramp != nil ? "Ramp runs with this slot" : "Terpy-enhanced", systemImage: "sparkles")
+                                    .font(theme.type.caption)
+                                    .foregroundStyle(theme.palette.accentText)
+                            }
+                        }
                         Spacer()
                         Text("\(profile.tempF)° · \(profile.seconds)s")
                             .font(theme.type.numeralsSmall)
@@ -308,29 +330,38 @@ struct ProfilePicker: View {
                     .font(theme.type.caption)
                     .foregroundStyle(theme.palette.textSecondary)
             }
+            TButton("Open profile library", systemImage: "books.vertical", fullWidth: true) { onOpenLibrary() }
+                .accessibilityIdentifier("openLibrary")
         }
     }
 }
 
-struct ProfileEditor: View {
+/// Home's way into the library, presets and device slots (§7.6).
+struct ProfilesEntryCard: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let dev = model.device
-        VStack(spacing: 20) {
-            TSlider("Temperature", value: Binding(get: { dev.targetF }, set: { dev.setActiveProfileTemp($0) }),
-                    in: DeviceStore.tempRangeF, step: 5) { "\(Int($0))°F" }
-            TSlider("Time", value: Binding(
-                get: { Double(dev.activeProfile.seconds) },
-                set: { dev.setActiveProfileSeconds($0) }), in: 15...120, step: 5) { "\(Int($0)) s" }
-            if !dev.canEditProfiles {
-                Text(dev.isDemo ? "Stop the cycle to edit the profile." : "Editing profiles on the device arrives with profile sync (M5). Demo mode lets you try it.")
-                    .font(theme.type.caption)
-                    .foregroundStyle(theme.palette.textSecondary)
+        let p = theme.palette
+        let store = ProfilesHub.store(for: model)
+        let next = ProfilesHub.ramps(for: model).nextRamp
+        TCard(padding: 14) {
+            HStack(spacing: 0) {
+                Text("Profiles").font(theme.type.headline).foregroundStyle(p.textPrimary)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(p.textSecondary)
             }
+            Text(Self.line(next: next, count: store.profiles.count))
+                .font(theme.type.callout)
+                .foregroundStyle(p.textSecondary)
         }
-        .disabled(!dev.canEditProfiles)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens your profile library")
+    }
+
+    static func line(next: Profile?, count: Int) -> String {
+        if let next { return "Next cycle ramps with " + next.name + "." }
+        return "\(count) in your library · presets · device slots"
     }
 }
 
