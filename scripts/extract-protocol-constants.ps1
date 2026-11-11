@@ -47,8 +47,10 @@ PUFFCO_ACCESS_KEY_HEX = $hex
 Set-Content -Path $out -Value $content -Encoding utf8
 Write-Host "Wrote Config\Secrets.xcconfig: key length $($bytes.Length) bytes, fingerprint sha256:$fingerprint"
 
-$tracked = git -C $root ls-files --error-unmatch "Config/Secrets.xcconfig" 2>$null
-if ($LASTEXITCODE -eq 0 -and $tracked) { Write-Warning "Config/Secrets.xcconfig is TRACKED by git - remove it from the index now." }
+# Plain ls-files prints nothing (and writes no stderr) for an untracked path; --error-unmatch's stderr
+# would be a terminating error under Windows PowerShell 5.1 with $ErrorActionPreference = "Stop".
+$tracked = git -C $root ls-files -- "Config/Secrets.xcconfig"
+if ($tracked) { Write-Warning "Config/Secrets.xcconfig is TRACKED by git - remove it from the index now." }
 
 if ($SetActionsSecret) {
     $hex | gh secret set PUFFCO_ACCESS_KEY
