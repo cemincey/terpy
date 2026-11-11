@@ -63,6 +63,7 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("todayStrip")
         }
+        .heatToasts(model)
         .tSheet(isPresented: $showProfiles, title: "Profiles") {
             ProfilePicker { showProfiles = false }
         }
@@ -117,25 +118,9 @@ struct HomeView: View {
                     }
                 }
             }
-        } else if dev.phase.isRunning && dev.phase != .cooldown {
-            let layout = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12))
-                                                         : AnyLayout(HStackLayout(spacing: 12))
-            layout {
-                TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) {
-                    dev.stopHeat()
-                }
-                .accessibilityIdentifier("action.stop")
-                TButton("Boost", systemImage: "bolt.fill", kind: .secondary, fullWidth: dynamicType.isAccessibilitySize) {
-                    dev.boost()
-                }
-            }
         } else {
-            TButton("Start heat", systemImage: "flame.fill", kind: .primary, fullWidth: true) {
-                Haptics.tick(theme)
-                dev.startHeat()
-            }
-            .disabled(dev.phase == .cooldown)
-            .accessibilityIdentifier("action.start")
+            // Hold-to-start when idle (interlock reason shown), Stop + Boost while running (§7.3).
+            HeatActionArea()
         }
     }
 }

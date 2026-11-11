@@ -503,19 +503,34 @@ public actor DeviceSession {
         return accepted > 0 ? .sent(acceptedWrites: accepted) : .failedPressDeviceButton
     }
 
-    /// Boost: only while heating, and only if target + the active slot's boost delta stays within max.
-    public func boost() async throws {
+    /// Boost: only while heating, and only if target + the active slot's boost delta stays within
+    /// max and, when given, the user's warn limit (§6.9). Returns the resulting target °F.
+    @discardableResult
+    public func boost(warnLimitF: Double? = nil) async throws -> Double {
         guard let state = machine.lastState, state.isHeating else { throw TerpyError.interlock("boost works only while heating") }
         let slot = Int(try await readShort(Paths.activeProfile, maxLength: 1).first ?? 0)
         let deltaC = ValueCodec.dual(try await readShort(Paths.profile(min(slot, 3), .btmp), maxLength: 4),
                                      scale: 10, plausible: 0...60)?.value ?? 0
         guard let target = try await readTargetC() else { throw TerpyError.interlock("target temperature unknown") }
         let resultF = Temperature.cToF(target) + deltaC * 9 / 5
-        guard resultF <= policy.limits.maxF else {
-            throw TerpyError.interlock("boost would reach \(Int(resultF)) °F, over \(Int(policy.limits.maxF)) °F")
+        let ceiling = min(policy.limits.maxF, warnLimitF.map { $0.isFinite ? $0 : policy.limits.maxF } ?? policy.limits.maxF)
+        guard resultF <= ceiling else {
+            throw TerpyError.interlock("boost would reach \(Int(resultF)) °F, over \(Int(ceiling)) °F")
         }
         try await sendMode(.boost, priority: .high)
+        return resultF
     }
+
+    /// The active slot's boost temperature delta in °F (nil if unreadable). For the Boost button's hint.
+    public func readBoostDeltaF() async -> Double? {
+        guard let slot = try? await readShort(Paths.activeProfile, maxLength: 1).first,
+              let b = try? await readShort(Paths.profile(min(Int(slot), 3), .btmp), maxLength: 4),
+              let c = ValueCodec.dual(b, scale: 10, plausible: 0...60)?.value else { return nil }
+        return c * 9 / 5
+    }
+
+    /// The session clock (monotonic seconds; `TelemetrySample.time` uses it).
+    public nonisolated var now: Double { clock.now }
 
     // MARK: - Verified writes
 

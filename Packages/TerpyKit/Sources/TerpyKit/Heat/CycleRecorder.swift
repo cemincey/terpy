@@ -1,0 +1,280 @@
+import Foundation
+
+/// One heat cycle as the M4 recorder logs it (§7.3). Every cycle is recorded, whether it was
+/// started from Terpy or from the device button; `counted` is the ≥ 20 s and ≥ 450 °F gate.
+///
+/// M8 maps this into `SessionHistoryRecord` for history/backups (same field meanings; the
+/// telemetry blob decodes with `TelemetryBlob.decode`). Rip Score is filled in by M7 integration.
+public struct RecordedCycle: Codable, Sendable, Equatable, Identifiable {
+    public enum Source: String, Codable, Sendable {
+        /// Start was sent by Terpy shortly before the cycle began.
+        case terpy
+        /// The cycle began with no Terpy start: the device button.
+        case deviceButton
+        /// Terpy connected while the cycle was already running.
+        case unknown
+    }
+
+    public enum EndReason: String, Codable, Sendable {
+        /// The device ended it (time ran out, or the device button).
+        case completed
+        case stoppedFromTerpy
+        case emergencyStop
+        /// The link dropped mid-cycle; the record ends at the last sample.
+        case linkLost
+    }
+
+    /// The active profile at cycle start.
+    public struct ProfileSnapshot: Codable, Sendable, Equatable {
+        public var slot: Int?
+        public var name: String
+        public var tempF: Double?
+        public var timeS: Double?
+        public var colorHex: UInt32?
+
+        public init(slot: Int?, name: String, tempF: Double?, timeS: Double?, colorHex: UInt32? = nil) {
+            self.slot = slot
+            self.name = name
+            self.tempF = tempF
+            self.timeS = timeS
+            self.colorHex = colorHex
+        }
+    }
+
+    public var id: String
+    public var startedAt: Date
+    public var durationS: Double
+    public var source: Source
+    public var endReason: EndReason
+    public var emergencyReason: EmergencyReason?
+    public var profile: ProfileSnapshot
+    /// Highest device target seen during the cycle.
+    public var targetTempF: Double?
+    public var peakTempF: Double
+    /// Mean chamber temperature from "ready" onward (nil if it never got there).
+    public var averageTempF: Double?
+    /// Seconds from start at which Terpy sent each boost.
+    public var boostOffsetsS: [Double]
+    public var drawCount: Int
+    public var counted: Bool
+    public var notCountedReasons: [SessionQualityGate.Reason]
+    public var batteryStartPct: Double?
+    public var batteryEndPct: Double?
+    public var isDemo: Bool
+    /// `TelemetryBlob` v1 bytes.
+    public var telemetry: Data
+
+    public init(id: String = UUID().uuidString, startedAt: Date, durationS: Double, source: Source,
+                endReason: EndReason, emergencyReason: EmergencyReason? = nil, profile: ProfileSnapshot,
+                targetTempF: Double?, peakTempF: Double, averageTempF: Double?, boostOffsetsS: [Double],
+                drawCount: Int, batteryStartPct: Double?, batteryEndPct: Double?, isDemo: Bool,
+                telemetry: Data, gate: SessionQualityGate = SessionQualityGate()) {
+        self.id = id
+        self.startedAt = startedAt
+        self.durationS = durationS.isFinite ? Swift.max(0, durationS) : 0
+        self.source = source
+        self.endReason = endReason
+        self.emergencyReason = emergencyReason
+        self.profile = profile
+        self.targetTempF = targetTempF
+        self.peakTempF = peakTempF.isFinite ? peakTempF : 0
+        self.averageTempF = averageTempF
+        self.boostOffsetsS = boostOffsetsS
+        self.drawCount = Swift.max(0, drawCount)
+        self.batteryStartPct = batteryStartPct
+        self.batteryEndPct = batteryEndPct
+        self.isDemo = isDemo
+        self.telemetry = telemetry
+        let verdict = gate.evaluate(durationSeconds: self.durationS, peakTempF: self.peakTempF)
+        self.counted = verdict.counted
+        self.notCountedReasons = verdict.reasons
+    }
+
+    public var boostCount: Int { boostOffsetsS.count }
+    public var endedAt: Date { startedAt.addingTimeInterval(durationS) }
+    public var points: [CyclePoint] { TelemetryBlob.decode(telemetry) ?? [] }
+
+    /// "Not counted: too short (12 s)" style text, nil when counted.
+    public var notCountedText: String? {
+        guard !counted else { return nil }
+        let parts = notCountedReasons.map { r -> String in
+            switch r {
+            case .tooShort: "under 20 s"
+            case .tooCool: "under 450 °F"
+            }
+        }
+        return "Not counted: " + (parts.isEmpty ? "quality gate" : parts.joined(separator: " and "))
+    }
+}
+
+/// What the app knows that the telemetry doesn't (profile, wall clock, battery).
+public struct CycleContext: Sendable, Equatable {
+    public var profile: RecordedCycle.ProfileSnapshot
+    /// Wall-clock time matching the sample being ingested.
+    public var now: Date
+    public var batteryPct: Double?
+    public var isDemo: Bool
+
+    public init(profile: RecordedCycle.ProfileSnapshot, now: Date, batteryPct: Double?, isDemo: Bool) {
+        self.profile = profile
+        self.now = now
+        self.batteryPct = batteryPct
+        self.isDemo = isDemo
+    }
+}
+
+/// Session recorder (§7.3). Feed it every telemetry tick with the state machine's events; it
+/// returns a `RecordedCycle` when a cycle ends. Pure: no I/O, no timers, no heat commands.
+///
+/// Times are the session clock (`TelemetrySample.time`); the app passes the same clock's `now`
+/// to `noteTerpyStart`/`noteTerpyStop`/`noteBoost`.
+public struct CycleRecorder: Sendable {
+    public struct Config: Sendable, Equatable {
+        /// Keep at most one point per this many seconds (polls run at 200 ms while heating).
+        public var minPointIntervalS: Double = 0.5
+        public var maxPoints: Int = 1200
+        /// A cycle that begins within this long after Terpy sent Start is Terpy's.
+        public var terpyStartWindowS: Double = 8
+        public init() {}
+    }
+
+    private struct InProgress: Sendable {
+        var startT: Double
+        var startedAt: Date
+        var source: RecordedCycle.Source
+        var profile: RecordedCycle.ProfileSnapshot
+        var batteryStart: Double?
+        var isDemo: Bool
+        var points: [CyclePoint] = []
+        var lastPointT = -Double.infinity
+        var boosts: [Double] = []
+        var maxTargetC: Double?
+        var peakC: Double = -.infinity
+        var readySum = 0.0
+        var readyN = 0
+        var reached = false
+        var stopSent = false
+        var emergency: EmergencyReason?
+        var lastT: Double
+        var lastBattery: Double?
+    }
+
+    public let config: Config
+    private var current: InProgress?
+    private var terpyStartAt: Double?
+    private var sawNonHeating = false
+    private var normalizer = DrawNormalizer()
+    private var puffs = PuffCounter()
+    public private(set) var lastDrawLevel: Double = 0
+
+    public init(config: Config = Config()) { self.config = config }
+
+    public var isRecording: Bool { current != nil }
+    /// Live series of the running cycle (for the Heat screen graph).
+    public var livePoints: [CyclePoint] { current?.points ?? [] }
+    public var liveBoostCount: Int { current?.boosts.count ?? 0 }
+    public var liveDrawCount: Int { puffs.count }
+    public var liveSource: RecordedCycle.Source? { current?.source }
+    public func elapsed(at t: Double) -> Double? { current.map { Swift.max(0, t - $0.startT) } }
+
+    /// The app sent Start (a direct user action) at `t`.
+    public mutating func noteTerpyStart(at t: Double) { terpyStartAt = t }
+    /// The app sent Stop at `t`.
+    public mutating func noteTerpyStop(at t: Double) { current?.stopSent = true }
+    /// The app sent Boost at `t` (and the device accepted it).
+    public mutating func noteBoost(at t: Double) {
+        guard var c = current else { return }
+        c.boosts.append(Swift.max(0, t - c.startT))
+        current = c
+    }
+
+    /// New connection: forget whether we've seen the device idle (a running cycle seen first is `.unknown`).
+    public mutating func linkStarted() {
+        sawNonHeating = false
+        terpyStartAt = nil
+    }
+
+    /// Ingest one tick. Returns the finished record when this tick ended a cycle.
+    public mutating func ingest(_ s: TelemetrySample, events: [HeatEvent], context: CycleContext) -> RecordedCycle? {
+        var finished: RecordedCycle?
+
+        for e in events {
+            switch e {
+            case .cycleStarted(let at):
+                if current != nil { finished = finish(endT: s.time, reason: .linkLost) }
+                let source: RecordedCycle.Source
+                if let ts = terpyStartAt, at - ts <= config.terpyStartWindowS, at >= ts - 1 { source = .terpy }
+                else if sawNonHeating { source = .deviceButton }
+                else { source = .unknown }
+                terpyStartAt = nil
+                puffs = PuffCounter()
+                current = InProgress(startT: at, startedAt: context.now.addingTimeInterval(at - s.time),
+                                     source: source, profile: context.profile, batteryStart: context.batteryPct, isDemo: context.isDemo,
+                                     lastT: s.time, lastBattery: context.batteryPct)
+            case .reachedTemperature:
+                current?.reached = true
+            case .emergencyStop(let reason):
+                if current?.emergency == nil { current?.emergency = reason }
+            default:
+                break
+            }
+        }
+
+        if let state = s.state, !state.isHeating { sawNonHeating = true }
+
+        var level: Double?
+        if let raw = s.draw {
+            let out = normalizer.update(raw: raw, time: s.time)
+            level = out.level
+            lastDrawLevel = out.level
+            if current != nil { puffs.update(level: out.level) }
+        }
+
+        if var c = current {
+            c.lastT = s.time
+            if let b = context.batteryPct { c.lastBattery = b }
+            if let t = s.tempC { c.peakC = Swift.max(c.peakC, t) }
+            if let t = s.targetC { c.maxTargetC = Swift.max(c.maxTargetC ?? t, t) }
+            if c.reached, let t = s.tempC { c.readySum += t; c.readyN += 1 }
+            let rel = Swift.max(0, s.time - c.startT)
+            if rel - c.lastPointT >= config.minPointIntervalS || c.points.isEmpty {
+                if c.points.count >= config.maxPoints {
+                    // Thin by half (keep every other point) so long cycles still fit.
+                    c.points = c.points.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
+                }
+                c.points.append(CyclePoint(t: rel, tempC: s.tempC, draw: level))
+                c.lastPointT = rel
+            }
+            current = c
+        }
+
+        for case .cycleEnded(let summary) in events where current != nil {
+            if let f = finish(endT: summary.endedAt, reason: nil, peakC: summary.peakTempC) {
+                finished = f
+            }
+        }
+        return finished
+    }
+
+    /// The link dropped (or the source changed) mid-cycle: close the record at the last sample.
+    public mutating func abandon() -> RecordedCycle? {
+        guard let c = current else { return nil }
+        return finish(endT: c.lastT, reason: .linkLost)
+    }
+
+    private mutating func finish(endT: Double, reason: RecordedCycle.EndReason?, peakC: Double? = nil) -> RecordedCycle? {
+        guard let c = current else { return nil }
+        current = nil
+        let end: RecordedCycle.EndReason = reason ?? (c.emergency != nil ? .emergencyStop : (c.stopSent ? .stoppedFromTerpy : .completed))
+        let peak = Swift.max(c.peakC, peakC ?? -.infinity)
+        return RecordedCycle(
+            startedAt: c.startedAt, durationS: endT - c.startT, source: c.source, endReason: end,
+            emergencyReason: c.emergency, profile: c.profile,
+            targetTempF: c.maxTargetC.map(Temperature.cToF) ?? c.profile.tempF,
+            peakTempF: peak.isFinite ? Temperature.cToF(peak) : 0,
+            averageTempF: c.readyN > 0 ? Temperature.cToF(c.readySum / Double(c.readyN)) : nil,
+            boostOffsetsS: c.boosts, drawCount: puffs.count,
+            batteryStartPct: c.batteryStart, batteryEndPct: c.lastBattery, isDemo: c.isDemo,
+            telemetry: TelemetryBlob.encodeData(c.points))
+    }
+}
