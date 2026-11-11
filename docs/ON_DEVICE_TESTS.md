@@ -82,7 +82,45 @@ Prereqs: install the IPA from `ipa.yml` with Sideloadly (keep extensions), claim
 10. **Siri/Shortcuts:** "Puffco battery in Terpy" answers with the percentage. "Stop heat in Terpy" during a cycle stops it.
 11. **Settings → Export background log** and send it. It should show the background launch/wake lines, `cycle started (background / device button)`, `cycle ended … logged`, and whether a background Live Activity start was refused.
 
-## M5–M8, M10 (to be written)
+## M6 — Lighting Studio
+
+Before: sideload the build from this branch (or `main` after merge). Proxy charged > 20 %, official app force-quit, Terpy connected (Home shows Connected). Open the **Lights** tab. After the run, Settings → Advanced → Diagnostics → **Export log** and send it.
+
+1. **Status.** Expected: the card shows the device name, "Proxy lighting", and the lantern/stealth badges match the device (lantern off unless you left it on).
+2. **Lantern on.** Pick the Ember look, tap **Lantern** on. Expected: the Proxy lantern lights in the Ember gradient within ~1 s; the card says "Lantern on · verified on device".
+3. **Lantern off.** Toggle off. Expected: the lantern goes dark.
+4. **Brightness.** Lantern on, drag Brightness to 30 %, then 100 %. Expected: the LEDs dim and brighten; "Brightness 30% · verified on device"; no error.
+5. **Stealth exclusion.** With the lantern on, turn **Stealth** on. Expected: the lantern turns off and the Lantern toggle flips off. Turn the lantern on again: stealth turns off.
+6. **Live preview.** Live preview on, lantern off, idle: tap different palette colors. Expected: the device shows each color briefly (preview), ~0.3 s after each tap.
+7. **Gradient moods.** Mood → Disco, Fade, Spin, Slide, Split, each with Aurora, then **Show on lantern**. Expected: each animates on the device by itself; moving Tempo 0 → 100 % and re-showing speeds it up.
+8. **Looks.** Tap 3–4 looks with the lantern on and Show on lantern. Expected: colors match the strips.
+9. **Particle moods (chunked).** Mood → Lava, then Confetti, Density min and max, Show on lantern. Expected: the device animates; no error. If it errors or shows garbage, note which and send the export (decision 1).
+10. **Sunset fade.** Lantern on at 100 %, choose 15 min, Start. Expected: the line shows "now N%" stepping down every 30 s; after 15 min the lantern is off. Repeat and move Brightness by hand: "Sunset fade cancelled". Repeat and switch the Proxy off (or walk out of range): "stopped: the device disconnected".
+11. **Per-phase lighting.** Heat phases → turn on "Change with the heat phase"; set Preheat = a red still, Ready = green, Active = Disco, Cooldown = violet (pick in the studio, select the phase, **Use studio**). Start a heat cycle from Home. Expected: the device light changes at each phase. Heat behaves exactly as without lighting (no delay to Stop).
+12. **Profile color.** Idle, studio still color, **Use as <profile> color**. Expected: "Profile N color saved · verified on device"; the device shows that color for that profile. During a heat cycle the button is disabled.
+13. **Presets.** Save current as preset "Test", change everything, tap "Test". Expected: colors, brightness and the phase set come back; force-quit and reopen Terpy: "Test" is still listed. Delete it: it's gone.
+14. **Demo mode.** Settings → Demo on, Lights tab: every control works and reports "verified on device" against the virtual Proxy; no real device lights change.
+
+## M7 — 1v1 Faceoffs
+
+Prereqs: build from this branch merged, Proxy charged and claimed (M3), official Puffco app closed.
+
+1. **Disclaimer:** open 1v1. The parody disclaimer shows once; tap **Got it**. Relaunch the app → it doesn't come back.
+2. **Calibrate:** 1v1 → Calibrate draw sensor → Start. Don't draw for 4 s, then take three normal pulls with the device idle (no heat). Expect "Calibrated" and a resting level + span. **Write down both numbers.** Confirm the device never heated.
+3. **Roster:** 1v1 → Quick Faceoff. Tier 1 (Martha Stewart, Seth Rogen) open; Tier 2+ locked with "Beat every Tier 1 bot"; Final Boss locked. Open a bot: stats, signature, preferred preset.
+4. **Full best-of-3, Your Rules:** pick Seth Rogen → Start. Pre-round shows his intro line, Your Rules selected, your profile. Tap **Ready** → 3-2-1 with three haptic taps and a success buzz. Live screen says "Start the heat" — **Terpy must not heat on its own; wait 10 s to confirm.** Press the device button (round 1) — the live screen picks it up, "Preheating", then "Window open" with a tap when the chamber reaches temperature; the bot's meter/ghost curve start then. Take 2–3 steady pulls; one deliberately hard pull > 1 s should buzz a warning and show "too hard". Let the cycle finish. Round result: breakdown, bot line, scores. **Next round** → round 2: start heat with the live screen's **Start heat** button instead. Round 3 if needed (tap **Stop** once mid-cycle on a third cycle to confirm Stop works, then **End round**). Match result: rating change (rated only if each round ran ≥ 20 s and reached 450 °F), rank, unlocks if you won, Rematch/Done.
+5. **Bot's Rules:** Quick vs Martha Stewart → Bot's Rules → **Load Flavor on profile N…** → confirm dialog shows your profile → Flavor 455 °F / 50 s → Load. Check on the device (or Home after the next cycle) that the slot's temp changed. Play one round, quit, and in the lobby tap **Restore** → the old temp/time come back.
+6. **Steady Hand** and **Precision:** one round each; the result note shows the mode score.
+7. **Daily:** the lobby row names today's bot; play it; relaunch → same bot/rules today.
+8. **Ghost:** after a counted best-of-3, Ghost unlocks; race it (unrated).
+9. **Trophies / names:** Trophy shelf shows any beaten bot. Roster names → rename a bot, toggle parody aliases → names change in the roster and pre-round card.
+10. **Persistence:** force-quit and relaunch: rating, record, trophies, renames, calibration date persist.
+11. **Disconnect:** mid-round, switch the Proxy off. Live screen shows "Waiting for the device…"; after ~15 s the round resolves with what was captured. No crash.
+12. **Demo:** Settings → Demo mode on. Play a round using **Start heat** + **Hold to draw (Demo)**. Scores appear; nothing touches the real Proxy.
+
+Send: the calibration numbers, a screenshot of one round breakdown, and the diagnostics export if anything misbehaves.
+
+## M5, M8, M10 (to be written)
 - Start / stop / boost a heat cycle from Terpy.
 - Write a profile and read it back.
 - Lighting; Live Activity; notifications; a faceoff round.
