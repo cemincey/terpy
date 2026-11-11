@@ -1,0 +1,224 @@
+import Charts
+import SwiftUI
+import TerpyKit
+
+/// Stats & history (§7.9): summary, charts, best Rip Scores, 1v1 record per bot, calendar heat
+/// map, device odometer next to Terpy's count, optional pacing / break tracker, session list,
+/// CSV/JSON export. Reads M4's cycle store through `StatsStore`; works in Demo mode.
+struct StatsView: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    @State private var span: StatsStore.Span = .month
+    @State private var share: SharedFile?
+    @State private var odometer: OdometerReading?
+    @State private var showAll = false
+
+    var body: some View {
+        let stats = M8Hub.stats(model)
+        let range = stats.range(span)
+        let agg = stats.aggregator
+        let summary = agg.summary(in: range)
+        let unit = model.units
+        TScreen(id: "stats", title: "Stats & history", subtitle: model.device.isDemo ? "Demo history" : nil, showsNavBar: true) {
+            TSegmented(StatsStore.Span.allCases, selection: $span) { $0.label }
+
+            StatsSummaryCard(summary: summary, unit: unit)
+
+            if stats.records.isEmpty {
+                TCard {
+                    SettingsNote("No sessions yet. Every heat cycle (from Terpy or the device button) is logged here.")
+                }
+            } else {
+                TSectionLabel(text: "Dabs")
+                TCard { DabsChart(buckets: stats.buckets(span), granularity: span.granularity) }
+
+                TSectionLabel(text: "Average peak temperature")
+                TCard { AvgTempChart(buckets: stats.buckets(span), unit: unit) }
+
+                TSectionLabel(text: "Heat time")
+                TCard { HeatTimeChart(buckets: stats.buckets(span)) }
+
+                let usage = agg.profileUsage(in: range)
+                if !usage.isEmpty {
+                    TSectionLabel(text: "Profile usage")
+                    TCard { ProfileUsageChart(usage: usage) }
+                }
+
+                TSectionLabel(text: "Calendar")
+                TCard { HeatMapGrid(cells: agg.heatMap(from: stats.range(.quarter).lowerBound, to: Date()), calendar: stats.calendar) }
+
+                let best = agg.bestRipScores(limit: 5)
+                if !best.isEmpty {
+                    TSectionLabel(text: "Best Rip Scores")
+                    TCard {
+                        ForEach(best) { r in
+                            SettingsValueRow("\(r.profileName) · \(r.startedAt.formatted(date: .abbreviated, time: .omitted))",
+                                             "\(Int((r.ripScore ?? 0).rounded()))")
+                        }
+                    }
+                }
+            }
+
+            FaceoffRecordCard()
+
+            TSectionLabel(text: "Odometer")
+            TCard {
+                SettingsValueRow("Dabs Terpy logged", "\(stats.countedTotal)")
+                if let d = odometer?.lifetimeDabs { SettingsValueRow("Lifetime dabs (device)", "\(d)") }
+                if let t = odometer?.lifetimeHeatSeconds { SettingsValueRow("Lifetime heat time (device)", M8Format.duration(Double(t))) }
+                if let d = odometer?.tripDabs { SettingsValueRow("Trip dabs (device)", "\(d)") }
+                if odometer == nil {
+                    SettingsNote(model.device.settingsSession == nil ? "Connect to read the device's own counters." : "This device doesn't report its counters.")
+                }
+                SettingsNote("Terpy counts cycles of 20 s or more that reach 450 °F; the device counts its own way, so the numbers can differ.")
+            }
+
+            PacingCards()
+
+            TSectionLabel(text: "Sessions")
+            TCard {
+                let list = stats.newestFirst
+                if list.isEmpty { SettingsNote("Nothing yet.") }
+                ForEach(showAll ? list : Array(list.prefix(15))) { r in
+                    SessionRowLink(record: r, cycle: stats.cyclesByID[r.id])
+                }
+                if list.count > 15 {
+                    TButton(showAll ? "Show fewer" : "Show all \(list.count)", fullWidth: true) { showAll.toggle() }
+                }
+            }
+
+            TSectionLabel(text: "Export")
+            TCard {
+                ForEach(StatsStore.ExportKind.allCases) { kind in
+                    TButton(kind.label, systemImage: "square.and.arrow.up", fullWidth: true) {
+                        if let url = stats.exportFile(kind) { share = SharedFile(url: url) }
+                    }
+                }
+                if let e = stats.exportError { SettingsNote(e, tone: .danger) }
+            }
+        }
+        .shareFile($share)
+        .onAppear { stats.reloadIfStale() }
+        .onChange(of: model.device.sessions.lastCycle?.id) { _, _ in stats.reload() }
+        .task(id: model.device.link.isConnected) {
+            odometer = await model.device.readDeviceSettings()?.odometer
+            if odometer?.lifetimeDabs == nil && odometer?.lifetimeHeatSeconds == nil && odometer?.tripDabs == nil { odometer = nil }
+        }
+    }
+}
+
+// MARK: - Pieces
+
+struct StatsSummaryCard: View {
+    @Environment(\.theme) private var theme
+    var summary: StatsSummary
+    var unit: TempUnit
+
+    var body: some View {
+        TCard {
+            HStack(alignment: .top) {
+                tile("\(summary.countedSessions)", "dabs")
+                tile(M8Format.duration(summary.totalHeatSeconds), "heat time")
+                tile(summary.averagePeakTempF.map { M8Format.temp($0, unit) } ?? "—", "avg peak")
+            }
+            HStack(alignment: .top) {
+                tile("\(summary.activeDays)", "active days")
+                tile(summary.averageRipScore.map { "\(Int($0.rounded()))" } ?? "—", "avg Rip Score")
+                tile("\(summary.notCountedSessions)", "not counted")
+            }
+            if summary.careSessions > 0 { SettingsNote("\(summary.careSessions) care cycle\(summary.careSessions == 1 ? "" : "s") not counted.") }
+        }
+    }
+
+    private func tile(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(theme.type.numerals).foregroundStyle(theme.palette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct SessionRowLink: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    var record: SessionHistoryRecord
+    var cycle: RecordedCycle?
+
+    var body: some View {
+        let p = theme.palette
+        NavigationLink {
+            SessionDetailView(record: record, cycle: cycle)
+        } label: {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(record.counted ? p.accent : p.track)
+                    .frame(width: 10, height: 10)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(record.profileName).font(theme.type.body).foregroundStyle(p.textPrimary)
+                    Text(M8Format.date(record.startedAt) + " · " + M8Format.duration(record.durationS))
+                        .font(theme.type.caption).foregroundStyle(p.textSecondary)
+                }
+                Spacer()
+                Text(M8Format.temp(record.peakTempF, model.units)).font(theme.type.numeralsSmall).foregroundStyle(p.textSecondary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(p.textSecondary)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// 1v1 record per bot (§7.9), from M7's progress.
+struct FaceoffRecordCard: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let store = FaceoffHub.store(for: model)
+        let rows = StatsAggregator.faceoffRecords(store.progress)
+        if !rows.isEmpty {
+            TSectionLabel(text: "1v1 record")
+            TCard {
+                ForEach(rows, id: \.botID) { row in
+                    let name = store.roster.personas.first { $0.id == row.botID }.map { store.name($0) } ?? row.botID
+                    SettingsValueRow(name, "\(row.record.wins)–\(row.record.losses)" + (row.record.draws > 0 ? "–\(row.record.draws)" : ""))
+                }
+                SettingsNote("Wins–losses(–draws). Rating \(Int(store.rating.rating.rounded())).")
+            }
+        }
+    }
+}
+
+/// Optional pacing totals and break tracker (§7.9): off by default, facts only.
+struct PacingCards: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    @State private var plannedDays = 7
+
+    var body: some View {
+        let settings = M8Hub.settings(model)
+        let stats = M8Hub.stats(model)
+        let care = M8Hub.care(model)
+        TSectionLabel(text: "Pacing (optional)")
+        TCard {
+            TToggle("Daily pacing totals", isOn: Binding(get: { settings.pacingEnabled }, set: { settings.pacingEnabled = $0 }))
+            if let pace = PacingStats.pacing(stats.aggregator, now: Date(), enabled: settings.pacingEnabled) {
+                ForEach(pace.lines, id: \.self) { SettingsNote($0) }
+            }
+            TToggle("Break tracker", isOn: Binding(get: { settings.toleranceBreakEnabled }, set: { settings.toleranceBreakEnabled = $0 }))
+            if let b = PacingStats.breaks(care.breaks, now: Date(), calendar: stats.calendar, enabled: settings.toleranceBreakEnabled) {
+                ForEach(b.lines, id: \.self) { SettingsNote($0) }
+                if b.current == nil {
+                    Stepper("Planned: \(plannedDays) days", value: $plannedDays, in: 1...90)
+                        .font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
+                    TButton("Start a break", systemImage: "pause.circle", fullWidth: true) { care.startBreak(plannedDays: plannedDays) }
+                } else {
+                    TButton("End the break", systemImage: "play.circle", fullWidth: true) { care.endBreak() }
+                }
+            }
+        }
+    }
+}
