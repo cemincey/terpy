@@ -1,0 +1,310 @@
+import SwiftUI
+import TerpyKit
+
+/// Text helpers for profile values (°F / °C follow the app setting).
+enum ProfileFormat {
+    static func temp(_ f: Double, celsius: Bool) -> String {
+        celsius ? "\(Int(((f - 32) * 5 / 9).rounded())) °C" : "\(Int(f.rounded())) °F"
+    }
+
+    static func summary(_ p: Profile, celsius: Bool) -> String {
+        var s = "\(temp(p.tempF, celsius: celsius)) · \(Int(p.timeS.rounded())) s"
+        if p.boostTempF > 0 { s += " · boost +\(Int(p.boostTempF.rounded()))°" }
+        return s
+    }
+
+    /// "Slot 2 (Balanced)" for slot pickers.
+    @MainActor
+    static func slotChoice(_ slot: Int, device: DeviceStore) -> String {
+        guard let chip = device.profiles.first(where: { $0.id == slot }) else { return "Slot \(slot + 1)" }
+        return "Slot \(slot + 1) (\(chip.name))"
+    }
+
+    static func rampSummary(_ r: RampCurve, celsius: Bool) -> String {
+        let k = r.sortedKeyframes
+        guard let first = k.first, let last = k.last else { return "Ramp" }
+        return "Ramp \(temp(first.tempF, celsius: celsius)) → \(temp(last.tempF, celsius: celsius)), \(r.interpolation.label)"
+    }
+}
+
+extension RampInterpolation {
+    var label: String {
+        switch self {
+        case .step: return "step"
+        case .linear: return "linear"
+        case .easeIn: return "ease-in"
+        case .easeOut: return "ease-out"
+        }
+    }
+}
+
+/// "Terpy-enhanced": the profile carries data a device slot can't store (ramp, lighting) — §7.6.
+struct EnhancedBadge: View {
+    var body: some View {
+        TBadge("Terpy-enhanced", systemImage: "sparkles", tone: .accent)
+            .accessibilityLabel("Terpy-enhanced: has a ramp or lighting that runs while Terpy is connected")
+    }
+}
+
+/// One library profile in a list.
+struct ProfileRowView: View {
+    @Environment(\.theme) private var theme
+    var profile: Profile
+    var celsius: Bool
+    var selected = false
+
+    var body: some View {
+        let p = theme.palette
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(profile.name)
+                        .font(theme.type.headline)
+                        .foregroundStyle(p.textPrimary)
+                        .lineLimit(1)
+                    if profile.favorite {
+                        Image(systemName: "star.fill").font(.caption).foregroundStyle(p.accentText)
+                            .accessibilityLabel("Favorite")
+                    }
+                }
+                Text(ProfileFormat.summary(profile, celsius: celsius))
+                    .font(theme.type.numeralsSmall)
+                    .foregroundStyle(p.textSecondary)
+                let tags = profile.tags.filter { !$0.hasPrefix("preset:") }
+                if profile.isTerpyEnhanced || !tags.isEmpty {
+                    HStack(spacing: 6) {
+                        if profile.isTerpyEnhanced { EnhancedBadge() }
+                        ForEach(tags.prefix(3), id: \.self) { t in TBadge(t, tone: .neutral) }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(p.accentText) }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .themedSurface(.control, state: selected ? .selected : .raised)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Short-lived banner with an optional Undo (library delete).
+struct ProfileNoticeBanner: View {
+    @Environment(\.theme) private var theme
+    var store: ProfileStore
+
+    var body: some View {
+        if let n = store.notice {
+            HStack(spacing: 12) {
+                Text(n.text)
+                    .font(theme.type.callout)
+                    .foregroundStyle(theme.palette.textPrimary)
+                Spacer(minLength: 0)
+                if n.canUndo { TButton("Undo", systemImage: "arrow.uturn.backward", kind: .primary) { store.undoDelete() } }
+                Button { store.dismissNotice() } label: {
+                    Image(systemName: "xmark").foregroundStyle(theme.palette.textSecondary).frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss")
+            }
+            .padding(14)
+            .themedSurface(.card)
+            .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
+
+// MARK: - Slot write review (diff → confirm → write → verify → rollback offer)
+
+/// The review sheet every slot write goes through (§7.6 steps 1–6).
+struct SlotReviewSheet: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    var flow: SlotSyncFlow
+
+    var body: some View {
+        let p = theme.palette
+        let celsius = model.units == .celsius
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                switch flow.stage {
+                case .idle, .loading:
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Reading the device's slots…").font(theme.type.callout).foregroundStyle(p.textSecondary)
+                    }
+                case .review:
+                    review(celsius: celsius)
+                case .writing:
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Writing and checking each value… \(flow.written)/\(flow.plans.count) slots")
+                            .font(theme.type.callout).foregroundStyle(p.textPrimary)
+                    }
+                    Text("Keep Terpy open and the device nearby.").font(theme.type.caption).foregroundStyle(p.textSecondary)
+                case .succeeded(let msg):
+                    Label(msg, systemImage: "checkmark.seal.fill")
+                        .font(theme.type.headline).foregroundStyle(p.success)
+                    Text("The old values were backed up first.").font(theme.type.caption).foregroundStyle(p.textSecondary)
+                    TButton("Done", kind: .primary, fullWidth: true) { flow.dismiss() }
+                case .failed(let msg):
+                    Label(msg, systemImage: "exclamationmark.triangle.fill")
+                        .font(theme.type.headline).foregroundStyle(p.warning)
+                    if !flow.failedReports.isEmpty {
+                        Text("Part of the slot may hold new values. Put the previous values back? (Your before-write backup is saved either way.)")
+                            .font(theme.type.callout).foregroundStyle(p.textSecondary)
+                        TButton("Restore previous values", systemImage: "arrow.uturn.backward", kind: .primary, fullWidth: true) {
+                            Task { await flow.rollback() }
+                        }
+                        TButton("Keep as is", fullWidth: true) { flow.dismiss() }
+                    } else {
+                        TButton("Close", fullWidth: true) { flow.dismiss() }
+                    }
+                case .rollingBack:
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Restoring the previous values…").font(theme.type.callout).foregroundStyle(p.textPrimary)
+                    }
+                case .rolledBack(let msg):
+                    Label(msg, systemImage: "arrow.uturn.backward.circle.fill")
+                        .font(theme.type.headline).foregroundStyle(p.textPrimary)
+                    TButton("Done", kind: .primary, fullWidth: true) { flow.dismiss() }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .interactiveDismissDisabled(flow.stage == .writing || flow.stage == .rollingBack)
+    }
+
+    @ViewBuilder private func review(celsius: Bool) -> some View {
+        let p = theme.palette
+        if !flow.problems.isEmpty {
+            ForEach(flow.problems, id: \.self) { msg in
+                Label(msg, systemImage: "exclamationmark.circle").font(theme.type.callout).foregroundStyle(p.warning)
+            }
+        }
+        if flow.plans.isEmpty && flow.problems.isEmpty {
+            Label("The device already has these values. Nothing to write.", systemImage: "checkmark.circle")
+                .font(theme.type.callout).foregroundStyle(p.textPrimary)
+            TButton("Close", fullWidth: true) { flow.dismiss() }
+        }
+        ForEach(flow.plans, id: \.slot) { plan in
+            TCard(padding: 14) {
+                HStack {
+                    Text("Slot \(plan.slot + 1)").font(theme.type.headline).foregroundStyle(p.textPrimary)
+                    Spacer()
+                    if !plan.adjustments.isEmpty { TBadge("Clamped", systemImage: "arrow.down.right.and.arrow.up.left", tone: .warning) }
+                }
+                ForEach(Array(plan.changes.enumerated()), id: \.offset) { _, c in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(SlotChangeText.fieldName(c.field).capitalized)
+                            .font(theme.type.caption).foregroundStyle(p.textSecondary)
+                            .frame(width: 92, alignment: .leading)
+                        Text(SlotChangeText.value(c.old, celsius: celsius))
+                            .font(theme.type.numeralsSmall).foregroundStyle(p.textSecondary).strikethrough()
+                        Image(systemName: "arrow.right").font(.caption).foregroundStyle(p.textSecondary)
+                        Text(SlotChangeText.value(c.new, celsius: celsius))
+                            .font(theme.type.numeralsSmall).foregroundStyle(p.textPrimary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                ForEach(Array(plan.adjustments.enumerated()), id: \.offset) { _, a in
+                    Text("Clamped \(a.field.rawValue): \(a.requested) → \(a.applied)")
+                        .font(theme.type.caption).foregroundStyle(p.warning)
+                }
+                ForEach(Array(plan.warnings.enumerated()), id: \.offset) { _, w in
+                    Text(w.message).font(theme.type.caption).foregroundStyle(p.warning)
+                }
+                ForEach(Array(plan.blockers.enumerated()), id: \.offset) { _, b in
+                    Label(SlotSyncFlow.describe(b), systemImage: "lock.fill").font(theme.type.caption).foregroundStyle(p.danger)
+                }
+            }
+        }
+        if !flow.plans.isEmpty {
+            Text("Terpy backs up the current values, writes each field in order and reads it back. Ramps and lighting stay in Terpy.")
+                .font(theme.type.caption).foregroundStyle(p.textSecondary)
+            TButton("Write \(flow.changeCount) change\(flow.changeCount == 1 ? "" : "s") to the device",
+                    systemImage: "square.and.arrow.down", kind: .primary, fullWidth: true) {
+                Task { await flow.confirm() }
+            }
+            .disabled(!flow.canExecute)
+            TButton("Cancel", fullWidth: true) { flow.dismiss() }
+        }
+    }
+}
+
+extension View {
+    /// Presents the shared slot-write review sheet.
+    func slotReviewSheet(_ flow: SlotSyncFlow) -> some View {
+        modifier(SlotReviewPresenter(flow: flow))
+    }
+}
+
+private struct SlotReviewPresenter: ViewModifier {
+    @Bindable var flow: SlotSyncFlow
+    func body(content: Content) -> some View {
+        content.tSheet(isPresented: $flow.isPresented, title: flow.job?.title ?? "Write to device") {
+            SlotReviewSheet(flow: flow)
+        }
+    }
+}
+
+// MARK: - Home: dial long-press quick edit (§7.2)
+
+/// Edits the active slot's temp/time with haptic detents, then saves through the review sheet.
+struct SlotQuickEditView: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    var onSave: () -> Void
+    @State private var tempF: Double = 500
+    @State private var timeS: Double = 40
+    @State private var loaded = false
+
+    var body: some View {
+        let dev = model.device
+        let store = ProfilesHub.store(for: model)
+        let flow = ProfilesHub.flow(for: model)
+        let limits = store.limits
+        let celsius = model.units == .celsius
+        VStack(alignment: .leading, spacing: 18) {
+            TSlider("Temperature", value: $tempF, in: limits.minTempF...limits.maxTempF, step: 5) {
+                ProfileFormat.temp($0, celsius: celsius)
+            }
+            .onChange(of: tempF) { _, _ in if model.haptics != .off { Haptics.selection() } }
+            TSlider("Time", value: $timeS, in: limits.minTimeS...limits.maxTimeS, step: 5) { "\(Int($0)) s" }
+                .onChange(of: timeS) { _, _ in if model.haptics != .off { Haptics.selection() } }
+            if tempF > limits.warnTempF {
+                Text("Above your \(ProfileFormat.temp(limits.warnTempF, celsius: celsius)) warn limit.")
+                    .font(theme.type.caption).foregroundStyle(theme.palette.warning)
+            }
+            if let bound = store.boundProfile(slot: dev.activeProfileID) {
+                Text("Also updates “\(bound.name)” in your library.")
+                    .font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
+            }
+            TButton("Review and save to slot \(dev.activeProfileID + 1)", systemImage: "square.and.arrow.down",
+                    kind: .primary, fullWidth: true) {
+                let slot = dev.activeProfileID, t = tempF, s = timeS
+                onSave()
+                Task {
+                    // Let this sheet finish dismissing before the review sheet presents.
+                    try? await Task.sleep(for: .milliseconds(450))
+                    await flow.beginQuickEdit(slot: slot, tempF: t, timeS: s)
+                }
+            }
+            .disabled(dev.phase.isRunning || !model.deviceAvailable)
+            if dev.phase.isRunning {
+                Text("Stop the cycle to edit the profile.").font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
+            } else if !model.deviceAvailable {
+                Text("Connect your device (or turn on Demo mode) to edit its slots.")
+                    .font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
+            }
+        }
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            tempF = min(max(Double(dev.activeProfile.tempF), limits.minTempF), limits.maxTempF)
+            timeS = min(max(Double(dev.activeProfile.seconds), limits.minTimeS), limits.maxTimeS)
+        }
+    }
+}

@@ -1,0 +1,252 @@
+import Foundation
+import Observation
+import TerpyKit
+
+/// Runs temperature ramps (§7.5) on cycles the owner started — from Terpy or the device button.
+///
+/// "Ramp follows the slot": when a cycle starts on a slot that holds a library profile with a
+/// ramp (written there through Device Slots), the ramp runs on that cycle. It steps TerpyKit's
+/// `RampEngine` (via `RampCycleDriver`) on every `HeatStore` cycle event, writing only the running
+/// session's target (`/p/app/thc/temp`), falling back to the boost offset (`/p/app/tmpo`) — never
+/// profile memory, never Start (§12.1). A link drop mid-ramp is logged as "ramp interrupted"; the
+/// device finishes its base cycle. Governor memory (fallback mode, learned caps, safe pacing) is
+/// kept per device.
+@MainActor
+@Observable
+final class RampStore {
+
+    struct RunSummary: Identifiable, Equatable {
+        let id = UUID()
+        let profileName: String
+        let startedAt: Date
+        let outcome: String
+        let mode: String
+        let writes: Int
+        let interrupted: Bool
+    }
+
+    struct ActiveRamp: Equatable {
+        let profileID: String
+        let profileName: String
+        let curve: RampCurve
+        var status: String
+        var mode: String
+        var writes: Int
+    }
+
+    private(set) var active: ActiveRamp?
+    private(set) var history: [RunSummary] = []
+    var lastRun: RunSummary? { history.first }
+
+    /// Owner switch (Heat screen). Off = cycles run on the device's own profile only.
+    var enabled: Bool {
+        didSet { defaults.set(enabled, forKey: Self.enabledKey) }
+    }
+
+    @ObservationIgnored private let device: DeviceStore
+    @ObservationIgnored private let profiles: ProfileStore
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var driver: RampCycleDriver?
+    @ObservationIgnored private var deviceKey: String?
+    @ObservationIgnored private var startedAt = Date()
+    @ObservationIgnored private var runID = 0
+    @ObservationIgnored private var inFlight = false
+    @ObservationIgnored private var starting = false
+    @ObservationIgnored private var pendingEnd: RecordedCycle.EndReason?
+    @ObservationIgnored private var token: UUID?
+
+    private static let enabledKey = "terpy.ramp.enabled"
+    private static func memoryKey(_ device: String) -> String { "terpy.ramp.memory." + device }
+
+    init(device: DeviceStore, profiles: ProfileStore, defaults: UserDefaults = .standard) {
+        self.device = device
+        self.profiles = profiles
+        self.defaults = defaults
+        enabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        token = device.heat.subscribe { [weak self] e in self?.handle(e) }
+    }
+
+    // MARK: What would run
+
+    /// The library profile with a ramp bound to `slot` on this device, if any.
+    func rampProfile(slot: Int) -> Profile? {
+        guard let p = profiles.boundProfile(slot: slot), p.ramp != nil else { return nil }
+        return p
+    }
+
+    /// The ramp the next cycle on the active slot would run.
+    var nextRamp: Profile? { enabled ? rampProfile(slot: device.activeProfileID) : nil }
+
+    // MARK: Heat events
+
+    private func handle(_ e: HeatCycleEvent) {
+        switch e {
+        case .started: begin()
+        case .ready, .updated: step()
+        case .ended(let r): end(r.endReason)
+        case .emergencyStop: end(.emergencyStop)
+        }
+    }
+
+    private func begin() {
+        guard enabled, driver == nil, !starting, let profile = nextRamp, let ramp = profile.ramp,
+              let session = device.session, let key = device.profileDeviceKey else { return }
+        starting = true
+        runID += 1
+        let id = runID
+        Task { [weak self] in
+            // The cycle's own starting target, read once before the first write (base for offsets).
+            let baseC = try? await session.readTargetC()
+            guard let self else { return }
+            self.starting = false
+            guard id == self.runID, self.device.phase.isRunning else { return }
+            let memory = self.loadMemory(key)
+            var config = RampEngineConfig()
+            config.deviceBoostDeltaF = self.device.heat.boostDeltaF
+            self.driver = RampCycleDriver(profileId: profile.id, profileName: profile.name, source: .curve(ramp),
+                                          sessionTargetF: baseC.map(Temperature.cToF),
+                                          limits: self.profiles.limits, config: config, memory: memory)
+            self.deviceKey = key
+            self.startedAt = Date()
+            self.pendingEnd = nil
+            self.active = ActiveRamp(profileID: profile.id, profileName: profile.name, curve: ramp,
+                                     status: "Waiting for Ready", mode: memory.preferredMode.rawValue, writes: 0)
+            self.device.log.connectionEvent("ramp armed: \(profile.name) (mode \(memory.preferredMode.rawValue)\(memory.safeMode ? ", safe pacing" : ""))")
+        }
+    }
+
+    private func step() {
+        guard let d = driver, !inFlight, let session = device.session else { return }
+        inFlight = true
+        let id = runID
+        let dash = device.dashboard
+        let heating = (dash.operatingState?.isHeating ?? false) || dash.phase == .preheat || dash.phase == .active || dash.phase == .ready
+        let preheating = dash.phase == .preheat
+        let sink = makeSink(session)
+        Task { [weak self] in
+            var dd = d
+            await dd.tick(heating: heating, preheating: preheating, elapsedS: dash.elapsedS, totalS: dash.totalS,
+                          nowS: session.now, sink: sink)
+            guard let self, id == self.runID else { return }
+            self.driver = dd
+            self.inFlight = false
+            self.refreshActive()
+            if let reason = self.pendingEnd { self.end(reason) }
+            else if dd.status.isTerminal { self.finish() }
+        }
+    }
+
+    private func end(_ reason: RecordedCycle.EndReason) {
+        guard let current = driver else { return }
+        if inFlight { pendingEnd = reason; return }
+        pendingEnd = nil
+        if reason == .linkLost || device.session == nil {
+            var d = current
+            d.linkLost(atS: device.session?.now ?? 0)
+            device.log.connectionEvent("ramp interrupted: \(d.profileName) (link lost; the device finishes its base cycle)")
+            driver = d
+            finish()
+            return
+        }
+        guard let session = device.session else { return }
+        inFlight = true
+        let id = runID
+        let sink = makeSink(session)
+        let emergency = reason == .emergencyStop
+        Task { [weak self] in
+            var d = current
+            if emergency { await d.cancel(atS: session.now, sink: sink) }
+            else { await d.tick(heating: false, preheating: false, elapsedS: nil, totalS: nil, nowS: session.now, sink: sink) }
+            guard let self, id == self.runID else { return }
+            self.inFlight = false
+            self.driver = d
+            self.finish()
+        }
+    }
+
+    /// Owner tapped "Stop ramp": the session continues on the device's own target.
+    func cancel() {
+        guard let d = driver, let session = device.session else { return }
+        runID += 1   // drop any tick in flight
+        let id = runID
+        inFlight = true
+        let sink = makeSink(session)
+        Task { [weak self] in
+            var dd = d
+            await dd.cancel(atS: session.now, sink: sink)
+            guard let self, id == self.runID else { return }
+            self.inFlight = false
+            self.driver = dd
+            self.finish()
+        }
+    }
+
+    private func finish() {
+        guard let d = driver else { return }
+        if let key = deviceKey { saveMemory(d.memory, key) }
+        let summary = RunSummary(profileName: d.profileName, startedAt: startedAt, outcome: Self.describe(d.status),
+                                 mode: d.mode.rawValue, writes: d.writes, interrupted: d.interrupted)
+        history.insert(summary, at: 0)
+        if history.count > 20 { history.removeLast(history.count - 20) }
+        for line in d.engine.log.suffix(40) {
+            device.log.connectionEvent("ramp t=\(String(format: "%.1f", line.atS)) \(line.message)")
+        }
+        device.log.connectionEvent("ramp ended: \(d.profileName) · \(summary.outcome) · \(d.writes) writes")
+        driver = nil
+        active = nil
+        inFlight = false
+        pendingEnd = nil
+        runID += 1
+    }
+
+    private func refreshActive() {
+        guard let d = driver, var a = active else { return }
+        a.status = Self.describe(d.status)
+        a.mode = d.mode.rawValue
+        a.writes = d.writes
+        active = a
+    }
+
+    private func makeSink(_ session: DeviceSession) -> SessionRampSink {
+        let device = self.device
+        return SessionRampSink(session: session, limits: profiles.limits, boostHook: { try await device.rampBoost() })
+    }
+
+    // MARK: Per-device memory
+
+    private func loadMemory(_ key: String) -> RampGovernorMemory {
+        guard let data = defaults.data(forKey: Self.memoryKey(key)),
+              let m = try? JSONDecoder().decode(RampGovernorMemory.self, from: data) else { return RampGovernorMemory() }
+        return m
+    }
+
+    private func saveMemory(_ m: RampGovernorMemory, _ key: String) {
+        if let data = try? JSONEncoder().encode(m) { defaults.set(data, forKey: Self.memoryKey(key)) }
+    }
+
+    /// Settings-style reset (the next ramp probes the live path again at normal pacing).
+    func resetMemory() {
+        guard let key = device.profileDeviceKey else { return }
+        defaults.removeObject(forKey: Self.memoryKey(key))
+    }
+
+    static func describe(_ s: RampStatus) -> String {
+        switch s {
+        case .waitingForCycle: return "Waiting for Ready"
+        case .running(let m):
+            switch m {
+            case .live: return "Following the curve"
+            case .boostOffset: return "Following the curve (offset path)"
+            case .none: return "Stopped"
+            }
+        case .finished: return "Finished with the cycle"
+        case .stopped(let r):
+            switch r {
+            case .linkLost: return "Ramp interrupted (link lost)"
+            case .cancelled: return "Stopped by you"
+            case .verificationFailed: return "The device didn't follow; ramp stopped, cycle continued"
+            case .noTarget: return "No target to ramp from"
+            }
+        }
+    }
+}
