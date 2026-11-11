@@ -99,7 +99,7 @@ public struct TelemetrySample: Sendable, Equatable {
     }
 }
 
-public enum EmergencyReason: String, Sendable, Equatable {
+public enum EmergencyReason: String, Sendable, Equatable, Codable {
     case overTemperature      // chamber ≥ 600 °F
     case staleTemperature     // no temperature for > 4 s while heating
     case targetAboveLimit     // device target > min(590, user max) + 5 °F
