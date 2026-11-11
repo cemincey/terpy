@@ -27,7 +27,9 @@ targets:
       - App
     dependencies:
       - package: TerpyKit
-    scheme: {}                      # emit a shared "Terpy" scheme so CI's `xcodebuild -scheme Terpy` finds it
+    scheme:                         # shared "Terpy" scheme so CI's `xcodebuild -scheme Terpy` finds it
+      testTargets:
+        - TerpyScreenshots          # UI screenshot tests (screenshots.yml runs -only-testing:TerpyScreenshots)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app
@@ -37,3 +39,20 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Terpy connects to your own Puffco over Bluetooth to control heat, lighting and profiles."
         TARGETED_DEVICE_FAMILY: "1"   # iPhone
+
+  # Demo-mode screenshot capture for every theme × appearance × key screen (§9.3, §10).
+  TerpyScreenshots:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests/TerpyScreenshots
+    dependencies:
+      - target: Terpy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app.screenshots
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Terpy
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"            # XCTest UI code; keeps strict-concurrency noise out of a test-only target
+        SWIFT_STRICT_CONCURRENCY: minimal
