@@ -7,6 +7,9 @@ import PackageDescription
 
 let package = Package(
     name: "TerpyKit",
+    // Apple minimums match the app (iOS 18, D7). Without this Xcode builds the package for its
+    // ancient default target and rejects AsyncStream/Task/ContinuousClock. Ignored on Windows/Linux.
+    platforms: [.iOS(.v18), .macOS(.v14)],
     products: [
         .library(name: "TerpyKit", targets: ["TerpyKit"]),
     ],
