@@ -10,6 +10,7 @@ struct TerpyApp: App {
         let model = AppModel()
         if model.screenshotMode { UIView.setAnimationsEnabled(false) }
         BackgroundServices.install(model)   // M9: widgets, Live Activities, background log, intents
+        _ = model.device.lighting   // M6: start the lighting store so per-phase lighting follows heat on any tab
         _model = State(initialValue: model)
     }
 
