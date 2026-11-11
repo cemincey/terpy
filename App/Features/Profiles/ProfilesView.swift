@@ -1,0 +1,179 @@
+import SwiftUI
+import TerpyKit
+import UniformTypeIdentifiers
+
+/// Profile library (§7.6): search, tags, favorites, rename, duplicate, reorder, delete with undo,
+/// JSON import/export through the share sheet, and the way into Presets, Device Slots and Slot Sets.
+struct ProfilesView: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    @State private var importing = false
+    @State private var reordering = false
+    @State private var renaming: Profile?
+    @State private var renameText = ""
+    @State private var writeTarget: Profile?
+    @State private var creating = false
+    @State private var newDraft = Profile(name: "New profile", tempF: 500, timeS: 40)
+
+    var body: some View {
+        let store = ProfilesHub.store(for: model)
+        @Bindable var bindable = store
+        let p = theme.palette
+        let celsius = model.units == .celsius
+        let list = store.filtered
+        TScreen(id: "profiles", title: "Profiles", subtitle: "\(store.profiles.count) in your library", showsNavBar: true) {
+            ProfileNoticeBanner(store: store)
+
+            HStack(spacing: 10) {
+                NavigationLink { PresetsView() } label: { hubTile("Presets", "sparkles.rectangle.stack") }
+                NavigationLink { DeviceSlotsView() } label: { hubTile("Device slots", "square.grid.2x2") }
+                NavigationLink { SlotSetsView() } label: { hubTile("Slot sets", "square.stack.3d.up") }
+            }
+            .buttonStyle(.plain)
+
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(p.textSecondary)
+                TextField("Search names, tags, notes", text: $bindable.query)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("profileSearch")
+                if !store.query.isEmpty {
+                    Button { store.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(p.textSecondary) }
+                        .buttonStyle(.plain).accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .themedSurface(.control)
+
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    TButton("Favorites", systemImage: "star.fill", kind: .chip, isSelected: store.favoritesOnly) {
+                        store.favoritesOnly.toggle()
+                    }
+                    ForEach(store.allTags, id: \.self) { tag in
+                        TButton(tag, kind: .chip, isSelected: store.tagFilter == tag) {
+                            store.tagFilter = store.tagFilter == tag ? nil : tag
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .scrollIndicators(.hidden)
+
+            if store.profiles.isEmpty {
+                TCard {
+                    Text("Your library is empty").font(theme.type.headline).foregroundStyle(p.textPrimary)
+                    Text("Start from a preset, make your own, or import a Terpy profiles file. Profiles live in Terpy; write any of them to one of the device's 4 slots.")
+                        .font(theme.type.callout).foregroundStyle(p.textSecondary)
+                    NavigationLink { PresetsView() } label: {
+                        Label("Browse presets", systemImage: "sparkles.rectangle.stack")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TButtonStyle(kind: .primary))
+                }
+            } else if list.isEmpty {
+                Text("No profiles match.").font(theme.type.callout).foregroundStyle(p.textSecondary)
+            }
+
+            ForEach(list) { profile in
+                NavigationLink { ProfileEditorView(profile: profile, isNew: false) } label: {
+                    ProfileRowView(profile: profile, celsius: celsius)
+                }
+                .buttonStyle(.plain)
+                .draggable(profile.id)
+                .contextMenu {
+                    Button { store.toggleFavorite(profile.id) } label: {
+                        Label(profile.favorite ? "Unfavorite" : "Favorite", systemImage: profile.favorite ? "star.slash" : "star")
+                    }
+                    Button { renameText = profile.name; renaming = profile } label: { Label("Rename", systemImage: "pencil") }
+                    Button { store.duplicate(profile.id) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                    Button { writeTarget = profile } label: { Label("Write to slot…", systemImage: "square.and.arrow.down") }
+                        .disabled(!model.deviceAvailable)
+                    Button { store.saveAsPreset(profile.id) } label: { Label("Save as preset", systemImage: "sparkles") }
+                    if let data = try? store.exportData([profile]) {
+                        ShareLink(item: ProfileExportFile(data: data), preview: SharePreview(profile.name)) {
+                            Label("Export", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    Divider()
+                    Button(role: .destructive) { store.delete(profile.id) } label: { Label("Delete", systemImage: "trash") }
+                }
+                .accessibilityAction(named: "Delete") { store.delete(profile.id) }
+                .accessibilityAction(named: "Duplicate") { store.duplicate(profile.id) }
+            }
+        }
+        .animation(.snappy, value: store.notice)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu {
+                    Button { newDraft = store.newProfile(); creating = true } label: { Label("New profile", systemImage: "plus") }
+                    Button { importing = true } label: { Label("Import JSON…", systemImage: "square.and.arrow.down.on.square") }
+                    if let data = try? store.exportData() {
+                        ShareLink(item: ProfileExportFile(data: data), preview: SharePreview("Terpy Profiles")) {
+                            Label("Export library", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    Button { reordering = true } label: { Label("Reorder", systemImage: "arrow.up.arrow.down") }
+                        .disabled(store.profiles.count < 2)
+                } label: {
+                    Image(systemName: "plus.circle.fill").font(.title3)
+                }
+                .accessibilityLabel("Library actions")
+            }
+        }
+        .navigationDestination(isPresented: $creating) { ProfileEditorView(profile: newDraft, isNew: true) }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            if case .success(let url) = result { store.importFile(url) }
+        }
+        .alert("Rename profile", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $renameText)
+            Button("Save") { if let r = renaming { store.rename(r.id, to: renameText) }; renaming = nil }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        } message: {
+            Text("Up to 16 bytes are stored on the device.")
+        }
+        .confirmationDialog("Write \(writeTarget?.name ?? "") to which slot?",
+                            isPresented: Binding(get: { writeTarget != nil }, set: { if !$0 { writeTarget = nil } }),
+                            titleVisibility: .visible) {
+            ForEach(0..<4, id: \.self) { slot in
+                Button(ProfileFormat.slotChoice(slot, device: model.device)) {
+                    if let t = writeTarget { Task { await ProfilesHub.flow(for: model).begin(profile: t, slot: slot) } }
+                    writeTarget = nil
+                }
+            }
+        }
+        .tSheet(isPresented: $reordering, title: "Reorder") { ProfileReorderList() }
+    }
+
+    private func hubTile(_ title: String, _ icon: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon).font(.title3.weight(theme.symbolWeight)).foregroundStyle(theme.palette.accentText)
+            Text(title).font(theme.type.caption.weight(.semibold)).foregroundStyle(theme.palette.textPrimary)
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, minHeight: 72)
+        .padding(.vertical, 8)
+        .themedSurface(.control)
+    }
+}
+
+/// Drag-to-reorder list (a real `List` in edit mode, inside a sheet).
+struct ProfileReorderList: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let store = ProfilesHub.store(for: model)
+        List {
+            ForEach(store.profiles) { p in
+                Text(p.name).font(theme.type.callout).foregroundStyle(theme.palette.textPrimary)
+                    .listRowBackground(Color.clear)
+            }
+            .onMove { from, to in store.move(fromOffsets: from, toOffset: to) }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .environment(\.editMode, .constant(.active))
+    }
+}

@@ -403,3 +403,48 @@ struct HeatTimersCard: View {
         }
     }
 }
+
+// MARK: - M5 ramps
+
+/// Ramp status on the Heat tab (§7.5): on/off, which ramp the next cycle on this slot runs, the
+/// running ramp with "Stop ramp" (the cycle continues), and the last run ("ramp interrupted" when
+/// the link dropped).
+struct RampStatusCard: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let p = theme.palette
+        let ramps = ProfilesHub.ramps(for: model)
+        @Bindable var bindable = ramps
+        let celsius = model.units == .celsius
+        TCard {
+            HStack {
+                Text("Temperature ramping").font(theme.type.headline).foregroundStyle(p.textPrimary)
+                Spacer()
+                if ramps.active != nil { TBadge("Running", systemImage: "waveform.path.ecg", tone: .accent) }
+            }
+            TToggle("Run ramps on cycles", isOn: $bindable.enabled)
+            if let a = ramps.active {
+                Text(a.profileName).font(theme.type.callout.weight(.semibold)).foregroundStyle(p.textPrimary)
+                Text(ProfileFormat.rampSummary(a.curve, celsius: celsius)).font(theme.type.caption).foregroundStyle(p.textSecondary)
+                Text("\(a.status) · \(a.writes) writes · path \(a.mode)").font(theme.type.caption).foregroundStyle(p.textSecondary)
+                TButton("Stop ramp", systemImage: "stop.circle", fullWidth: true) { ramps.cancel() }
+                    .accessibilityHint("The cycle keeps running at the device's own target")
+            } else if let next = ramps.nextRamp, let r = next.ramp {
+                Text("The next cycle on slot \(model.device.activeProfileID + 1) runs \(next.name)'s ramp — started from Terpy or the device button.")
+                    .font(theme.type.callout).foregroundStyle(p.textSecondary)
+                Text(ProfileFormat.rampSummary(r, celsius: celsius)).font(theme.type.caption).foregroundStyle(p.textSecondary)
+            } else {
+                Text("Give a profile a ramp, then write it to a slot. Ramps move the running session's target while Terpy is connected; they never start heat or write the slot.")
+                    .font(theme.type.callout).foregroundStyle(p.textSecondary)
+            }
+            if let last = ramps.lastRun, ramps.active == nil {
+                Label("Last: \(last.profileName) — \(last.outcome) (\(last.writes) writes)",
+                      systemImage: last.interrupted ? "exclamationmark.triangle.fill" : "clock")
+                    .font(theme.type.caption)
+                    .foregroundStyle(last.interrupted ? p.warning : p.textSecondary)
+            }
+        }
+    }
+}
