@@ -15,6 +15,7 @@ struct HoldToStartButton: View {
     @GestureState private var holding = false
     @State private var fill: CGFloat = 0
     @State private var hint = false
+    @State private var fired = false
 
     var body: some View {
         let p = theme.palette
@@ -22,6 +23,7 @@ struct HoldToStartButton: View {
         VStack(spacing: 8) {
             Button {
                 guard enabled else { return }
+                if fired { fired = false; return }   // release after a completed hold
                 hint = true
                 Haptics.selection()
             } label: {
@@ -47,6 +49,7 @@ struct HoldToStartButton: View {
                     .updating($holding) { value, state, _ in state = value }
                     .onEnded { _ in
                         guard enabled else { return }
+                        fired = true
                         hint = false
                         onStart()
                     }
@@ -194,7 +197,6 @@ private struct HeatToastHost: ViewModifier {
                         .padding(.horizontal, 16)
                         .padding(.top, 4)
                         .transition(.move(edge: .top).combined(with: .opacity))
-                        .onAppear { UIAccessibility.post(notification: .announcement, argument: "\(t.title). \(t.message)") }
                 }
             }
             .animation(theme.spring, value: heat.toast)

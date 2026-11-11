@@ -19,7 +19,7 @@ final class SessionStore {
 
     @ObservationIgnored private var diskRepo: CycleRepository?
     @ObservationIgnored private var demoRepo: CycleRepository?
-    @ObservationIgnored private let calendar = Calendar.current
+    private let calendar = Calendar.current
 
     init() {}
 
@@ -29,7 +29,8 @@ final class SessionStore {
     private var repo: CycleRepository {
         if isDemo {
             if let demoRepo { return demoRepo }
-            let r: CycleRepository = (try? SwiftDataCycleRepository(inMemory: true)) ?? MemoryCycleRepository()
+            let r: CycleRepository
+            if let s = try? SwiftDataCycleRepository(inMemory: true) { r = s } else { r = MemoryCycleRepository() }
             demoRepo = r
             return r
         }
