@@ -33,7 +33,7 @@ enum HapticsLevel: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum OnboardingStep: String, CaseIterable, Sendable {
-    case welcome, theme, bluetooth, scan
+    case welcome, theme, bluetooth, scan, connect
 }
 
 /// App-wide UI state: theme, appearance, Demo mode, onboarding and tab selection.
@@ -58,7 +58,10 @@ final class AppModel {
     var onboardingStep: OnboardingStep = .welcome
 
     let screenshotMode: Bool
-    let demo: DemoDeviceSource
+    /// Bluetooth: scan, claimed devices, transports (App/BLE).
+    let connections: ConnectionManager
+    /// The live device surface for every screen (Demo or the claimed Proxy).
+    let device: DeviceStore
 
     private let defaults: UserDefaults
 
@@ -70,7 +73,9 @@ final class AppModel {
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments, defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        demo = DemoDeviceSource()
+        let shotsArg = arguments.contains("-screenshotMode")
+        connections = ConnectionManager(defaults: defaults, persist: !shotsArg)
+        device = DeviceStore(connections: connections)
         func arg(_ name: String) -> String? {
             guard let i = arguments.firstIndex(of: "-\(name)"), i + 1 < arguments.count else { return nil }
             return arguments[i + 1]
@@ -101,7 +106,28 @@ final class AppModel {
                 }
             }
         }
-        if shots { demo.freezeForScreenshots() }
+        if shots {
+            device.freezeForScreenshots()
+        } else {
+            activateSource()
+        }
+    }
+
+    /// Pick the device source: Demo if on; else the claimed device once onboarded.
+    /// Never creates the Bluetooth manager (permission prompt) unless a device is already claimed.
+    func activateSource() {
+        if demoMode {
+            device.useDemo()
+        } else if hasOnboarded, let claimed = connections.primary {
+            device.useDevice(claimed.id)
+        } else {
+            device.disconnectAll()
+        }
+    }
+
+    func scenePhaseChanged(active: Bool) {
+        guard !screenshotMode else { return }
+        device.scenePhaseChanged(active: active)
     }
 
     // MARK: Derived
@@ -116,7 +142,8 @@ final class AppModel {
         }
     }
 
-    var deviceAvailable: Bool { demoMode }
+    /// True when Home has live values to show (Demo or a connected device).
+    var deviceAvailable: Bool { device.isConnected }
 
     // MARK: Mutations (persisted unless in screenshot mode)
 
@@ -124,15 +151,36 @@ final class AppModel {
     func setAppearance(_ a: AppearanceMode) { appearance = a; save(a.rawValue, Key.appearance) }
     func setUnits(_ u: TempUnit) { units = u; save(u.rawValue, Key.units) }
     func setHaptics(_ h: HapticsLevel) { haptics = h; save(h.rawValue, Key.haptics) }
-    func setDemoMode(_ on: Bool) { demoMode = on; save(on, Key.demo) }
+    func setDemoMode(_ on: Bool) {
+        guard on != demoMode else { return }
+        demoMode = on
+        save(on, Key.demo)
+        if !screenshotMode { activateSource() }
+    }
     func setReduceMotion(_ on: Bool) { reduceMotionOverride = on; save(on, Key.reduceMotion) }
     func setReduceTransparency(_ on: Bool) { reduceTransparencyOverride = on; save(on, Key.reduceTransparency) }
 
     func finishOnboarding(demo: Bool) {
-        if demo { setDemoMode(true) }
         hasOnboarded = true
         selectedTab = .home
         save(true, Key.onboarded)
+        if demo { setDemoMode(true) } else { setDemoMode(false) }
+    }
+
+    /// Onboarding: the owner tapped a scanned device. Claims it (the only way a device becomes
+    /// connectable) and starts connect → unlock → device info → first-connect backup.
+    func claimAndConnect(_ found: DiscoveredDevice) {
+        connections.stopScan()
+        let claimed = connections.claim(found)
+        if demoMode { demoMode = false; save(false, Key.demo) }
+        device.useDevice(claimed.id)
+        onboardingStep = .connect
+    }
+
+    /// Settings → Device → Claim a device: back into onboarding at the Bluetooth step.
+    func startClaiming() {
+        onboardingStep = .bluetooth
+        hasOnboarded = false
     }
 
     func restartOnboarding() {

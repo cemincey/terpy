@@ -1,0 +1,592 @@
+import Foundation
+import Observation
+import SwiftUI
+import TerpyKit
+
+/// The one device surface the UI reads (§5.4), over TerpyKit's `DeviceSession`, whichever source is
+/// active: Demo mode (`MockPuffco` + `MockTransport`, so Demo runs the real session code) or the
+/// claimed Proxy (`CoreBluetoothTransport`). Screenshot mode shows a frozen snapshot and runs no session.
+///
+/// Safety (§12.1): heat starts only from `startHeat()`, which views call from a direct tap and which
+/// builds the only `UserHeatRequest`. Reconnects, polling and background events never start heat.
+///
+/// API for later milestones (M4–M7): `session` (the live `DeviceSession`, nil when disconnected),
+/// `dashboard`, `info`, `slots`, `link`, `log`, plus the user actions below.
+@MainActor
+@Observable
+final class DeviceStore {
+
+    enum Source: Equatable {
+        case none
+        case demo
+        case device(UUID)
+    }
+
+    // MARK: Published state
+
+    private(set) var source: Source = .none
+    private(set) var link: LinkStatus = .none
+    private(set) var dashboard = DashboardState()
+    private(set) var info: DeviceInfo?
+    private(set) var slots: [ProfileSlotSummary] = []
+    private(set) var timeUnit: TimeUnit?
+    private(set) var timeUnitLearned = false
+    private(set) var backupURL: URL?
+    private(set) var backupNote: String?
+    /// Last user-facing action error (plain language), cleared on the next action.
+    var actionError: String?
+    private(set) var nickname: String?
+
+    // Values shown on Home (same surface as M2's DemoDeviceSource).
+    private(set) var profiles: [ProfileChip] = DeviceStore.demoChips
+    private(set) var activeProfileID = 1
+    private(set) var signalRSSI: Int?
+    var todayDabs = 0
+    var bestRipScore = 0
+    var faceoffWins = 0
+    var faceoffLosses = 0
+
+    /// Frozen screenshot values (no session).
+    private var frozen: (phase: DialPhase, heaterF: Double, remaining: Int, boosts: Int)?
+
+    // MARK: Plumbing
+
+    let log = DiagnosticsLog()
+    private let sink: AppLogSink
+    private let connections: ConnectionManager
+    private let key: AccessKey?
+    private(set) var session: DeviceSession?
+    private var mock: MockPuffco?
+    private var runTask: Task<Void, Never>?
+    private var simTask: Task<Void, Never>?
+    private var reconnectTask: Task<Void, Never>?
+    private var backoff = ReconnectBackoff()
+    private var foreground = true
+    private var generation = 0
+    private var pendingTempWrite: Task<Void, Never>?
+
+    static let tempRangeF: ClosedRange<Double> = HeatLimits().minF...HeatLimits().maxF
+
+    init(connections: ConnectionManager, key: AccessKey? = AccessKeyProvider.load()) {
+        self.connections = connections
+        self.key = key
+        self.sink = AppLogSink(ring: log)
+        if let key { log.registerSecret(key) }
+        connections.onUnsolicitedConnect = { [weak self] id in self?.deviceCameBack(id) }
+        connections.onDisconnect = { [weak self] id, reason in self?.linkDropped(id, reason: reason) }
+        connections.onBluetoothReady = { [weak self] in self?.bluetoothReady() }
+    }
+
+    var hasAccessKey: Bool { key != nil }
+
+    // MARK: Derived UI values
+
+    var isConnected: Bool { frozen != nil || link.isConnected }
+    var isDemo: Bool { source == .demo || frozen != nil }
+
+    var deviceName: String {
+        if frozen != nil || source == .demo { return "Proxy" }
+        return nickname ?? info?.name ?? "Puffco"
+    }
+
+    var model: String {
+        if isDemo { return "Puffco Proxy (Demo)" }
+        if let c = info?.chamber { return c.isProxy ? "Puffco Proxy" : "Puffco (\(c.label) chamber)" }
+        return "Puffco"
+    }
+
+    var phase: DialPhase {
+        if let frozen { return frozen.phase }
+        return DialPhase(rawValue: dashboard.phase.rawValue) ?? .idle
+    }
+
+    var heaterF: Double {
+        if let frozen { return frozen.heaterF }
+        return dashboard.tempC.map(Temperature.cToF) ?? 0
+    }
+
+    var targetF: Double {
+        if frozen == nil, phase.isRunning, let t = dashboard.targetC { return Temperature.cToF(t) }
+        return Double(activeProfile.tempF)
+    }
+
+    var timeRemaining: Int { frozen?.remaining ?? dashboard.timeRemainingS }
+    var boostCount: Int { frozen?.boosts ?? dashboard.boostCount }
+
+    var battery: Double { frozen != nil ? 0.78 : min(max((dashboard.batteryPct ?? 0) / 100, 0), 1) }
+    var isCharging: Bool { frozen != nil ? false : (dashboard.charging ?? false) }
+
+    var progress: Double {
+        guard let frozen else { return dashboard.progress }
+        let total = Double(max(activeProfile.seconds + frozen.boosts * 10, 1))
+        return 0.25 + 0.75 * (1 - Double(frozen.remaining) / total)
+    }
+
+    var activeProfile: ProfileChip {
+        profiles.first { $0.id == activeProfileID } ?? profiles.first ?? ProfileChip(id: 0, name: "Profile 1", tempF: 500, seconds: 30, colorHex: ProfileChip.slotColors[0])
+    }
+
+    /// Profile edits are written to the virtual device in Demo mode only; device writes arrive at M4/M5.
+    var canEditProfiles: Bool { source == .demo && !phase.isRunning }
+
+    // MARK: Source selection
+
+    /// Demo mode: a virtual Proxy driven through the real `DeviceSession`.
+    func useDemo() {
+        guard source != .demo else { return }
+        tearDown()
+        source = .demo
+        let mock = MockPuffco(key: DemoKey.key, seed: UInt64(Date().timeIntervalSince1970), profiles: Self.demoProfiles)
+        self.mock = mock
+        let transport = MockTransport(device: mock)
+        todayDabs = 3; bestRipScore = 87; faceoffWins = 4; faceoffLosses = 2
+        startSimulation(mock)
+        start(transport: transport, key: DemoKey.key, deviceID: nil)
+    }
+
+    /// The claimed device. Never called for an unclaimed identifier (ConnectionManager refuses).
+    func useDevice(_ id: UUID) {
+        if source == .device(id), link != .none, !isFailed { return }
+        tearDown()
+        source = .device(id)
+        nickname = connections.claimed.first { $0.id == id }?.nickname
+        todayDabs = 0; bestRipScore = 0; faceoffWins = 0; faceoffLosses = 0
+        connectDevice(id)
+    }
+
+    /// Stop everything (Demo off with no claimed device, or forgetting the device).
+    func disconnectAll() {
+        tearDown()
+        source = .none
+        link = .none
+    }
+
+    func forgetDevice() {
+        guard case .device(let id) = source else { return }
+        disconnectAll()
+        connections.forget(id)
+        nickname = nil
+        info = nil
+    }
+
+    func rename(_ name: String) {
+        guard case .device(let id) = source else { return }
+        connections.rename(id, to: name)
+        nickname = connections.claimed.first { $0.id == id }?.nickname
+    }
+
+    /// Retry now (after a failure, or the user tapping Retry).
+    func retry() {
+        switch source {
+        case .device(let id):
+            reconnectTask?.cancel()
+            backoff.reset()
+            tearDownSession()
+            connectDevice(id)
+        case .demo:
+            source = .none
+            useDemo()
+        case .none:
+            break
+        }
+    }
+
+    private var isFailed: Bool { if case .failed = link { return true } else { return false } }
+
+    // MARK: Screenshots
+
+    /// A fixed, representative "mid-session" state for deterministic screenshots (no session runs).
+    func freezeForScreenshots() {
+        tearDown()
+        source = .demo
+        profiles = Self.demoChips
+        activeProfileID = 2
+        frozen = (.active, 561, 24, 1)
+        link = .connected
+        todayDabs = 3; bestRipScore = 87; faceoffWins = 4; faceoffLosses = 2
+    }
+
+    // MARK: Lifecycle
+
+    func scenePhaseChanged(active: Bool) {
+        foreground = active
+        guard case .device(let id) = source else { return }
+        if active {
+            if !link.isConnected, link != .keyMissing { retry() }
+        } else if !link.isConnected {
+            // Backgrounded while down: no timers in the background (§4); leave a pending connect instead.
+            reconnectTask?.cancel()
+            connections.pendingConnect(id)
+            link = .waitingForDevice
+        }
+    }
+
+    private func bluetoothReady() {
+        guard case .device(let id) = source, !link.isConnected else { return }
+        switch link {
+        case .connecting, .unlocking, .readingDevice, .keyMissing: return
+        default: connectDevice(id)
+        }
+    }
+
+    private func deviceCameBack(_ id: UUID) {
+        guard source == .device(id), !link.isConnected else { return }
+        log.connectionEvent("device came back (pending connect / restore)")
+        reconnectTask?.cancel()
+        tearDownSession()
+        connectDevice(id)
+    }
+
+    private func linkDropped(_ id: UUID, reason: String?) {
+        guard source == .device(id) else { return }
+        log.connectionEvent("link dropped: \(reason ?? "no reason")")
+    }
+
+    // MARK: Connect
+
+    private func connectDevice(_ id: UUID) {
+        guard let key else {
+            link = .keyMissing
+            log.connectionEvent("not connecting: no unlock key in this build")
+            return
+        }
+        connections.activate()
+        guard connections.bluetooth.isReady else {
+            link = .failed(connections.bluetooth.problem ?? "Waiting for Bluetooth…")
+            return   // bluetoothReady() resumes
+        }
+        guard let transport = connections.transport(for: id) else {
+            link = .failed("Terpy can't find this device. Wake it (press the button) and tap Retry, or scan again.")
+            return
+        }
+        start(transport: transport, key: key, deviceID: id)
+    }
+
+    private func start(transport: PuffcoTransport, key: AccessKey, deviceID: UUID?) {
+        generation += 1
+        let gen = generation
+        let session = DeviceSession(transport: transport, log: sink)
+        self.session = session
+        link = .connecting
+        log.connectionEvent(deviceID == nil ? "connecting to Demo device" : "connecting to \(deviceID!.uuidString.prefix(8))…")
+        runTask = Task { [weak self] in
+            await self?.run(session: session, key: key, deviceID: deviceID, transport: transport, gen: gen)
+        }
+    }
+
+    private func run(session: DeviceSession, key: AccessKey, deviceID: UUID?, transport: PuffcoTransport, gen: Int) async {
+        do {
+            // §6.9 ladder inside `start`: GATT connect (3 tries) → discover → version read → subscribe
+            // → SEED/UNLOCK → state (silent-state retry) → LIMITS.
+            link = .connecting
+            _ = try await session.start(key: key)
+            guard gen == generation else { return }
+            link = .readingDevice
+            let info = await session.readDeviceInfo()
+            self.info = info
+            let enc = await session.prepareEncodings(info: info)
+            timeUnit = enc.unit
+            timeUnitLearned = enc.learned
+            log.connectionEvent("unlocked · fw \(info.firmware?.display ?? "?") · chamber \(info.chamber?.label ?? "?") · time unit \(enc.unit?.rawValue ?? "unknown")\(enc.learned ? "" : " (default)")")
+            _ = try? await session.readBattery()
+            await refreshProfiles(session)
+            if let deviceID { await backUpIfFirstConnect(session, info: info, deviceID: deviceID) }
+            guard gen == generation else { return }
+            backoff.reset()
+            link = .connected
+            log.connectionEvent("connected")
+            await pollLoop(session, gen: gen, transport: transport)
+        } catch {
+            guard gen == generation else { return }
+            await handleFailure(error, session: session, gen: gen)
+        }
+    }
+
+    /// §6.9 read loop: 200 ms while heating, 700 ms idle; target every 4th tick; vitals every 15 s idle.
+    private func pollLoop(_ session: DeviceSession, gen: Int, transport: PuffcoTransport) async {
+        var tick = 0
+        var lastVitals = Date.distantPast
+        var lastRSSI = Date.distantPast
+        var consecutiveTimeouts = 0
+        while gen == generation, !Task.isCancelled {
+            let heating = dashboard.phase.isRunning
+            let vitals = Date().timeIntervalSince(lastVitals) >= (heating ? 30 : 15)
+            do {
+                let (sample, events) = try await session.poll(includeTarget: tick % 4 == 0, includeBattery: vitals)
+                guard gen == generation else { return }
+                if vitals { lastVitals = Date() }
+                let hp = await session.machine.phase
+                dashboard.apply(sample, phase: hp, events: events)
+                for case .emergencyStop(let reason) in events {
+                    actionError = "Terpy stopped the heater (\(reason.rawValue)). Check the device."
+                }
+                if events.contains(where: { if case .cycleEnded = $0 { return true } else { return false } }) {
+                    await refreshProfiles(session)
+                }
+                consecutiveTimeouts = 0
+            } catch {
+                if !(await session.isConnected) { await handleFailure(error, session: session, gen: gen); return }
+                consecutiveTimeouts += 1
+                if consecutiveTimeouts >= 5 {
+                    await handleFailure(TerpyError.timeout("device stopped answering"), session: session, gen: gen)
+                    return
+                }
+            }
+            if let t = transport as? CoreBluetoothTransport, Date().timeIntervalSince(lastRSSI) >= 5 {
+                lastRSSI = Date()
+                signalRSSI = await t.readRSSI()
+            }
+            tick += 1
+            try? await Task.sleep(for: .milliseconds(dashboard.phase.isRunning ? 200 : 700))
+        }
+    }
+
+    private func handleFailure(_ error: Error, session: DeviceSession, gen: Int) async {
+        let terpy = error as? TerpyError
+        await session.disconnect()
+        guard gen == generation else { return }
+        dashboard.markDisconnected()
+        self.session = nil
+        let message = terpy?.userMessage ?? error.localizedDescription
+        log.connectionEvent("failed: \(message)")
+        if case .auth = terpy {
+            // Wrong key or rejected token: retrying won't help.
+            link = .failed("The device refused Terpy's unlock key. Make sure this build has the current key, then tap Retry.")
+            return
+        }
+        if case .notSupported = terpy {
+            link = .failed("This device doesn't speak the modern Puffco protocol (legacy firmware?). Terpy supports the Proxy.")
+            return
+        }
+        scheduleReconnect(reason: message)
+    }
+
+    /// Foreground: back off 1 → 2 → 5 → 15 s (§5.3). Background: a pending connect instead (§4).
+    private func scheduleReconnect(reason: String) {
+        guard case .device(let id) = source else {
+            if source == .demo { link = .failed(reason) }
+            return
+        }
+        guard foreground else {
+            connections.pendingConnect(id)
+            link = .waitingForDevice
+            return
+        }
+        let delay = backoff.nextDelay()
+        link = .reconnecting(inSeconds: Int(delay))
+        log.connectionEvent("reconnect in \(Int(delay)) s (attempt \(backoff.failures))")
+        reconnectTask?.cancel()
+        reconnectTask = Task { [weak self] in
+            var left = Int(delay)
+            while left > 0 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+                left -= 1
+                self?.link = .reconnecting(inSeconds: left)
+            }
+            guard let self, !Task.isCancelled, self.source == .device(id) else { return }
+            self.tearDownSession()
+            self.connections.pendingConnect(id)   // also keeps iOS trying if this attempt times out
+            self.connectDevice(id)
+        }
+    }
+
+    private func refreshProfiles(_ session: DeviceSession) async {
+        guard let slots = try? await session.readProfileSummaries() else { return }
+        self.slots = slots
+        profiles = slots.map { s in
+            ProfileChip(id: s.slot, name: s.name,
+                        tempF: Int((s.tempC.map(Temperature.cToF) ?? 0).rounded()),
+                        seconds: Int((s.timeS ?? 0).rounded()),
+                        colorHex: ProfileChip.slotColors[s.slot % ProfileChip.slotColors.count])
+        }
+        if let active = try? await session.readActiveProfile() { activeProfileID = active }
+    }
+
+    /// §7.1 step 3: byte-exact backup of all slots + settings, once per device, before any write.
+    private func backUpIfFirstConnect(_ session: DeviceSession, info: DeviceInfo, deviceID: UUID) async {
+        if let existing = BackupStore.firstConnectBackup(for: deviceID) {
+            backupURL = existing
+            backupNote = "First-connect backup on file."
+            return
+        }
+        do {
+            let backup = try await session.readBackup(deviceID: deviceID.uuidString, info: info)
+            let url = try BackupStore.saveFirstConnect(backup, deviceID: deviceID)
+            backupURL = url
+            backupNote = "Backed up \(backup.capturedSlots) of 4 profile slots and \(backup.values.count) values."
+            log.connectionEvent("first-connect backup saved (\(backup.values.count) values, \(backup.missing.count) missing, \(backup.possiblyTruncated.count) possibly truncated)")
+        } catch {
+            backupNote = "Backup failed: \((error as? TerpyError)?.userMessage ?? error.localizedDescription). Terpy will try again next connect."
+            log.connectionEvent("first-connect backup failed")
+        }
+    }
+
+    // MARK: Demo simulation
+
+    private func startSimulation(_ mock: MockPuffco) {
+        simTask?.cancel()
+        simTask = Task {
+            var last = Date()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                let now = Date()
+                await mock.advance(by: min(now.timeIntervalSince(last), 0.5))
+                last = now
+            }
+        }
+    }
+
+    private func tearDownSession() {
+        generation += 1
+        runTask?.cancel()
+        runTask = nil
+        if let s = session { Task { await s.disconnect() } }
+        session = nil
+        dashboard = DashboardState()
+    }
+
+    private func tearDown() {
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        pendingTempWrite?.cancel()
+        tearDownSession()
+        if case .device(let id) = source { connections.cancelLink(id) }
+        simTask?.cancel()
+        simTask = nil
+        mock = nil
+        frozen = nil
+        info = nil
+        slots = []
+        signalRSSI = nil
+        backupURL = nil
+        backupNote = nil
+        link = .none
+        profiles = Self.demoChips
+    }
+
+    // MARK: User actions (direct taps only)
+
+    /// The ONLY place a `UserHeatRequest` is built (§12.1). Call it from a button action.
+    func startHeat() {
+        actionError = nil
+        guard frozen == nil, let session, link.isConnected else { return }
+        Task {
+            do { try await session.startHeatCycle(UserHeatRequest(.tap)) }
+            catch { actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription }
+        }
+    }
+
+    func stopHeat() {
+        actionError = nil
+        guard frozen == nil, let session else { return }
+        Task {
+            do {
+                if case .failedPressDeviceButton = try await session.stopHeatCycle() {
+                    actionError = "Terpy couldn't reach the device. Press the device button to stop."
+                }
+            } catch {
+                actionError = "Terpy couldn't reach the device. Press the device button to stop."
+            }
+        }
+    }
+
+    func boost() {
+        actionError = nil
+        guard frozen == nil, let session, link.isConnected else { return }
+        Task {
+            do { try await session.boost(); dashboard.noteBoostSent() }
+            catch { actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription }
+        }
+    }
+
+    func selectProfile(_ id: Int) {
+        actionError = nil
+        guard !phase.isRunning else { return }
+        if frozen != nil { activeProfileID = id; return }
+        guard let session, link.isConnected else { return }
+        let previous = activeProfileID
+        activeProfileID = id   // optimistic; reverted if refused
+        Task {
+            do { try await session.selectProfile(id) }
+            catch {
+                activeProfileID = previous
+                actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription
+            }
+        }
+    }
+
+    /// Demo only (see `canEditProfiles`): clamp, show, then write to the virtual device (debounced).
+    func setActiveProfileTemp(_ f: Double) {
+        guard canEditProfiles, let i = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
+        let clamped = min(max(f, Self.tempRangeF.lowerBound), Self.tempRangeF.upperBound)
+        profiles[i].tempF = Int((clamped / 5).rounded() * 5)
+        let slot = activeProfileID
+        let value = Double(profiles[i].tempF)
+        pendingTempWrite?.cancel()
+        pendingTempWrite = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, let self, let session = self.session else { return }
+            do { try await session.setProfileTemperature(slot: slot, fahrenheit: value) }
+            catch { self.actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription }
+        }
+    }
+
+    func setActiveProfileSeconds(_ s: Double) {
+        guard canEditProfiles, let i = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
+        profiles[i].seconds = Int(s.rounded())
+        let slot = activeProfileID
+        let value = Double(profiles[i].seconds)
+        Task { [weak self] in
+            guard let self, let session = self.session else { return }
+            do { try await session.setProfileTime(slot: slot, seconds: value) }
+            catch { self.actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription }
+        }
+    }
+
+    // MARK: Diagnostics
+
+    func diagnosticsHeader() async -> [String] {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        var h = ["App \(version) (\(build)) · \(Date().formatted(.iso8601))",
+                 "Source: \(sourceLabel) · Link: \(link.label)",
+                 "Unlock key present: \(hasAccessKey ? "yes" : "no")",
+                 "Firmware: \(info?.firmware?.display ?? "?") raw=\(info?.firmware.map { Hex.string($0.raw) } ?? "?")",
+                 "Chamber: \(info?.chamber.map { "\($0.label) (\($0.raw))" } ?? "?") · Proxy: \(info?.isProxy ?? false)",
+                 "Time unit: \(timeUnit?.rawValue ?? "unknown") (\(timeUnitLearned ? "learned" : "default"))",
+                 "RSSI: \(signalRSSI.map { "\($0) dBm" } ?? "?")"]
+        if let session {
+            let d = await session.diagnostics
+            let mtu = await session.limits
+            h.append("Session: sent \(d.sent) · timeouts \(d.timeouts) · retries \(d.retries) · late \(d.lateReplies) · corrupt \(d.corruptFrames) · emergency stops \(d.emergencyStops)")
+            if let mtu { h.append("Device limits: payload \(mtu.maxPayload) · open files \(mtu.maxOpenFiles) · in flight \(mtu.maxInFlight)") }
+        }
+        if let s = dashboard.operatingState { h.append("Operating state raw: \(s.raw)") }
+        return h
+    }
+
+    var sourceLabel: String {
+        switch source {
+        case .none: "none"
+        case .demo: "Demo (MockPuffco)"
+        case .device(let id): "Device \(id.uuidString.prefix(8))"
+        }
+    }
+
+    // MARK: Demo content
+
+    static let demoProfiles: [MockPuffco.Profile] = [
+        MockPuffco.Profile(name: "Flavor", tempC: Temperature.fToC(485), timeS: 45),
+        MockPuffco.Profile(name: "Balanced", tempC: Temperature.fToC(525), timeS: 40),
+        MockPuffco.Profile(name: "Max Vapor", tempC: Temperature.fToC(565), timeS: 35),
+        MockPuffco.Profile(name: "Care", tempC: Temperature.fToC(410), timeS: 60),
+    ]
+
+    static let demoChips: [ProfileChip] = [
+        ProfileChip(id: 0, name: "Flavor", tempF: 485, seconds: 45, colorHex: 0x7FE3FF),
+        ProfileChip(id: 1, name: "Balanced", tempF: 525, seconds: 40, colorHex: 0xFFC46B),
+        ProfileChip(id: 2, name: "Max Vapor", tempF: 565, seconds: 35, colorHex: 0xFF8A3D),
+        ProfileChip(id: 3, name: "Care", tempF: 410, seconds: 60, colorHex: 0x9B8CFF),
+    ]
+}

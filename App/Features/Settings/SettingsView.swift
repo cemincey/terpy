@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @AppStorage("terpy.showAdvanced") private var showAdvanced = false
 
     var body: some View {
         let p = theme.palette
@@ -56,13 +57,51 @@ struct SettingsView: View {
 
             TSectionLabel(text: "Device")
             TCard {
-                HStack(spacing: 12) {
-                    Image(systemName: "dot.radiowaves.left.and.right")
-                        .font(.title3.weight(theme.symbolWeight))
-                        .foregroundStyle(p.textSecondary)
-                    Text("Device settings appear here once your Proxy is connected.")
+                let dev = model.device
+                if let claimed = model.connections.primary {
+                    row("Name", claimed.nickname)
+                    row("Status", model.demoMode ? "Demo mode on" : dev.link.label)
+                    if let fw = dev.info?.firmware { row("Firmware", fw.display) }
+                    if let c = dev.info?.chamber { row("Chamber", c.label) }
+                    if let note = dev.backupNote {
+                        Text(note).font(theme.type.caption).foregroundStyle(p.textSecondary)
+                    }
+                    if !model.demoMode {
+                        TButton("Reconnect", systemImage: "arrow.clockwise", fullWidth: true) { dev.retry() }
+                    }
+                    TButton("Forget this device", systemImage: "trash", kind: .destructive, fullWidth: true) {
+                        if model.demoMode { model.connections.forget(claimed.id) } else { dev.forgetDevice() }
+                    }
+                } else {
+                    Text("No device claimed yet. Claim your Puffco to control it; Terpy never connects to anything else.")
                         .font(theme.type.callout)
                         .foregroundStyle(p.textSecondary)
+                    TButton("Claim a device", systemImage: "dot.radiowaves.left.and.right", kind: .primary, fullWidth: true) {
+                        model.startClaiming()
+                    }
+                }
+            }
+
+            TSectionLabel(text: "Advanced")
+            TCard {
+                TToggle("Show advanced", isOn: $showAdvanced, accessibilityID: "toggle.advanced")
+                if showAdvanced {
+                    NavigationLink {
+                        DiagnosticsView()
+                    } label: {
+                        HStack {
+                            Text("Diagnostics")
+                                .font(theme.type.body)
+                                .foregroundStyle(p.textPrimary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.bold))
+                                .foregroundStyle(p.textSecondary)
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("settings.diagnostics")
                 }
             }
 

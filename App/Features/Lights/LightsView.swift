@@ -3,8 +3,8 @@ import SwiftUI
 /// Lighting studio shell (§7.7). Values are local until M6 wires the device encoders.
 struct LightsView: View {
     @Environment(\.theme) private var theme
-    @State var phase: HeatPhase = .ready
-    @State var colors: [HeatPhase: UInt32] = [
+    @State var phase: DialPhase = .ready
+    @State var colors: [DialPhase: UInt32] = [
         .idle: 0x7FE3FF, .preheat: 0xFFC46B, .ready: 0x5BE49B, .active: 0xFF8A3D, .cooldown: 0x9B8CFF,
     ]
     @State var brightness: Double = 70
@@ -46,7 +46,7 @@ struct LightsView: View {
             }
 
             TSectionLabel(text: "Phase")
-            TSegmented(HeatPhase.allCases, selection: $phase) { ph in
+            TSegmented(DialPhase.allCases, selection: $phase) { ph in
                 switch ph {
                 case .idle: "Idle"
                 case .preheat: "Heat"

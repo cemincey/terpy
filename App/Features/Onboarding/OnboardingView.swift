@@ -1,8 +1,9 @@
 import SwiftUI
+import TerpyKit
 
-/// Onboarding (§7.1): welcome → theme (live preview) → Bluetooth explainer → scan list.
-/// M2 is UI only: the scan list is a mock and tapping a device opens Demo mode. Real scanning,
-/// claiming and the Bluetooth permission prompt arrive in M3.
+/// Onboarding (§7.1): welcome → theme (live preview) → Bluetooth explainer (permission prompt) →
+/// scan → claim → connect + unlock → read device info → name it (first-connect backup runs here).
+/// Screenshot mode keeps the M2 sample scan list so shots stay deterministic.
 struct OnboardingView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
@@ -16,6 +17,7 @@ struct OnboardingView: View {
                 case .theme: ThemeStep()
                 case .bluetooth: BluetoothStep()
                 case .scan: ScanStep()
+                case .connect: ConnectStep()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -254,6 +256,8 @@ private struct BluetoothStep: View {
             .foregroundStyle(p.textPrimary)
         } actions: {
             TButton("Continue", kind: .primary, fullWidth: true) {
+                // Creating the Bluetooth manager shows iOS's permission prompt (once).
+                if !model.screenshotMode { model.connections.activate() }
                 withAnimation(theme.spring) { model.onboardingStep = .scan }
             }
             TButton("Not now, use Demo mode", fullWidth: true) {
@@ -275,6 +279,7 @@ private struct ScanStep: View {
         var untested: Bool
     }
 
+    /// Screenshot mode only (no Bluetooth in the simulator).
     static let samples = [
         Sample(name: "Proxy", model: "Puffco Proxy", rssi: -48, untested: false),
         Sample(name: "Peak Pro", model: "Puffco Peak Pro", rssi: -71, untested: true),
@@ -282,48 +287,168 @@ private struct ScanStep: View {
 
     var body: some View {
         let p = theme.palette
+        let bt = model.connections
         StepLayout(id: "scan") {
-            TScreenHeader(title: "Nearby devices", subtitle: "Sample list. Real scanning arrives with Bluetooth pairing.")
-            HStack(spacing: 10) {
-                ProgressView().tint(p.accentText)
-                Text("Scanning for Puffco devices…")
-                    .font(theme.type.callout)
-                    .foregroundStyle(p.textSecondary)
-            }
-            ForEach(Self.samples) { sample in
-                Button {
-                    model.finishOnboarding(demo: true)
-                } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: "flame.circle.fill")
-                            .font(.system(size: 30, weight: theme.symbolWeight))
-                            .foregroundStyle(p.accentText)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(sample.name)
-                                .font(theme.type.headline)
-                                .foregroundStyle(p.textPrimary)
-                            Text(sample.model)
-                                .font(theme.type.caption)
-                                .foregroundStyle(p.textSecondary)
-                            if sample.untested {
-                                TBadge("Untested on hardware", systemImage: "exclamationmark.triangle.fill", tone: .warning)
-                            }
-                        }
-                        Spacer()
-                        SignalBars(rssi: sample.rssi)
-                    }
-                    .padding(16)
-                    .themedSurface(.card, stickerShadow: p.accent2)
+            TScreenHeader(title: "Nearby devices", subtitle: "Tap your Puffco to claim it. Terpy only ever connects to the device you claim.")
+            if let problem = bt.bluetooth.problem, !model.screenshotMode {
+                TCard {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill")
+                        .font(theme.type.callout)
+                        .foregroundStyle(p.textPrimary)
                 }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("Sample device. Opens Demo mode.")
+            } else {
+                HStack(spacing: 10) {
+                    ProgressView().tint(p.accentText)
+                    Text("Scanning for Puffco devices… Wake yours with a button press.")
+                        .font(theme.type.callout)
+                        .foregroundStyle(p.textSecondary)
+                }
+            }
+            if model.screenshotMode {
+                ForEach(Self.samples) { sample in
+                    row(name: sample.name, model: sample.model, rssi: sample.rssi, untested: sample.untested) {
+                        model.finishOnboarding(demo: true)
+                    }
+                }
+            } else {
+                ForEach(bt.discovered) { found in
+                    row(name: found.name, model: found.model, rssi: found.rssi, untested: !found.tested) {
+                        Haptics.tick(theme)
+                        model.claimAndConnect(found)
+                    }
+                    .accessibilityHint("Claims this device and connects to it.")
+                }
+                if bt.discovered.isEmpty && bt.bluetooth.isReady {
+                    Text("Nothing yet. Keep the device close and awake; Terpy keeps looking.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                }
             }
         } actions: {
             TButton("Use Demo mode", systemImage: "play.circle", kind: .primary, fullWidth: true) {
+                model.connections.stopScan()
                 model.finishOnboarding(demo: true)
             }
             .accessibilityIdentifier("onboarding.demo")
+        }
+        .onAppear { if !model.screenshotMode { model.connections.startScan() } }
+        .onDisappear { model.connections.stopScan() }
+    }
+
+    private func row(name: String, model: String, rssi: Int, untested: Bool, action: @escaping () -> Void) -> some View {
+        let p = theme.palette
+        return Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: "flame.circle.fill")
+                    .font(.system(size: 30, weight: theme.symbolWeight))
+                    .foregroundStyle(p.accentText)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(name)
+                        .font(theme.type.headline)
+                        .foregroundStyle(p.textPrimary)
+                    Text(model)
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                    if untested {
+                        TBadge("Untested on hardware", systemImage: "exclamationmark.triangle.fill", tone: .warning)
+                    }
+                }
+                Spacer()
+                SignalBars(rssi: rssi)
+            }
+            .padding(16)
+            .themedSurface(.card, stickerShadow: p.accent2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Connect + unlock → device info → name it. The first-connect backup runs before this screen
+/// says "Connected" (DeviceStore), and Terpy writes nothing to the device here.
+private struct ConnectStep: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    @State private var name = ""
+
+    var body: some View {
+        let p = theme.palette
+        let dev = model.device
+        StepLayout(id: "connect") {
+            TScreenHeader(title: dev.link.isConnected ? "Name your device" : "Connecting",
+                          subtitle: dev.link.isConnected ? "Only Terpy uses this name; nothing is written to the device." : nil)
+            TCard {
+                HStack(spacing: 12) {
+                    if dev.link.isConnected {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(p.accentText)
+                    } else if dev.link.detail == nil {
+                        ProgressView().tint(p.accentText)
+                    } else {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(p.danger)
+                    }
+                    Text(dev.link.label)
+                        .font(theme.type.headline)
+                        .foregroundStyle(p.textPrimary)
+                }
+                if let detail = dev.link.detail {
+                    Text(detail)
+                        .font(theme.type.callout)
+                        .foregroundStyle(p.textSecondary)
+                }
+                if let info = dev.info {
+                    VStack(alignment: .leading, spacing: 4) {
+                        fact("Model", dev.model)
+                        fact("Firmware", info.firmware?.display ?? "unknown")
+                        if let c = info.chamber { fact("Chamber", c.label) }
+                    }
+                    .padding(.top, 4)
+                }
+                if let note = dev.backupNote {
+                    Label(note, systemImage: "externaldrive.fill")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                }
+            }
+            if dev.link.isConnected {
+                TextField("Device name", text: $name)
+                    .font(theme.type.title)
+                    .foregroundStyle(p.textPrimary)
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.done)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 52)
+                    .themedSurface(.control)
+                    .accessibilityLabel("Device name")
+            }
+        } actions: {
+            if dev.link.isConnected {
+                TButton("Finish", systemImage: "checkmark", kind: .primary, fullWidth: true) {
+                    dev.rename(name)
+                    model.finishOnboarding(demo: false)
+                }
+            } else if dev.link.detail != nil {
+                TButton("Retry", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) { dev.retry() }
+                TButton("Back to scan", fullWidth: true) {
+                    dev.forgetDevice()
+                    withAnimation(theme.spring) { model.onboardingStep = .scan }
+                }
+            }
+            TButton("Use Demo mode instead", fullWidth: true) {
+                dev.forgetDevice()
+                model.finishOnboarding(demo: true)
+            }
+        }
+        .onChange(of: dev.link.isConnected) { _, connected in
+            if connected, name.isEmpty { name = dev.deviceName }
+        }
+        .onAppear { if dev.link.isConnected, name.isEmpty { name = dev.deviceName } }
+    }
+
+    private func fact(_ k: String, _ v: String) -> some View {
+        HStack {
+            Text(k).font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
+            Spacer()
+            Text(v).font(theme.type.caption.weight(.semibold)).foregroundStyle(theme.palette.textPrimary)
         }
     }
 }

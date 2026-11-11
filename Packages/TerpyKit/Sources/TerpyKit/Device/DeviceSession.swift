@@ -433,6 +433,22 @@ public actor DeviceSession {
         return unit
     }
 
+    /// Pick value encodings after unlock (§6.6/§6.8). Current Lorax firmware uses float32 seconds
+    /// (report 02; the owner's Proxy is on the latest firmware, 2026-11-11), so that is the default
+    /// for a Lorax device; the slot vote still runs first and wins when it is decisive.
+    /// Returns the unit in use and whether it came from the vote (`learned`) or the firmware default.
+    @discardableResult
+    public func prepareEncodings(info: DeviceInfo) async -> (unit: TimeUnit?, learned: Bool) {
+        if let unit = try? await learnTimeUnit(isProxy: info.isProxy) { return (unit, true) }
+        if info.firmware?.isLorax ?? info.isProxy {
+            formats.timeUnit = .f32
+            log.log(.info, "time unit: float32 seconds (current-firmware default; vote inconclusive)")
+            return (.f32, false)
+        }
+        log.log(.warning, "time unit unknown: time writes stay disabled")
+        return (nil, false)
+    }
+
     // MARK: - Telemetry → state machine
 
     /// One read-loop tick (§6.9): state, temp, target (optional), draw, elapsed, total.

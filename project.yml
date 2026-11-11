@@ -4,7 +4,7 @@ name: Terpy
 options:
   bundleIdPrefix: com.terpy
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "26.0"
   createIntermediateGroups: true
   minimumXcodeGenVersion: "2.38.0"
 
@@ -27,6 +27,9 @@ targets:
       - App
     dependencies:
       - package: TerpyKit
+    configFiles:                    # optional #include? of the gitignored Secrets.xcconfig (BLE key)
+      Debug: Config/Terpy.xcconfig
+      Release: Config/Terpy.xcconfig
     scheme:                         # shared "Terpy" scheme so CI's `xcodebuild -scheme Terpy` finds it
       testTargets:
         - TerpyScreenshots          # UI screenshot tests (screenshots.yml runs -only-testing:TerpyScreenshots)
@@ -36,6 +39,7 @@ targets:
         MARKETING_VERSION: "0.0.1"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Config/Terpy-Info.plist   # UIBackgroundModes bluetooth-central + TerpyAccessKeyHex
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Terpy connects to your own Puffco over Bluetooth to control heat, lighting and profiles."
         TARGETED_DEVICE_FAMILY: "1"   # iPhone

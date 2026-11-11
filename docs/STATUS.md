@@ -1,6 +1,46 @@
 # Terpy — Status
 
-_Updated 2026-11-10. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md)._
+_Updated 2026-11-11. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md)._
+
+## Milestone: M3 — BLE connect, claim, auth, live dashboard ✅ BUILT (2026-11-11) · awaiting the owner's on-device run
+
+### What should now work
+- **Onboarding:** Bluetooth step shows the iOS permission prompt → live scan of nearby Puffcos (name, model guess, dBm; non-Proxy models badged "Untested") → tap to **claim** → connect + unlock → device info (firmware, chamber, Proxy detection) → **first-connect byte-exact backup** of all 4 slots + settings (saved once per device under Application Support/Terpy/Backups) → name it → Home.
+- **Home** shows live state, chamber temp, target, countdown, battery and charging from whichever source is active (Demo or the claimed Proxy); status rail shows Connected / Reconnecting in Ns / Waiting for device / **Unlock key missing**. Stop is one tap away during any cycle, including one started from the device button.
+- **Demo mode** now runs TerpyKit's real `DeviceSession` against `MockPuffco` + `MockTransport` (heat only on a direct tap). Screenshot mode keeps a frozen canned snapshot.
+- **Reconnect:** foreground backoff 1/2/5/15 s; background = pending connect + state restoration (`com.terpy.central`, `UIBackgroundModes: bluetooth-central`). Auto-reconnect on launch to the claimed device.
+- **Settings → Device** (name, status, firmware, chamber, backup note, Reconnect, Forget, Claim a device) and **Settings → Advanced → Diagnostics** (header, connection events, last frames, **Export log** via the share sheet; UNLOCK/SEED redacted, key hex scrubbed).
+- **Access key** from `PUFFCO_ACCESS_KEY_HEX` → Info.plist `TerpyAccessKeyHex`; CI (`ci.yml` app job, `ipa.yml`) writes `Config/Secrets.xcconfig` from the secret. Without a key the app builds and Demo works.
+- **iOS 26.0 deployment target** (owner, 2026-11-11); Liquid Glass only.
+
+### Files
+- `App/BLE/`: `CoreBluetoothTransport` (PuffcoTransport), `BLECentral` (CBCentralManager + restore), `ConnectionManager` (state, scan, claimed list, transports for claimed IDs only).
+- `App/Stores/`: `DeviceStore` (the device surface for all screens), `DeviceSupport` (AccessKeyProvider, DemoKey, BackupStore, AppLogSink, ProfileChip, LinkStatus), `AppModel` (owns both; `activateSource()`, `claimAndConnect`, `startClaiming`).
+- `App/Features/Onboarding` (ScanStep + new ConnectStep), `Home`, `Heat`, `Settings` (+ `DiagnosticsView`), `App/Components/DialPhase.swift`; `App/Demo/DemoDeviceSource.swift` deleted.
+- TerpyKit: `Device/DeviceInfo.swift` (ChamberType, FirmwareInfo, DeviceInfo, ProfileSlotSummary, DeviceBackup, `readDeviceInfo` / `readProfileSummaries` / `readActiveProfile` / `selectProfile` / `readBackup`), `Device/Discovery.swift` (PuffcoScanFilter, ReconnectBackoff, DashboardState, DiagnosticsLog), `DeviceSession.prepareEncodings(info:)`; tests `M3ConnectTests` (14).
+- Config: `Config/Terpy.xcconfig`, `Config/Terpy-Info.plist`; docs: `ON_DEVICE_TESTS.md` M3 steps 1–12, `PROTOCOL_NOTES.md` Q8–Q16.
+
+### API notes for the M4–M7 integration sessions
+- Get the live session from `model.device.session` (nil when not connected); never build a `UserHeatRequest` outside `DeviceStore.startHeat()`.
+- Read UI values from `DeviceStore` (`dashboard`, `info`, `slots`, `link`, `timeUnit`); add new device actions as `DeviceStore` methods that call `DeviceSession`, set `actionError` with `TerpyError.userMessage` on failure.
+- Transports come only from `ConnectionManager.transport(for:)` (claimed IDs). Frame logging: pass `DeviceStore`'s sink (already wired) — don't log raw bytes yourself.
+- `canEditProfiles` gates real-device slot writes; M5 replaces it with `SlotSync` (backup already on disk).
+
+### Verification record (M3)
+- Windows `swift test`: 254 tests, 0 failures.
+- CI: see below (kit job + one dispatched app build).
+- Not on hardware: the owner runs `docs/ON_DEVICE_TESTS.md` M3 steps 1–12 and sends the diagnostics export.
+
+### Likeliest mistakes (M3)
+1. **The Proxy may not answer like the mock** (firmware bytes, state enum, time unit, pairing prompt). Everything is logged and exported; first-run failures should come with the export (PROTOCOL_NOTES Q8–Q16).
+2. **CoreBluetooth timing:** connect timeout 10 s, op timeouts 6 s, 5 failed polls = link lost. If reconnect feels slow or flappy on device, tune those in `CoreBluetoothTransport` / `DeviceStore.pollLoop`.
+3. **Official Puffco app holding the link** or an old iOS bond can block the connect; force-quit the official app, and if pairing fails, forget the device in iOS Settings → Bluetooth and retry.
+
+## Next session: M4 — Heat control (after the owner's M3 device run)
+- Fold the M3 diagnostics export into `PROTOCOL_NOTES.md` (golden vectors for real frames), then heat start/stop/boost from Terpy, timers, interlock UX, Live Activity groundwork.
+
+---
+
 
 ## Milestone: M1 — Protocol core + MockPuffco ✅ DONE (2026-11-10)
 
@@ -33,8 +73,9 @@ Done criteria met: golden-vector, auth (fixture key), queue and state-machine te
 4. **Windows Swift 6.4 is more permissive than CI's Swift 6.0.** The M6 merge passed locally but failed CI on literal-key type inference (fixed in `CBORValue.intMap`). Treat the CI `kit` job as the real gate before calling TerpyKit work done.
 
 ### Owner inputs still open
-- **Proxy firmware version** (official Puffco app → device → About). Asked at M1 start; not answered yet [UNCONFIRMED]. Needed at M3 to pick the api-series encoding table.
-- **iPhone model + iOS version**: decides whether to raise the iOS 18.0 target (D7).
+- ~~Proxy firmware version~~ → owner 2026-11-11: latest firmware (exact letters come from the M3 export).
+- ~~iPhone model + iOS version~~ → iPhone 17 Pro Max, newest iOS; target raised to iOS 26.0.
+- ~~Key setup~~ → `PUFFCO_ACCESS_KEY` secret set 2026-11-11 (fingerprint sha256:91242fa8).
 
 ### M2 — Theme system + component kit + app shell ✅ DONE (merged 2026-11-11)
 - Three themes (Glassware default w/ Liquid Glass + material fallback, Soft Clay, Tagged dark-only with bundled OFL fonts), 10 themed components, custom 5-tab shell, Home per §7.2, onboarding UI (no CoreBluetooth yet), Demo mode via app-side `DemoDeviceSource` (not yet `MockPuffco`), `UITests/TerpyScreenshots` + `screenshots.yml`, `docs/THEMES.md`. Full record: `docs/handoff/M2.md`.
@@ -45,8 +86,3 @@ Done criteria met: golden-vector, auth (fixture key), queue and state-machine te
 - M5/M6/M7 cores merged to `main` (owner-approved). M2 merged 2026-11-11.
 - Next after M2: **M3** (BLE on the Proxy), **M4** (heat control), then M5/M6/M7 *integration* (adapters + UI) — sequential, each with an on-device round.
 
-## Next session: M2 — Theme system + component kit + app shell
-- Read §5.4, §7 (shell parts), §8 and Appendix A/B as needed.
-- Build the 3 themes × light/dark, the component kit, the 5-tab shell, Demo mode (backed by `MockPuffco` + `MockTransport`), and the onboarding UI.
-- Add `screenshots.yml` + UITests; download and inspect every screenshot before calling it done.
-- Before M3: the owner runs the key script and answers the firmware question.

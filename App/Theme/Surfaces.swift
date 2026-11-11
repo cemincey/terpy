@@ -48,21 +48,10 @@ struct ThemedSurface: ViewModifier {
             content
                 .background(shape.fill(p.surface))
                 .overlay(shape.stroke(p.stroke, lineWidth: theme.shape.hairline))
-        } else if #available(iOS 26.0, *) {
+        } else {
+            // iOS 26 is the deployment target (D7, 2026-11-11): Liquid Glass is the only path.
             content
                 .glassEffect(state == .raised ? Glass.regular : Glass.regular.tint(p.accent.opacity(0.22)), in: shape)
-                .overlay(selectedRing(shape))
-        } else {
-            content
-                .background(.ultraThinMaterial, in: shape)
-                .overlay(shape.stroke(Color.white.opacity(0.18), lineWidth: theme.shape.hairline))
-                .overlay(
-                    shape.stroke(
-                        LinearGradient(colors: [Color.white.opacity(0.35), .clear],
-                                       startPoint: .top, endPoint: .center),
-                        lineWidth: 1
-                    )
-                )
                 .overlay(selectedRing(shape))
         }
     }

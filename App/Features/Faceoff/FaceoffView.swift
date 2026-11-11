@@ -8,7 +8,7 @@ struct FaceoffView: View {
 
     var body: some View {
         let p = theme.palette
-        let demo = model.demo
+        let dev = model.device
         TScreen(id: "faceoff", title: "1v1", subtitle: "Technique faceoffs against local bots") {
             TCard(sticker: true, stickerShadow: p.accent2) {
                 HStack(alignment: .center) {
@@ -16,14 +16,14 @@ struct FaceoffView: View {
                         Text("Best Rip Score")
                             .font(theme.type.caption.weight(.semibold))
                             .foregroundStyle(p.textSecondary)
-                        Text("\(demo.bestRipScore)")
+                        Text("\(dev.bestRipScore)")
                             .font(theme.type.celebration)
                             .foregroundStyle(p.accentText)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 8) {
                         TBadge("Rookie", systemImage: "rosette", tone: .accent)
-                        Text("\(demo.faceoffWins)–\(demo.faceoffLosses) record")
+                        Text("\(dev.faceoffWins)–\(dev.faceoffLosses) record")
                             .font(theme.type.numeralsSmall)
                             .foregroundStyle(p.textPrimary)
                     }

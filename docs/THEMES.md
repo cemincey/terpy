@@ -39,7 +39,7 @@ tokens live in `App/Theme/Theme.swift` (types), `App/Theme/Themes.swift` (values
 | accent2 (Ice) | `#7FE3FF` | `#0B6F8A` |
 | heat gradient | Ice `#7FE3FF` → `#FFC46B` → Ember → `#FF4D2E` | same |
 
-- Surfaces: iOS 26+ `glassEffect(.regular, in:)` (selected = regular glass tinted 22% accent + 2 pt
+  accentText ring). iOS 26 is the deployment target (2026-11-11), so there is no material fallback;
   accentText ring); iOS 18–25 `.ultraThinMaterial` + 1 px white-18% stroke + top specular gradient;
   Reduce Transparency → solid surface + hairline.
 - Backdrop: 3×3 `MeshGradient` drifting on a 30 s loop (static under Reduce Motion and in screenshots).

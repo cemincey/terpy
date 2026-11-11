@@ -1,0 +1,198 @@
+import Foundation
+
+// M3: pure pieces of the app's BLE layer, kept here so they are tested on Windows/Linux.
+// The CoreBluetooth code in App/BLE only feeds them advertisement data and timestamps.
+
+/// Which advertisements are Puffco devices (§6.2). Service-UUID match wins; otherwise the
+/// advertised/local name must start with a known prefix. Manufacturer ID 0x0C03 is a hint only.
+public enum PuffcoScanFilter {
+    public static var namePrefixes: [String] { PuffcoUUID.namePrefixes }
+    public static var manufacturerID: UInt16 { PuffcoUUID.manufacturerID }
+
+    public enum Match: String, Sendable, Equatable {
+        case serviceUUID, manufacturerID, namePrefix
+    }
+
+    /// `serviceUUIDs` are lowercase-or-uppercase UUID strings from the advertisement.
+    public static func match(name: String?, serviceUUIDs: [String], manufacturerData: [UInt8]?) -> Match? {
+        let lorax = PuffcoUUID.loraxService.lowercased()
+        let pikachu = PuffcoUUID.pikachuService.lowercased()
+        if serviceUUIDs.contains(where: { let u = $0.lowercased(); return u == lorax || u == pikachu }) { return .serviceUUID }
+        if let n = name, namePrefixes.contains(where: { n.hasPrefix($0) }) { return .namePrefix }
+        if let m = manufacturerData, m.count >= 2, UInt16(m[0]) | UInt16(m[1]) << 8 == manufacturerID { return .manufacturerID }
+        return nil
+    }
+
+    /// Model guess from the advertised name (for the scan list only — the chamber read decides).
+    public static func modelGuess(name: String?) -> String {
+        guard let n = name?.lowercased() else { return "Puffco device" }
+        if n.contains("proxy") { return "Puffco Proxy" }
+        if n.contains("pivot") { return "Puffco Pivot" }
+        if n.contains("peak") { return "Puffco Peak" }
+        return "Puffco device"
+    }
+
+    /// True when the model is one Terpy has been built for (the Proxy); others show "untested".
+    public static func isTestedModel(name: String?) -> Bool { modelGuess(name: name) == "Puffco Proxy" }
+}
+
+/// Foreground auto-reconnect delays (§5.3): 1 → 2 → 5 → 15 s, then 15 s forever.
+public struct ReconnectBackoff: Sendable, Equatable {
+    public static let schedule: [Double] = [1, 2, 5, 15]
+    public private(set) var failures = 0
+
+    public init() {}
+
+    /// Delay before the next attempt; counts this failure.
+    public mutating func nextDelay() -> Double {
+        let d = Self.schedule[min(failures, Self.schedule.count - 1)]
+        failures += 1
+        return d
+    }
+
+    public mutating func reset() { failures = 0 }
+}
+
+/// What Home shows, reduced from telemetry. No I/O; the app store owns one and feeds it samples.
+public struct DashboardState: Sendable, Equatable {
+    public enum Phase: String, Sendable, Equatable, CaseIterable {
+        case idle, preheat, ready, active, cooldown
+        public var isRunning: Bool { self != .idle }
+    }
+
+    public var operatingState: OperatingState?
+    public var heatPhase: HeatPhase = .disconnected
+    public var tempC: Double?
+    public var targetC: Double?
+    public var elapsedS: Double?
+    public var totalS: Double?
+    public var batteryPct: Double?
+    public var charging: Bool?
+    /// Boosts the app sent during the current cycle.
+    public private(set) var boostCount = 0
+
+    public init() {}
+
+    /// UI phase (the dial's ring). Fade counts as active; sleep/off/error/unknown show idle.
+    public var phase: Phase {
+        switch heatPhase {
+        case .preheating: .preheat
+        case .ready: .ready
+        case .active, .fading: .active
+        case .cooldown: .cooldown
+        default: .idle
+        }
+    }
+
+    public var timeRemainingS: Int {
+        guard phase == .active || phase == .ready, let total = totalS, total > 0 else { return 0 }
+        return max(0, Int((total - (elapsedS ?? 0)).rounded(.up)))
+    }
+
+    /// 0…1: preheat fills the first quarter by temperature; active fills the rest by time.
+    public var progress: Double {
+        switch phase {
+        case .idle: return 0
+        case .preheat:
+            guard let t = tempC, let target = targetC, target > 30 else { return 0 }
+            return min(max((t - 22) / (target - 22), 0), 1) * 0.25
+        case .ready: return 0.25
+        case .active:
+            guard let total = totalS, total > 0 else { return 0.25 }
+            return 0.25 + 0.75 * min(max((elapsedS ?? 0) / total, 0), 1)
+        case .cooldown: return 1
+        }
+    }
+
+    public mutating func apply(_ s: TelemetrySample, phase hp: HeatPhase, events: [HeatEvent]) {
+        if let st = s.state { operatingState = st }
+        heatPhase = hp
+        if let t = s.tempC { tempC = t }
+        if let t = s.targetC { targetC = t }
+        if s.elapsedS != nil { elapsedS = s.elapsedS }
+        if s.totalS != nil { totalS = s.totalS }
+        if let b = s.batteryPct { batteryPct = b }
+        if let c = s.charging { charging = c }
+        if events.contains(where: { if case .cycleStarted = $0 { return true } else { return false } }) { boostCount = 0 }
+    }
+
+    public mutating func noteBoostSent() { boostCount += 1 }
+
+    public mutating func markDisconnected() {
+        heatPhase = .disconnected
+        operatingState = nil
+    }
+}
+
+/// Timestamped, redacted ring buffer of BLE frames and session events (§5.6: last 5,000),
+/// exportable from Settings → Advanced → Diagnostics. Auth bytes are redacted upstream by
+/// `FrameLog`; as a second line of defence any registered secret's hex is scrubbed here.
+public final class DiagnosticsLog: LogSink, @unchecked Sendable {
+    public struct Entry: Sendable, Equatable {
+        public let time: Date
+        public let level: LogLevel
+        public let message: String
+    }
+
+    private let lock = NSLock()
+    private var entries: [Entry] = []
+    private var secrets: [String] = []
+    private var connectionEvents: [Entry] = []
+    public let capacity: Int
+    private let now: @Sendable () -> Date
+
+    public init(capacity: Int = 5000, now: @escaping @Sendable () -> Date = { Date() }) {
+        self.capacity = capacity
+        self.now = now
+    }
+
+    /// Never logged; only used to scrub. Hex both lowercase and uppercase.
+    public func registerSecret(_ key: AccessKey) {
+        let hex = key.bytes.map { String(format: "%02x", $0) }.joined()
+        let spaced = key.bytes.map { String(format: "%02x", $0) }.joined(separator: " ")
+        lock.withLock { secrets += [hex, hex.uppercased(), spaced, spaced.uppercased()] }
+    }
+
+    public func log(_ level: LogLevel, _ message: String) {
+        let clean = scrub(message)
+        let e = Entry(time: now(), level: level, message: clean)
+        lock.withLock {
+            entries.append(e)
+            if entries.count > capacity { entries.removeFirst(entries.count - capacity) }
+        }
+    }
+
+    /// Connect/disconnect/reconnect history (kept separately so frame volume can't push it out).
+    public func connectionEvent(_ message: String) {
+        let e = Entry(time: now(), level: .info, message: scrub(message))
+        lock.withLock {
+            connectionEvents.append(e)
+            if connectionEvents.count > 200 { connectionEvents.removeFirst(connectionEvents.count - 200) }
+        }
+        log(.info, "[link] \(message)")
+    }
+
+    public var snapshot: [Entry] { lock.withLock { entries } }
+    public var connectionHistory: [Entry] { lock.withLock { connectionEvents } }
+    public var count: Int { lock.withLock { entries.count } }
+
+    public func clear() { lock.withLock { entries.removeAll(); connectionEvents.removeAll() } }
+
+    private func scrub(_ s: String) -> String {
+        let list = lock.withLock { secrets }
+        var out = s
+        for secret in list where !secret.isEmpty { out = out.replacingOccurrences(of: secret, with: "<redacted>") }
+        return out
+    }
+
+    /// Plain-text export: header lines, connection history, then frames (oldest first).
+    public func exportText(header: [String]) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var lines = ["Terpy diagnostics"] + header.map(scrub) + ["", "## Connection events"]
+        lines += connectionHistory.map { "\(f.string(from: $0.time)) \($0.message)" }
+        lines += ["", "## Frames and session log (\(count) of max \(capacity))"]
+        lines += snapshot.map { "\(f.string(from: $0.time)) [\($0.level)] \($0.message)" }
+        return lines.joined(separator: "\n") + "\n"
+    }
+}
