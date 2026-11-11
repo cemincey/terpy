@@ -1,76 +1,261 @@
 import SwiftUI
+import TerpyKit
 
-/// 1v1 Faceoffs shell (§7.8). Scoring, bots and the parody roster arrive in M7; this screen is
-/// where Tagged's decoration is allowed to be loud (celebration score, sticker, drip divider).
+/// 1v1 Faceoffs (§7.8). The tab root shows the lobby; an active match takes over the tab
+/// (pre-round → 3-2-1 → live → round result → match result). The match lives in `FaceoffStore`,
+/// so switching tabs mid-round keeps it. This is the one screen where Tagged's decoration is
+/// allowed to be loud (celebration score, sticker, drip divider, spray burst).
 struct FaceoffView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let store = FaceoffHub.store(for: model)
+        FaceoffLobbyView(store: store)
+            .onAppear { store.syncHomeStats() }
+            .fullScreenCover(isPresented: Binding(get: { store.stage != .lobby }, set: { if !$0 { store.quit() } })) {
+                FaceoffMatchFlow(store: store)
+                    .environment(\.theme, theme)
+                    .environment(model)
+                    .preferredColorScheme(theme.colorScheme)
+            }
+    }
+}
+
+/// The active match, full screen (the tab bar is hidden; Stop stays on the live screen).
+struct FaceoffMatchFlow: View {
+    @Environment(\.theme) private var theme
+    var store: FaceoffStore
+
+    var body: some View {
+        ZStack {
+            ThemedBackdrop(animated: false).ignoresSafeArea()
+            switch store.stage {
+            case .lobby: Color.clear
+            case .preRound: FaceoffPreRoundView(store: store)
+            case .countdown(let n): FaceoffCountdownView(store: store, value: n)
+            case .live: FaceoffLiveView(store: store)
+            case .roundResult: FaceoffRoundResultView(store: store)
+            case .matchResult: FaceoffMatchResultView(store: store)
+            }
+        }
+        .animation(theme.motion.crossfade, value: store.stage)
+    }
+}
+
+// MARK: - Lobby
+
+struct FaceoffLobbyView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    var store: FaceoffStore
 
     var body: some View {
         let p = theme.palette
-        let dev = model.device
-        TScreen(id: "faceoff", title: "1v1", subtitle: "Technique faceoffs against local bots") {
-            TCard(sticker: true, stickerShadow: p.accent2) {
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Best Rip Score")
-                            .font(theme.type.caption.weight(.semibold))
-                            .foregroundStyle(p.textSecondary)
-                        Text("\(dev.bestRipScore)")
-                            .font(theme.type.celebration)
-                            .foregroundStyle(p.accentText)
-                    }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 8) {
-                        TBadge("Rookie", systemImage: "rosette", tone: .accent)
-                        Text("\(dev.faceoffWins)–\(dev.faceoffLosses) record")
-                            .font(theme.type.numeralsSmall)
-                            .foregroundStyle(p.textPrimary)
-                    }
-                }
-            }
-            .accessibilityElement(children: .combine)
+        TScreen(id: "faceoff", title: "1v1", subtitle: "Technique faceoffs against local parody bots") {
+            if !store.prefs.disclaimerSeen {
+                disclaimerCard
+            } else {
+                ratingCard
 
-            TCard {
-                Text("How you're scored")
-                    .font(theme.type.headline)
-                    .foregroundStyle(p.textPrimary)
-                ForEach(Self.criteria, id: \.self) { item in
-                    HStack(spacing: 10) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .foregroundStyle(p.accentText)
-                        Text(item)
+                if let restore = store.restoreAvailable {
+                    TCard {
+                        Label("Bot's Rules changed profile \(restore.slot + 1)", systemImage: "arrow.uturn.backward.circle")
+                            .font(theme.type.headline)
+                            .foregroundStyle(p.textPrimary)
+                        Text("Put back \(restore.previousName): \(Int(restore.previousTempF)) °F, \(Int(restore.previousSeconds)) s.")
                             .font(theme.type.callout)
-                            .foregroundStyle(p.textPrimary)
+                            .foregroundStyle(p.textSecondary)
+                        HStack {
+                            TButton("Restore", systemImage: "arrow.uturn.backward", kind: .primary) { store.restoreProfile() }
+                                .disabled(store.presetBusy)
+                            TButton("Keep it") { store.dismissRestore() }
+                        }
+                        if let e = store.presetError {
+                            Text(e).font(theme.type.caption).foregroundStyle(p.danger)
+                        }
                     }
                 }
-                Text("Technique only, never how much you use.")
-                    .font(theme.type.caption)
-                    .foregroundStyle(p.textSecondary)
-            }
 
-            if theme.decorated { DripDivider() }
-
-            TSectionLabel(text: "Modes")
-            VStack(spacing: 12) {
-                ForEach(Self.modes, id: \.self) { mode in
-                    HStack {
-                        Text(mode)
-                            .font(theme.type.body.weight(.semibold))
+                if !model.device.isConnected {
+                    TCard {
+                        Label("No device connected", systemImage: "antenna.radiowaves.left.and.right.slash")
+                            .font(theme.type.headline)
                             .foregroundStyle(p.textPrimary)
-                        Spacer()
-                        TBadge("M7", systemImage: "lock.fill", tone: .neutral)
+                        Text("You can browse the roster now. Rounds need your Proxy, or Demo mode in Settings.")
+                            .font(theme.type.callout)
+                            .foregroundStyle(p.textSecondary)
                     }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 54)
-                    .themedSurface(.control, stickerShadow: p.accent2)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityHint("Arrives in a later update")
                 }
+
+                if theme.decorated { DripDivider() }
+
+                TSectionLabel(text: "Modes")
+                VStack(spacing: 12) {
+                    ForEach(FaceoffMode.allCases, id: \.self) { mode in
+                        modeRow(mode)
+                    }
+                }
+
+                TSectionLabel(text: "Match settings")
+                TCard {
+                    Text("Bot difficulty")
+                        .font(theme.type.callout.weight(.semibold))
+                        .foregroundStyle(p.textPrimary)
+                    TSegmented(BotDifficulty.allCases, selection: Binding(
+                        get: { store.prefs.difficulty }, set: { store.prefs.difficulty = $0 })) { $0.label }
+                    TToggle("Keep it close", isOn: Binding(
+                        get: { store.prefs.keepItClose }, set: { store.prefs.keepItClose = $0 }),
+                            accessibilityID: "faceoff.keepItClose")
+                    Text("Nudges the bot toward your level. Off by default.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                    TToggle("Endurance rules (best of 5)", isOn: Binding(
+                        get: { store.prefs.enduranceRules }, set: { store.prefs.enduranceRules = $0 }),
+                            accessibilityID: "faceoff.endurance")
+                }
+
+                TSectionLabel(text: "More")
+                VStack(spacing: 12) {
+                    NavigationLink { FaceoffTrophyShelfView(store: store) } label: {
+                        FaceoffRow(title: "Trophy shelf", subtitle: "\(store.progress.trophies.count) bots beaten",
+                                   systemImage: "trophy.fill") { chevron }
+                    }
+                    .buttonStyle(.plain)
+                    NavigationLink { FaceoffCalibrationView(store: store) } label: {
+                        FaceoffRow(title: "Calibrate draw sensor",
+                                   subtitle: store.prefs.calibratedAt.map { "Last tuned \($0.formatted(date: .abbreviated, time: .omitted))" }
+                                       ?? "Tunes draw detection to your device",
+                                   systemImage: "dial.medium.fill") { chevron }
+                    }
+                    .buttonStyle(.plain)
+                    NavigationLink { FaceoffRosterSettingsView(store: store) } label: {
+                        FaceoffRow(title: "Roster names", subtitle: "Rename bots · parody aliases",
+                                   systemImage: "character.cursor.ibeam") { chevron }
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                scoringCard
             }
         }
     }
 
-    static let criteria = ["Draw steadiness", "Timing", "Consistency", "Hitting the profile's temperature"]
-    static let modes = ["Quick match", "Best of 3", "Ladder"]
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.bold))
+            .foregroundStyle(theme.palette.textSecondary)
+    }
+
+    private var disclaimerCard: some View {
+        let p = theme.palette
+        return TCard(sticker: true, stickerShadow: p.accent2) {
+            Label("Before you play", systemImage: "theatermasks.fill")
+                .font(theme.type.headline)
+                .foregroundStyle(p.textPrimary)
+            Text(store.disclaimer)
+                .font(theme.type.body)
+                .foregroundStyle(p.textPrimary)
+            Text("Bots score technique only (timing, steadiness, hitting your profile's temperature), never how much you use. They never start heat; you start every round.")
+                .font(theme.type.callout)
+                .foregroundStyle(p.textSecondary)
+            TButton("Got it", systemImage: "checkmark", kind: .primary, fullWidth: true) {
+                store.prefs.disclaimerSeen = true
+            }
+            .accessibilityIdentifier("faceoff.disclaimer.ok")
+        }
+    }
+
+    private var ratingCard: some View {
+        let p = theme.palette
+        let wins = store.history.filter { $0.outcome == .win }.count
+        let losses = store.history.filter { $0.outcome == .loss }.count
+        return TCard(sticker: true, stickerShadow: p.accent2) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Terp Rating")
+                        .font(theme.type.caption.weight(.semibold))
+                        .foregroundStyle(p.textSecondary)
+                    Text("\(Int(store.rating.rating.rounded()))")
+                        .font(theme.type.celebration)
+                        .foregroundStyle(p.accentText)
+                        .monospacedDigit()
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 8) {
+                    TBadge(store.rating.rank.displayName, systemImage: "rosette", tone: .accent)
+                    Text("\(wins)–\(losses) record")
+                        .font(theme.type.numeralsSmall)
+                        .foregroundStyle(p.textPrimary)
+                    Text("Best round \(store.bestRoundScore)")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func modeRow(_ mode: FaceoffMode) -> some View {
+        let p = theme.palette
+        switch mode {
+        case .daily:
+            let daily = store.todayChallenge
+            let bot = store.roster.persona(id: daily.botID)
+            Button { store.begin(mode: .daily) } label: {
+                FaceoffRow(title: mode.title,
+                           subtitle: "\(bot.map { store.name($0) } ?? daily.botID) · \(daily.variant == .bestOfThree ? "best of 3" : daily.variant.mode.title) · \(daily.difficulty.label)",
+                           systemImage: mode.symbol) {
+                    if let bot { PersonaEmblem(persona: bot, size: 34) }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("faceoff.mode.daily")
+        case .ghost:
+            Button { store.begin(mode: .ghost) } label: {
+                FaceoffRow(title: mode.title,
+                           subtitle: store.ghost.map { "\($0.label) · \(Int(FaceoffStats.mean($0.breakdowns.map(\.total)).rounded())) avg" }
+                               ?? "Finish a counted best of 3 to set your ghost",
+                           systemImage: mode.symbol) {
+                    if store.ghost == nil { TBadge("Locked", systemImage: "lock.fill") }
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(store.ghost == nil)
+            .accessibilityIdentifier("faceoff.mode.ghost")
+        default:
+            NavigationLink { FaceoffRosterView(store: store, mode: mode) } label: {
+                FaceoffRow(title: mode.title, subtitle: mode.blurb, systemImage: mode.symbol) {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(p.textSecondary)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("faceoff.mode.\(mode.rawValue)")
+        }
+    }
+
+    private var scoringCard: some View {
+        let p = theme.palette
+        let w = store.scoring.weights
+        return TCard {
+            Text("How you're scored")
+                .font(theme.type.headline)
+                .foregroundStyle(p.textPrimary)
+            ForEach([("Timing", w.timing), ("Smoothness", w.smoothness), ("Consistency", w.consistency),
+                     ("Temperature adherence", w.temperatureAdherence), ("Efficiency", w.efficiency)], id: \.0) { item in
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(p.accentText)
+                    Text(item.0).font(theme.type.callout).foregroundStyle(p.textPrimary)
+                    Spacer()
+                    Text("\(Int(item.1))").font(theme.type.numeralsSmall).foregroundStyle(p.textSecondary)
+                }
+            }
+            Text("Pulling harder never scores: a pull past your warn level for over 0.6 s costs points. Technique only, never how much you use.")
+                .font(theme.type.caption)
+                .foregroundStyle(p.textSecondary)
+        }
+    }
 }
