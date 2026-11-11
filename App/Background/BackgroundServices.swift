@@ -43,7 +43,7 @@ final class BackgroundServices: TerpyIntentHandler {
 
     let model: AppModel
     let log: BackgroundLog
-    let recorder = CycleRecorder()
+    let recorder = BackgroundCycleLog()
     let snapshots = SnapshotWriter()
     let activities: LiveActivityController
     let signing = SigningExpiry()
@@ -152,7 +152,7 @@ final class BackgroundServices: TerpyIntentHandler {
             lastLink = d.link
         }
 
-        let result = recorder.observe(CycleRecorder.Sample(
+        let result = recorder.observe(BackgroundCycleLog.Sample(
             phase: d.phase, connected: connected, tempF: d.heaterF, targetF: d.targetF,
             profile: d.activeProfile, boosts: d.boostCount, foreground: foreground,
             demo: d.isDemo, now: now))

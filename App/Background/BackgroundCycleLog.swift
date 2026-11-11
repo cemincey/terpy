@@ -26,7 +26,7 @@ struct CycleRecord: Codable, Sendable, Equatable, Identifiable {
 /// see docs/handoff/M9.md "Hook points"). Disconnects don't end a cycle: the phase reads idle while
 /// the link is down, so the recorder waits for a connected sample before deciding.
 @MainActor
-final class CycleRecorder {
+final class BackgroundCycleLog {
     struct Sample {
         var phase: DialPhase
         var connected: Bool
