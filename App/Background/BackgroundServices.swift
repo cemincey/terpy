@@ -1,0 +1,339 @@
+import Foundation
+import Observation
+import SwiftUI
+import UIKit
+
+/// M9 coordinator (§4, §7.11): watches `DeviceStore` (read-only) and drives the widget snapshot,
+/// Live Activities, cycle logging, the persistent background log, signing-expiry reminders and the
+/// App Intents. Installed once from `TerpyApp.init` (`BackgroundServices.install(model)`).
+///
+/// Background model (on top of M3's restoration + pending connect):
+/// - iOS relaunches Terpy for BLE events (restore identifier `com.terpy.central`); `AppModel.init`
+///   re-activates the claimed device, and this class logs the launch and every link change.
+/// - When Terpy goes to the background mid-cycle, or a cycle/reconnect starts while backgrounded
+///   (woken by the device), it holds a short `beginBackgroundTask` so polling can finish the cycle
+///   and log it. iOS caps that at ~30 s; longer cycles continue on BLE wakes. `[UNCONFIRMED]`
+/// - Nothing here starts heat (§12.1). Preheat requests only open a confirmation; Stop/Boost reuse
+///   `DeviceStore.stopHeat()` / `boost()`.
+@MainActor
+@Observable
+final class BackgroundServices: TerpyIntentHandler {
+    static private(set) var shared: BackgroundServices?
+
+    /// Call once from `TerpyApp.init`. Screenshot mode installs an inert instance (no files, no activities).
+    static func install(_ model: AppModel) {
+        guard shared == nil else { return }
+        let services = BackgroundServices(model: model)
+        shared = services
+        guard !model.screenshotMode else { return }
+        TerpyRuntime.handler = services
+        // Defer UIKit/ActivityKit work until the app object and run loop are up.
+        Task { @MainActor in services.start() }
+    }
+
+    // MARK: Observable UI state (Settings section, preheat overlay)
+
+    /// "Preheat in Terpy" asked for a confirmation (Control / Shortcut). Never starts heat by itself.
+    var pendingPreheat = false
+    private(set) var sessionActivityOn = false
+    private(set) var lastCycle: CycleRecord?
+    private(set) var started = false
+
+    // MARK: Parts
+
+    let model: AppModel
+    let log: BackgroundLog
+    let recorder = CycleRecorder()
+    let snapshots = SnapshotWriter()
+    let activities: LiveActivityController
+    let signing = SigningExpiry()
+
+    @ObservationIgnored private var foreground = true
+    @ObservationIgnored private var bgTask: UIBackgroundTaskIdentifier = .invalid
+    @ObservationIgnored private var lastPhase: DialPhase = .idle
+    @ObservationIgnored private var lastLink: LinkStatus = .none
+    @ObservationIgnored private var lastBatteryPct: Int?
+    @ObservationIgnored private var pendingPreheatAt: Date?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var reminderScheduledOn: Date?
+
+    private init(model: AppModel) {
+        self.model = model
+        let log = BackgroundLog()
+        self.log = log
+        activities = LiveActivityController { message in
+            log.note(message, appState: BackgroundServices.appStateLabel)
+        }
+        lastCycle = recorder.last
+        sessionActivityOn = activities.sessionWanted
+    }
+
+    static var appStateLabel: String {
+        switch UIApplication.shared.applicationState {
+        case .active: "fg"
+        case .inactive: "inactive"
+        case .background: "bg"
+        @unknown default: "?"
+        }
+    }
+
+    private func note(_ message: String) { log.note(message, appState: Self.appStateLabel) }
+
+    // MARK: Start
+
+    private func start() {
+        guard !started else { return }
+        started = true
+        let state = UIApplication.shared.applicationState
+        foreground = state != .background
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        note("launch v\(version)\(state == .background ? " in the BACKGROUND (BLE restore / intent wake)" : "") · app group \(AppGroup.resolvedID ?? "missing") · signing \(signing.summary())")
+
+        let nc = NotificationCenter.default
+        observers.append(nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.enteredBackground() }
+        })
+        observers.append(nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.becameActive() }
+        })
+        observers.append(nc.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.note("will terminate")
+                self?.log.flush()
+            }
+        })
+
+        if foreground { scheduleReminderIfNeeded() }
+        if state == .background { beginBackgroundTask("background launch") }
+        observe()
+        deviceChanged()
+    }
+
+    // MARK: Observation of DeviceStore (read-only; DeviceStore is not modified by M9)
+
+    private func observe() {
+        withObservationTracking {
+            self.readTracked()
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.deviceChanged()
+                self?.observe()
+            }
+        }
+    }
+
+    /// Touches every value M9 reacts to so `withObservationTracking` registers them.
+    private func readTracked() {
+        let d = model.device
+        _ = d.phase
+        _ = d.heaterF
+        _ = d.targetF
+        _ = d.timeRemaining
+        _ = d.boostCount
+        _ = d.dashboard
+        _ = d.isCharging
+        _ = d.link
+        _ = d.activeProfile
+        _ = d.deviceName
+        _ = d.isDemo
+        _ = d.source
+    }
+
+    private func deviceChanged() {
+        let d = model.device
+        let now = Date()
+        let connected = d.link.isConnected
+        let available = d.source != .none
+        if let b = d.dashboard.batteryPct { lastBatteryPct = Int(b.rounded()) }
+
+        if d.link != lastLink {
+            note("link: \(lastLink.label) → \(d.link.label)")
+            if !foreground, case .connecting = d.link { beginBackgroundTask("reconnect") }
+            lastLink = d.link
+        }
+
+        let result = recorder.observe(CycleRecorder.Sample(
+            phase: d.phase, connected: connected, tempF: d.heaterF, targetF: d.targetF,
+            profile: d.activeProfile, boosts: d.boostCount, foreground: foreground,
+            demo: d.isDemo, now: now))
+        if result.started {
+            note("cycle started (\(foreground ? "foreground" : "background / device button")) · \(d.activeProfile.name) → \(Int(d.targetF))°F")
+            if !foreground { beginBackgroundTask("cycle") }
+        }
+        if let rec = result.finished {
+            lastCycle = rec.counted ? rec : lastCycle
+            note("cycle ended · \(rec.durationS) s (active \(rec.activeS) s) · peak \(rec.peakF)°F · boosts \(rec.boosts) · \(rec.counted ? "logged" : "too short, not counted")")
+        }
+        if connected, d.phase != lastPhase {
+            note("phase: \(lastPhase.rawValue) → \(d.phase.rawValue) · \(Int(d.heaterF))°F")
+            lastPhase = d.phase
+        }
+
+        activities.deviceChanged(activityState(d, now: now), deviceName: d.deviceName, available: available,
+                                 foreground: foreground, cycleStarted: result.started,
+                                 cycleEnded: result.finished != nil)
+        snapshots.update(snapshot(d, now: now, available: available))
+
+        // Release the background assertion once the cycle is logged and the link has settled.
+        if bgTask != .invalid, !foreground, !recorder.isCycleOpen, connected || d.link == .waitingForDevice {
+            endBackgroundTask("settled")
+        }
+    }
+
+    private func activityState(_ d: DeviceStore, now: Date) -> TerpyActivityAttributes.ContentState {
+        let counting = (d.phase == .active || d.phase == .ready) && d.timeRemaining > 0
+        let endsAt = counting
+            ? Date(timeIntervalSince1970: now.addingTimeInterval(Double(d.timeRemaining)).timeIntervalSince1970.rounded())
+            : nil
+        return .init(phase: d.phase.rawValue, tempF: Int(d.heaterF.rounded()), targetF: Int(d.targetF.rounded()),
+                     progress: d.progress, endsAt: endsAt, profileName: d.activeProfile.name,
+                     profileColorHex: d.activeProfile.colorHex, batteryPct: lastBatteryPct,
+                     connected: d.link.isConnected, statusText: d.link.label, boosts: d.boostCount)
+    }
+
+    private func snapshot(_ d: DeviceStore, now: Date, available: Bool) -> WidgetSnapshot {
+        let status: String
+        if !available { status = "No device" }
+        else if d.link.isConnected { status = d.phase == .idle ? "Connected" : d.phase.label }
+        else { status = d.link.label }
+        let last = lastCycle.map {
+            WidgetSnapshot.LastSession(endedAt: $0.endedAt, profileName: $0.profileName, colorHex: $0.colorHex,
+                                       peakF: $0.peakF, durationS: $0.durationS, ripScore: $0.ripScore)
+        }
+        let rip = lastCycle?.ripScore ?? (d.isDemo && d.bestRipScore > 0 ? d.bestRipScore : nil)
+        return WidgetSnapshot(updatedAt: now, deviceName: d.deviceName, isDemo: d.isDemo,
+                              connected: d.link.isConnected, statusText: status, phase: d.phase.rawValue,
+                              batteryPct: lastBatteryPct, charging: d.isCharging, lastSession: last,
+                              lastRipScore: rip, rankName: nil, rating: nil,
+                              todayCycles: recorder.todayCount(now: now))
+    }
+
+    // MARK: App lifecycle
+
+    private func enteredBackground() {
+        foreground = false
+        note("entered background · link \(model.device.link.label) · phase \(model.device.phase.rawValue)")
+        if recorder.isCycleOpen { beginBackgroundTask("cycle in progress") }
+        deviceChanged()
+        log.flush()
+    }
+
+    private func becameActive() {
+        foreground = true
+        endBackgroundTask("foreground")
+        note("foreground · link \(model.device.link.label)")
+        if SnapshotStore.takePendingPreheat() { intentRequestPreheat() }
+        if let at = pendingPreheatAt, Date().timeIntervalSince(at) > 120 { pendingPreheat = false; pendingPreheatAt = nil }
+        scheduleReminderIfNeeded()
+        deviceChanged()
+    }
+
+    private func scheduleReminderIfNeeded() {
+        let today = Calendar.current.startOfDay(for: Date())
+        guard reminderScheduledOn != today else { return }
+        reminderScheduledOn = today
+        signing.scheduleReminder()
+    }
+
+    private func beginBackgroundTask(_ why: String) {
+        guard bgTask == .invalid else { return }
+        bgTask = UIApplication.shared.beginBackgroundTask(withName: "terpy.\(why)") { [weak self] in
+            MainActor.assumeIsolated { self?.endBackgroundTask("expired") }
+        }
+        if bgTask != .invalid {
+            note("background time requested (\(why)); ~\(Int(min(UIApplication.shared.backgroundTimeRemaining, 999))) s")
+        }
+    }
+
+    private func endBackgroundTask(_ why: String) {
+        guard bgTask != .invalid else { return }
+        note("background time released (\(why))")
+        log.flush()
+        UIApplication.shared.endBackgroundTask(bgTask)
+        bgTask = .invalid
+    }
+
+    // MARK: Settings actions
+
+    func setSessionActivity(_ on: Bool) {
+        sessionActivityOn = on
+        activities.setSessionWanted(on)
+        deviceChanged()
+    }
+
+    var liveActivitiesAllowed: Bool { activities.activitiesEnabled }
+    var cyclesLogged: Int { recorder.records.count }
+
+    /// Settings → Export background log (flushes first so the share sheet gets the latest lines).
+    func exportLogURL() -> URL {
+        log.flush()
+        return log.url
+    }
+
+    // MARK: Hook points for later integrations (see docs/handoff/M9.md)
+
+    /// M7: attach the Rip Score of the cycle that just ended and the current rank.
+    func noteRipScore(_ score: Int, rankName: String?, rating: Int?) {
+        recorder.attachRipScore(score)
+        lastCycle = recorder.last
+        snapshots.ripScoreOverride = score
+        snapshots.rankName = rankName
+        snapshots.rating = rating
+        deviceChanged()
+    }
+
+    // MARK: TerpyIntentHandler (runs in the app process)
+
+    func intentStopHeat() async -> String {
+        note("intent: Stop heat")
+        await waitForConnection(seconds: 8)
+        let d = model.device
+        guard d.session != nil else {
+            return "Terpy can't reach your Puffco right now. Press the device button to stop."
+        }
+        d.stopHeat()   // stop works in any phase; DeviceStore reports failures in actionError
+        return d.phase.isRunning ? "Stopping heat." : "Your Puffco isn't heating."
+    }
+
+    func intentBoost() async -> String {
+        note("intent: Boost")
+        let d = model.device
+        guard d.link.isConnected, d.phase == .active || d.phase == .ready else {
+            return "Boost works while a cycle is heating."
+        }
+        d.boost()
+        return "Boost sent."
+    }
+
+    func intentBatteryText() -> String? {
+        let d = model.device
+        guard d.link.isConnected, let pct = d.dashboard.batteryPct else { return nil }
+        return "\(d.deviceName) battery: \(Int(pct.rounded()))%\(d.isCharging ? ", charging" : "")."
+    }
+
+    func intentRequestPreheat() {
+        note("intent: Preheat in Terpy → confirmation shown")
+        pendingPreheat = true
+        pendingPreheatAt = Date()
+    }
+
+    /// Confirmation sheet's Start button — a direct tap (§12.1), routed through DeviceStore.
+    func confirmPreheat() {
+        pendingPreheat = false
+        pendingPreheatAt = nil
+        note("preheat confirmed by tap")
+        model.device.startHeat()
+    }
+
+    func cancelPreheat() {
+        pendingPreheat = false
+        pendingPreheatAt = nil
+    }
+
+    private func waitForConnection(seconds: Double) async {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !model.device.link.isConnected, Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+    }
+}

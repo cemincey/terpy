@@ -105,6 +105,7 @@ struct SettingsView: View {
                 }
             }
 
+            BackgroundSettingsSection()   // M9: signing expiry, Lock Screen activity, widgets, background log
             TSectionLabel(text: "About")
             TCard {
                 row("Version", Self.version)

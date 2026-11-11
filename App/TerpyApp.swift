@@ -9,6 +9,7 @@ struct TerpyApp: App {
         TerpyFonts.register()
         let model = AppModel()
         if model.screenshotMode { UIView.setAnimationsEnabled(false) }
+        BackgroundServices.install(model)   // M9: widgets, Live Activities, background log, intents
         _model = State(initialValue: model)
     }
 
@@ -54,6 +55,7 @@ struct RootView: View {
         .transition(.opacity)                    // …and crossfade it in
         .animation(theme.motion.crossfade, value: model.themeID)
         .animation(theme.motion.crossfade, value: model.hasOnboarded)
+        .overlay { PreheatConfirmOverlay() }     // M9: "Preheat in Terpy" confirmation (§12.1)
         .environment(\.theme, theme)
         .tint(theme.palette.accentText)
         .preferredColorScheme(forced)

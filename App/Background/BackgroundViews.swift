@@ -1,0 +1,131 @@
+import SwiftUI
+
+/// Settings section for M9: signing expiry, Lock Screen (Session) activity, widget data status and
+/// the background log export. Inserted into SettingsView with one line.
+struct BackgroundSettingsSection: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let services = BackgroundServices.shared, !model.screenshotMode {
+            Content(services: services)
+        }
+    }
+
+    private struct Content: View {
+        @Environment(\.theme) private var theme
+        var services: BackgroundServices
+
+        var body: some View {
+            let p = theme.palette
+            TSectionLabel(text: "Background & Lock Screen")
+            TCard {
+                row("Signing", services.signing.summary(), urgent: services.signing.isUrgent)
+                TToggle("Show Proxy on Lock Screen", isOn: Binding(
+                    get: { services.sessionActivityOn },
+                    set: { services.setSessionActivity($0) }
+                ), accessibilityID: "settings.sessionActivity")
+                Text(services.liveActivitiesAllowed
+                     ? "A Live Activity shows the connection and every heat cycle, including ones started with the device button while Terpy is in the background. iOS ends it after about 8 hours; reopen Terpy to bring it back."
+                     : "Live Activities are off for Terpy. Turn them on in iOS Settings → Terpy → Live Activities.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+                row("Widgets", AppGroup.isAvailable ? "Sharing data" : "App Group missing — widgets show placeholders")
+                row("Cycles logged", "\(services.cyclesLogged)")
+                ShareLink(item: services.log.url) {
+                    HStack {
+                        Text("Export background log")
+                            .font(theme.type.body)
+                            .foregroundStyle(p.textPrimary)
+                        Spacer()
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(p.textSecondary)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings.backgroundLog")
+                .onAppear { _ = services.exportLogURL() }   // flush so the share sheet gets the latest lines
+                Text("Don't force-quit Terpy: iOS only wakes it for the device while it's in the app switcher.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+            }
+        }
+
+        private func row(_ title: String, _ value: String, urgent: Bool = false) -> some View {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
+                Spacer(minLength: 12)
+                Text(value)
+                    .font(theme.type.body)
+                    .foregroundStyle(urgent ? theme.palette.danger : theme.palette.textSecondary)
+                    .multilineTextAlignment(.trailing)
+            }
+            .frame(minHeight: 44)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Confirmation for "Preheat in Terpy" (Control Center control / Shortcut). Heat starts only from
+/// the Start button here, a direct tap (§12.1). Inserted over the root view with one line.
+struct PreheatConfirmOverlay: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        if let services = BackgroundServices.shared, services.pendingPreheat {
+            Card(services: services)
+                .transition(.opacity)
+        }
+    }
+
+    private struct Card: View {
+        @Environment(\.theme) private var theme
+        var services: BackgroundServices
+
+        var body: some View {
+            let d = services.model.device
+            let p = theme.palette
+            ZStack {
+                Color.black.opacity(0.45)
+                    .ignoresSafeArea()
+                    .onTapGesture { services.cancelPreheat() }
+                TCard {
+                    Text("Start heat?")
+                        .font(theme.type.title)
+                        .foregroundStyle(p.textPrimary)
+                    if d.isConnected {
+                        Text("\(d.deviceName) will preheat \(d.activeProfile.name) to \(d.activeProfile.tempF)°F.")
+                            .font(theme.type.body)
+                            .foregroundStyle(p.textSecondary)
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 8) {
+                                ForEach(d.profiles) { chip in
+                                    TButton(chip.name, kind: .chip, isSelected: chip.id == d.activeProfileID) {
+                                        d.selectProfile(chip.id)
+                                    }
+                                }
+                            }
+                        }
+                        .scrollIndicators(.hidden)
+                        HStack(spacing: 10) {
+                            TButton("Cancel", kind: .secondary, fullWidth: true) { services.cancelPreheat() }
+                            TButton("Start heat", systemImage: "flame.fill", kind: .primary, fullWidth: true) {
+                                services.confirmPreheat()
+                            }
+                            .disabled(d.phase.isRunning)
+                            .accessibilityIdentifier("preheat.confirm")
+                        }
+                    } else {
+                        Text("Terpy isn't connected to your Puffco (\(d.link.label)). Wake the device and try again.")
+                            .font(theme.type.body)
+                            .foregroundStyle(p.textSecondary)
+                        TButton("OK", kind: .secondary, fullWidth: true) { services.cancelPreheat() }
+                    }
+                }
+                .padding(24)
+            }
+        }
+    }
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Requested capabilities for the TerpyWidgets extension. CI builds unsigned; ipa.yml applies this file with an
+     ad-hoc signature (codesign -s -) so Sideloadly/SideStore can read it and register the App Group
+     (free Apple ID: no Push, no iCloud — keep this list to App Groups only). -->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.terpy.app</string>
+	</array>
+</dict>
+</plist>
