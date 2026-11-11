@@ -12,6 +12,10 @@ import TerpyKit
 ///
 /// API for later milestones (M4–M7): `session` (the live `DeviceSession`, nil when disconnected),
 /// `dashboard`, `info`, `slots`, `link`, `log`, plus the user actions below.
+///
+/// M4: `heat` (`HeatStore`: optimistic Start/Stop, recorder, timers, toasts, notifications and the
+/// heat-cycle event API for M9) and `sessions` (`SessionStore`: SwiftData cycle history) hang off
+/// this store; every telemetry tick is forwarded to `heat.ingest`.
 @MainActor
 @Observable
 final class DeviceStore {
@@ -41,7 +45,6 @@ final class DeviceStore {
     private(set) var profiles: [ProfileChip] = DeviceStore.demoChips
     private(set) var activeProfileID = 1
     private(set) var signalRSSI: Int?
-    var todayDabs = 0
     var bestRipScore = 0
     var faceoffWins = 0
     var faceoffLosses = 0
@@ -52,6 +55,12 @@ final class DeviceStore {
     // MARK: Plumbing
 
     let log = DiagnosticsLog()
+    /// Recorded cycles (device history on disk; Demo in memory).
+    let sessions: SessionStore
+    /// Heat-cycle coordinator (M4). Fed by the poll loop; never sends anything itself.
+    let heat: HeatStore
+    /// One clock shared with the session, so recorder timestamps line up with telemetry.
+    private let clock = SystemClock()
     private let sink: AppLogSink
     private let connections: ConnectionManager
     private let key: AccessKey?
@@ -64,6 +73,19 @@ final class DeviceStore {
     private var foreground = true
     private var generation = 0
     private var pendingTempWrite: Task<Void, Never>?
+    private var watchTask: Task<Void, Never>?
+    private var stateWatchHandle: UInt16?
+    private var stopInFlight = false
+    // Poll-loop bookkeeping (shared by the timed loop and background watch wake-ups).
+    private var tickInFlight = false
+    private var tickIndex = 0
+    private var lastVitals = Date.distantPast
+    private var lastRSSI = Date.distantPast
+    private var consecutiveTimeouts = 0
+
+    /// Arm a `/p/app/stat/id` WATCH while backgrounded so state changes wake Terpy (§4) and the
+    /// recorder / Ready–Done notifications keep working. [UNCONFIRMED on the Proxy — see M4 handoff.]
+    static let backgroundStateWatch = true
 
     static let tempRangeF: ClosedRange<Double> = HeatLimits().minF...HeatLimits().maxF
 
@@ -71,6 +93,9 @@ final class DeviceStore {
         self.connections = connections
         self.key = key
         self.sink = AppLogSink(ring: log)
+        let sessions = SessionStore()
+        self.sessions = sessions
+        self.heat = HeatStore(sessions: sessions)
         if let key { log.registerSecret(key) }
         connections.onUnsolicitedConnect = { [weak self] id in self?.deviceCameBack(id) }
         connections.onDisconnect = { [weak self] id, reason in self?.linkDropped(id, reason: reason) }
@@ -97,7 +122,17 @@ final class DeviceStore {
 
     var phase: DialPhase {
         if let frozen { return frozen.phase }
-        return DialPhase(rawValue: dashboard.phase.rawValue) ?? .idle
+        return DialPhase(rawValue: heat.displayPhase(dashboard.phase).rawValue) ?? .idle
+    }
+
+    /// Counted cycles today (§7.3 quality gate), from the recorder's history.
+    var todayDabs: Int { sessions.todayCountedCount }
+
+    /// The active profile as the recorder snapshots it.
+    var profileSnapshot: RecordedCycle.ProfileSnapshot {
+        let p = activeProfile
+        return RecordedCycle.ProfileSnapshot(slot: p.id, name: p.name, tempF: Double(p.tempF),
+                                             timeS: Double(p.seconds), colorHex: p.colorHex)
     }
 
     var heaterF: Double {
@@ -139,7 +174,8 @@ final class DeviceStore {
         let mock = MockPuffco(key: DemoKey.key, seed: UInt64(Date().timeIntervalSince1970), profiles: Self.demoProfiles)
         self.mock = mock
         let transport = MockTransport(device: mock)
-        todayDabs = 3; bestRipScore = 87; faceoffWins = 4; faceoffLosses = 2
+        sessions.use(demo: true)
+        bestRipScore = 87; faceoffWins = 4; faceoffLosses = 2
         startSimulation(mock)
         start(transport: transport, key: DemoKey.key, deviceID: nil)
     }
@@ -150,7 +186,8 @@ final class DeviceStore {
         tearDown()
         source = .device(id)
         nickname = connections.claimed.first { $0.id == id }?.nickname
-        todayDabs = 0; bestRipScore = 0; faceoffWins = 0; faceoffLosses = 0
+        sessions.use(demo: false)
+        bestRipScore = 0; faceoffWins = 0; faceoffLosses = 0
         connectDevice(id)
     }
 
@@ -203,14 +240,19 @@ final class DeviceStore {
         activeProfileID = 2
         frozen = (.active, 561, 24, 1)
         link = .connected
-        todayDabs = 3; bestRipScore = 87; faceoffWins = 4; faceoffLosses = 2
+        heat.notificationsEnabled = false
+        sessions.use(demo: true)
+        bestRipScore = 87; faceoffWins = 4; faceoffLosses = 2
     }
 
     // MARK: Lifecycle
 
     func scenePhaseChanged(active: Bool) {
         foreground = active
+        heat.setAppActive(active)
+        if active { sessions.reload() }   // the day may have changed while away
         guard case .device(let id) = source else { return }
+        if Self.backgroundStateWatch, link.isConnected { setStateWatch(armed: !active) }
         if active {
             if !link.isConnected, link != .keyMissing { retry() }
         } else if !link.isConnected {
@@ -265,7 +307,7 @@ final class DeviceStore {
     private func start(transport: PuffcoTransport, key: AccessKey, deviceID: UUID?) {
         generation += 1
         let gen = generation
-        let session = DeviceSession(transport: transport, log: sink)
+        let session = DeviceSession(transport: transport, clock: clock, log: sink)
         self.session = session
         link = .connecting
         log.connectionEvent(deviceID == nil ? "connecting to Demo device" : "connecting to \(deviceID!.uuidString.prefix(8))…")
@@ -281,6 +323,8 @@ final class DeviceStore {
             link = .connecting
             _ = try await session.start(key: key)
             guard gen == generation else { return }
+            heat.linkStarted()
+            startWatchDrain(session, gen: gen, transport: transport)
             link = .readingDevice
             let info = await session.readDeviceInfo()
             self.info = info
@@ -304,40 +348,85 @@ final class DeviceStore {
 
     /// §6.9 read loop: 200 ms while heating, 700 ms idle; target every 4th tick; vitals every 15 s idle.
     private func pollLoop(_ session: DeviceSession, gen: Int, transport: PuffcoTransport) async {
-        var tick = 0
-        var lastVitals = Date.distantPast
-        var lastRSSI = Date.distantPast
-        var consecutiveTimeouts = 0
+        tickIndex = 0
+        lastVitals = .distantPast
+        lastRSSI = .distantPast
+        consecutiveTimeouts = 0
         while gen == generation, !Task.isCancelled {
-            let heating = dashboard.phase.isRunning
-            let vitals = Date().timeIntervalSince(lastVitals) >= (heating ? 30 : 15)
-            do {
-                let (sample, events) = try await session.poll(includeTarget: tick % 4 == 0, includeBattery: vitals)
-                guard gen == generation else { return }
-                if vitals { lastVitals = Date() }
-                let hp = await session.machine.phase
-                dashboard.apply(sample, phase: hp, events: events)
-                for case .emergencyStop(let reason) in events {
-                    actionError = "Terpy stopped the heater (\(reason.rawValue)). Check the device."
-                }
-                if events.contains(where: { if case .cycleEnded = $0 { return true } else { return false } }) {
-                    await refreshProfiles(session)
-                }
-                consecutiveTimeouts = 0
-            } catch {
-                if !(await session.isConnected) { await handleFailure(error, session: session, gen: gen); return }
-                consecutiveTimeouts += 1
-                if consecutiveTimeouts >= 5 {
-                    await handleFailure(TerpyError.timeout("device stopped answering"), session: session, gen: gen)
-                    return
-                }
-            }
-            if let t = transport as? CoreBluetoothTransport, Date().timeIntervalSince(lastRSSI) >= 5 {
-                lastRSSI = Date()
-                signalRSSI = await t.readRSSI()
-            }
-            tick += 1
+            guard await pollTick(session, gen: gen, transport: transport) else { return }
             try? await Task.sleep(for: .milliseconds(dashboard.phase.isRunning ? 200 : 700))
+        }
+    }
+
+    /// One read tick → dashboard → `heat.ingest`. Returns false when the link failed (handled).
+    /// Also run on background WATCH wake-ups; skipped if a tick is already in flight.
+    private func pollTick(_ session: DeviceSession, gen: Int, transport: PuffcoTransport) async -> Bool {
+        guard !tickInFlight else { return true }
+        tickInFlight = true
+        defer { tickInFlight = false }
+        let heating = dashboard.phase.isRunning
+        let vitals = Date().timeIntervalSince(lastVitals) >= (heating ? 30 : 15)
+        do {
+            let (sample, events) = try await session.poll(includeTarget: tickIndex % 4 == 0, includeBattery: vitals)
+            guard gen == generation else { return false }
+            if vitals { lastVitals = Date() }
+            let hp = await session.machine.phase
+            dashboard.apply(sample, phase: hp, events: events)
+            heat.ingest(sample, events: events, dashboard: dashboard,
+                        context: CycleContext(profile: profileSnapshot, now: Date(),
+                                              batteryPct: dashboard.batteryPct, isDemo: isDemo),
+                        sessionNow: session.now)
+            if events.contains(where: { if case .cycleEnded = $0 { return true } else { return false } }) {
+                await refreshProfiles(session)
+            }
+            consecutiveTimeouts = 0
+        } catch {
+            if !(await session.isConnected) { await handleFailure(error, session: session, gen: gen); return false }
+            consecutiveTimeouts += 1
+            if consecutiveTimeouts >= 5 {
+                await handleFailure(TerpyError.timeout("device stopped answering"), session: session, gen: gen)
+                return false
+            }
+        }
+        if let t = transport as? CoreBluetoothTransport, Date().timeIntervalSince(lastRSSI) >= 5 {
+            lastRSSI = Date()
+            signalRSSI = await t.readRSSI()
+        }
+        tickIndex += 1
+        return true
+    }
+
+    /// Drain WATCH pushes (an undrained AsyncStream would buffer forever). In the background each
+    /// push is a wake-up (§4): use it for a read tick so cycles are recorded and notified.
+    private func startWatchDrain(_ session: DeviceSession, gen: Int, transport: PuffcoTransport) {
+        watchTask?.cancel()
+        watchTask = Task { [weak self] in
+            for await _ in session.watchUpdates {
+                guard let self, gen == self.generation else { return }
+                if !self.foreground { _ = await self.pollTick(session, gen: gen, transport: transport) }
+            }
+        }
+    }
+
+    /// Arm (backgrounded) or disarm (foreground) the state WATCH. Failures are logged, not fatal.
+    private func setStateWatch(armed: Bool) {
+        guard let session else { return }
+        let gen = generation
+        Task { [weak self] in
+            guard let self else { return }
+            if armed, self.stateWatchHandle == nil {
+                do {
+                    let h = try await session.watch(Paths.state, size: 1, periodMs: 1000)
+                    guard gen == self.generation else { return }
+                    self.stateWatchHandle = h
+                    self.log.connectionEvent("background state watch armed")
+                } catch {
+                    self.log.connectionEvent("background state watch failed: \((error as? TerpyError)?.userMessage ?? "\(error)")")
+                }
+            } else if !armed, let h = self.stateWatchHandle {
+                self.stateWatchHandle = nil
+                try? await session.unwatch(handle: h)
+            }
         }
     }
 
@@ -345,6 +434,9 @@ final class DeviceStore {
         let terpy = error as? TerpyError
         await session.disconnect()
         guard gen == generation else { return }
+        heat.linkEnded()
+        watchTask?.cancel()
+        stateWatchHandle = nil
         dashboard.markDisconnected()
         self.session = nil
         let message = terpy?.userMessage ?? error.localizedDescription
@@ -401,6 +493,7 @@ final class DeviceStore {
                         colorHex: ProfileChip.slotColors[s.slot % ProfileChip.slotColors.count])
         }
         if let active = try? await session.readActiveProfile() { activeProfileID = active }
+        heat.setBoostDelta(await session.readBoostDeltaF())
     }
 
     /// §7.1 step 3: byte-exact backup of all slots + settings, once per device, before any write.
@@ -441,6 +534,11 @@ final class DeviceStore {
         generation += 1
         runTask?.cancel()
         runTask = nil
+        watchTask?.cancel()
+        watchTask = nil
+        stateWatchHandle = nil
+        stopInFlight = false
+        heat.linkEnded()
         if let s = session { Task { await s.disconnect() } }
         session = nil
         dashboard = DashboardState()
@@ -467,37 +565,64 @@ final class DeviceStore {
 
     // MARK: User actions (direct taps only)
 
-    /// The ONLY place a `UserHeatRequest` is built (§12.1). Call it from a button action.
+    /// The ONLY place a `UserHeatRequest` is built (§12.1). Call it from a direct user action
+    /// (the hold-to-start button). Optimistic: the dial shows preheat at once and reverts if refused.
     func startHeat() {
         actionError = nil
         guard frozen == nil, let session, link.isConnected else { return }
+        heat.willStart(at: session.now)
         Task {
             do { try await session.startHeatCycle(UserHeatRequest(.tap)) }
-            catch { actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription }
+            catch { heat.startRefused((error as? TerpyError)?.userMessage ?? error.localizedDescription) }
         }
     }
 
+    /// Always reachable while a cycle runs, including cycles started from the device button.
+    /// The session sends the 3× burst behind a 2.5 s guard; repeated taps during a burst are ignored.
     func stopHeat() {
         actionError = nil
-        guard frozen == nil, let session else { return }
+        guard frozen == nil, let session, !stopInFlight else { return }
+        stopInFlight = true
+        heat.willStop(at: session.now)
         Task {
+            defer { stopInFlight = false }
             do {
-                if case .failedPressDeviceButton = try await session.stopHeatCycle() {
-                    actionError = "Terpy couldn't reach the device. Press the device button to stop."
-                }
+                if case .failedPressDeviceButton = try await session.stopHeatCycle() { heat.stopFailed() }
             } catch {
-                actionError = "Terpy couldn't reach the device. Press the device button to stop."
+                heat.stopFailed()
             }
         }
     }
 
+    /// Boost: only while heating and only up to the warn limit (§6.9); the session re-checks on send.
     func boost() {
         actionError = nil
         guard frozen == nil, let session, link.isConnected else { return }
+        let warn = heat.warnLimitF
         Task {
-            do { try await session.boost(); dashboard.noteBoostSent() }
-            catch { actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription }
+            do {
+                try await session.boost(warnLimitF: warn)
+                dashboard.noteBoostSent()
+                heat.boostSent(at: session.now)
+            } catch {
+                heat.boostRefused((error as? TerpyError)?.userMessage ?? error.localizedDescription)
+            }
         }
+    }
+
+    // MARK: Demo-only device simulation (the virtual Proxy's physical controls)
+
+    /// Demo: press the virtual device's button (starts from idle / stops while heating), to try
+    /// device-button cycles. The real device's button is the owner's finger, never Terpy.
+    func demoPressDeviceButton() {
+        guard source == .demo, let mock else { return }
+        Task { await mock.pressButton() }
+    }
+
+    /// Demo: take a 2.5 s draw on the virtual device (draw indicator, puff count, temp dip).
+    func demoTakeDraw() {
+        guard source == .demo, let mock else { return }
+        Task { await mock.simulateDraw(intensity: 0.9, seconds: 2.5) }
     }
 
     func selectProfile(_ id: Int) {
