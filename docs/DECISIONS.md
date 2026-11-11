@@ -61,3 +61,6 @@ Full rationale per item lives in `docs/handoff/M5-core.md`, `M6-core.md`, `M7-co
 - **Diagnostics:** `DiagnosticsLog` keeps 5,000 timestamped lines + 200 connection events, scrubs the registered key's hex as a second line of defence (FrameLog already redacts UNLOCK and SEED payloads); `AppLogSink` mirrors info+ to `os.Logger` as private text. Settings → Advanced (toggle) → Diagnostics shows the header/events/frames and exports a `.txt` through the share sheet.
 - **Nickname is app-side only** (stored with the claimed device); Terpy doesn't write `/u/sys/name` in M3.
 - **Screenshot mode** still freezes a canned Demo snapshot (no session) and keeps the M2 sample scan list, so shots stay deterministic.
+
+## 2026-11-11 — M8 core (care, persistence, stats) merged to `main`
+Detail in `docs/handoff/M8-core.md`. Headlines: backup dates stored as reference-date numbers for bit-exact round-trips (exports use ISO 8601); migrations run on the raw JSON tree, one step per version, newer files refused; tolerant per-field decoding; replace-mode restore always keeps local first-connect slot backups; restore preview diffs current → result-of-apply; only counted, non-care sessions feed stats; pacing/break features return nil unless switched on, with neutral copy; Warm Q-tip timing [UNCONFIRMED].

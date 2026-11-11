@@ -88,3 +88,4 @@ Done criteria met: golden-vector, auth (fixture key), queue and state-machine te
 - M5/M6/M7 cores merged to `main` (owner-approved). M2 merged 2026-11-11.
 - Next after M2: **M3** (BLE on the Proxy), **M4** (heat control), then M5/M6/M7 *integration* (adapters + UI) — sequential, each with an on-device round.
 
+- **M8 core merged 2026-11-11** (`Care/`, `Persistence/`, `Stats/`): reminders, parts/maintenance log, fault-code decoder, device-settings models, versioned backup + migrations + restore preview, repository protocols, stats aggregation, CSV/JSON export. 297 tests on Windows. Handoff: `docs/handoff/M8-core.md`. M8 *screens* still to build.
