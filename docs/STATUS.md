@@ -28,7 +28,9 @@ _Updated 2026-11-11. Re-read this at the start of every session (with TERPY_MAST
 
 ### Verification record (M3)
 - Windows `swift test`: 254 tests, 0 failures.
-- CI: see below (kit job + one dispatched app build).
+- CI app build (macOS, dispatched `ci.yml`) **green** on `f592af3`, run 43054956097 (kit job green in the same run). One macOS run used.
+- Fixed a pre-existing Linux-only race in `QueueTests.testStopBurstIsThreeWrites45msApart` (it failed `kit` on `48abb81`, `14e8144` and `eefe454`): the test now advances mock time before waking the session clock.
+- Screenshots: not run (owner rule).
 - Not on hardware: the owner runs `docs/ON_DEVICE_TESTS.md` M3 steps 1–12 and sends the diagnostics export.
 
 ### Likeliest mistakes (M3)

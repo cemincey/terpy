@@ -167,8 +167,10 @@ final class QueueTests: XCTestCase {
                     && c.pendingDeadlines.count == 1
                     && abs(c.pendingDeadlines[0] - (c.now + 0.045)) < 1e-9
             }
-            rig.clock.advance(by: 0.045)
+            // Move device time first, then wake the session's sleeper, so the next write is
+            // stamped at the new mock time (the reverse order raced on Linux CI).
             await rig.mock.advance(by: 0.045)
+            rig.clock.advance(by: 0.045)
         }
         let outcome = try await t.value
         XCTAssertEqual(outcome, .sent(acceptedWrites: 3))
