@@ -65,8 +65,7 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable 
     func transport(for id: UUID) -> CoreBluetoothTransport? {
         BLEQueue.queue.sync {
             if let t = transports[id] { return t }
-            let p = peripherals[id] ?? manager.retrievePeripherals(withIdentifiers: [id]).first
-            guard let p else { return nil }
+            guard let p = peripherals[id] ?? manager.retrievePeripherals(withIdentifiers: [id]).first else { return nil }
             peripherals[id] = p
             let t = CoreBluetoothTransport(peripheral: p, central: self)
             transports[id] = t
@@ -85,8 +84,7 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable 
     func pendingConnect(_ id: UUID) {
         BLEQueue.queue.async { [self] in
             guard manager.state == .poweredOn else { return }
-            let p = peripherals[id] ?? manager.retrievePeripherals(withIdentifiers: [id]).first
-            guard let p else { return }
+            guard let p = peripherals[id] ?? manager.retrievePeripherals(withIdentifiers: [id]).first else { return }
             peripherals[id] = p
             if transports[id] == nil { transports[id] = CoreBluetoothTransport(peripheral: p, central: self) }
             if p.state == .disconnected { manager.connect(p, options: nil) }
