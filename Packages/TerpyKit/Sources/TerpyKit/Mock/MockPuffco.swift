@@ -208,7 +208,9 @@ public actor MockPuffco {
             let body = Array(f.payload.dropFirst(3))
             guard let nul = body.firstIndex(of: 0) else { return (DeviceStatus.invalidValue.code, []) }
             let path = String(decoding: body[..<nul], as: UTF8.self)
-            return (writePath(path, Array(body[(nul + 1)...])), [])
+            guard let value = Self.splicedWrite(existing: readPath(path), offset: LE.u16(f.payload) ?? 0,
+                                                chunk: Array(body[(nul + 1)...])) else { return (DeviceStatus.invalidValue.code, []) }
+            return (writePath(path, value), [])
         case .statShort:
             let path = String(decoding: f.payload, as: UTF8.self)
             guard let v = readPath(path) else { return (DeviceStatus.pathNotFound.code, []) }
@@ -269,7 +271,7 @@ public actor MockPuffco {
             case .time: return LE.f32(Float(p.timeS))
             case .btmp: return LE.f32(Float(p.boostDeltaC))
             case .btim: return LE.f32(Float(p.boostTimeS))
-            case .colr: return [0xA1, 0x61, 0x63, 0x00]  // tiny CBOR-looking map, Proxy detection
+            case .colr: return store[path] ?? [0xA1, 0x61, 0x63, 0x00]  // written doc, else a tiny CBOR-looking map (Proxy detection)
             default: return store[path]
             }
         }

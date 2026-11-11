@@ -9,6 +9,7 @@ struct TerpyApp: App {
         TerpyFonts.register()
         let model = AppModel()
         if model.screenshotMode { UIView.setAnimationsEnabled(false) }
+        _ = model.device.lighting   // M6: start the lighting store so per-phase lighting follows heat on any tab
         _model = State(initialValue: model)
     }
 
