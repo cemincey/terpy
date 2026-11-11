@@ -1,7 +1,7 @@
 name: Screenshots
 # Demo-mode UI screenshots: every key screen × theme × light/dark (§9.3, §10).
-# macOS minutes are 10x. Runs on: manual dispatch; a push to main that touches themed UI; a push to
-# any other branch that changes `.github/screenshots.trigger` (workflow_dispatch only works once a
+# macOS minutes are 10x. Runs ONLY on manual dispatch, or a push to any branch (main included) that
+# changes `.github/screenshots.trigger` (owner 2026-11-11: no automatic UI runs; live testing instead).
 # workflow is on the default branch, so feature branches bump that file to request one run).
 # A free Linux `gate` job decides, so ordinary branch pushes spend no macOS minutes.
 on:
@@ -30,7 +30,7 @@ jobs:
       - id: decide
         run: |
           RUN=false
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.ref }}" = "refs/heads/main" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             RUN=true
           elif git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" 2>/dev/null | grep -qx ".github/screenshots.trigger"; then
             RUN=true
