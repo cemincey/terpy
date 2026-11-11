@@ -36,8 +36,13 @@ Done criteria met: golden-vector, auth (fixture key), queue and state-machine te
 - **Proxy firmware version** (official Puffco app → device → About). Asked at M1 start; not answered yet [UNCONFIRMED]. Needed at M3 to pick the api-series encoding table.
 - **iPhone model + iOS version**: decides whether to raise the iOS 18.0 target (D7).
 
+### M2 — Theme system + component kit + app shell ✅ DONE (merged 2026-11-11)
+- Three themes (Glassware default w/ Liquid Glass + material fallback, Soft Clay, Tagged dark-only with bundled OFL fonts), 10 themed components, custom 5-tab shell, Home per §7.2, onboarding UI (no CoreBluetooth yet), Demo mode via app-side `DemoDeviceSource` (not yet `MockPuffco`), `UITests/TerpyScreenshots` + `screenshots.yml`, `docs/THEMES.md`. Full record: `docs/handoff/M2.md`.
+- Verified: screenshot run 2 (42922428757) — 49 shots inspected by the M2 session; CI app build green (42923745037). Open: Tagged at AX XXXL dial/tab fix was not re-shot; the app no longer imports TerpyKit (Demo → MockPuffco wiring is M3 work); iOS 18–25 fallback unshot (simulator is iOS 26).
+- Screenshot cost ≈ 11–12 macOS min/run (×10 billed). On `main`, App/Theme/Features changes run it automatically.
+
 ### Parallel work (2026-11-10)
-- M5/M6/M7 cores merged to `main` (owner-approved). M2 (themes + shell) is on branch `claude/m2-shell-8b8843`, awaiting its screenshot review; merge after.
+- M5/M6/M7 cores merged to `main` (owner-approved). M2 merged 2026-11-11.
 - Next after M2: **M3** (BLE on the Proxy), **M4** (heat control), then M5/M6/M7 *integration* (adapters + UI) — sequential, each with an on-device round.
 
 ## Next session: M2 — Theme system + component kit + app shell

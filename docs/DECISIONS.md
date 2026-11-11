@@ -36,3 +36,10 @@ Full rationale per item lives in `docs/handoff/M5-core.md`, `M6-core.md`, `M7-co
 - **M5:** own `ProfileLimits` (to be built from M1's per-device limits at integration); names limited by UTF-8 bytes; ramp ceiling = min(warn, max, 590) so Max Vapor clamps to 560 at the default warn; within-tolerance fields skipped to save flash; governor counts consecutive failures; ramps have no start action.
 - **M6:** brightness writes index [2] only (official app) instead of MinceWare's `[v,0,0,0]`; Proxy = chamber 4/5; inhale-reactive key 10 is a Terpy extension; stealth/lantern mutually exclusive; no host-timed loops. Golden bytes derived by hand (running the MinceWare JS was blocked) — confirm on device.
 - **M7:** component formulas defined (spec gave weights only); smoothness uses a baseline frozen at pull start; pull-warn fallback 0.85; heat normalization touches only adherence points; daily cap on net gains +150; only gate-passing matches are rated; ties within 0.5 decided on smoothness. All tuning numbers live in `ScoringConfig` / `BotTuning` [UNCONFIRMED until real Proxy sessions].
+
+## 2026-11-10 — M2 theme/shell choices (merged 2026-11-11; detail in `docs/handoff/M2.md`)
+- **`accentText` token** per theme (contrast-checked text accent: `#9E3F16` light clay, `#B04A0C` light glass) because Kiln Orange / Ember fail 4.5:1 as text on light backgrounds.
+- **Custom tab bar** instead of `TabView` (needed for clay/sticker/spray styles; costs system re-tap/minimize behaviours).
+- **Screenshots by relaunch with launch args**, not taps; `screenshots.yml` also triggers on `.github/screenshots.trigger` changes behind a free Linux gate job.
+- **UI test target in Swift 5 mode / minimal concurrency**; the app stays Swift 6 strict.
+- Font license files renamed `SedgwickAveDisplay-OFL.txt` / `SpaceGrotesk-OFL.txt` to avoid a bundle collision; font files unmodified.
