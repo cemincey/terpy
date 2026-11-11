@@ -1,0 +1,609 @@
+import SwiftUI
+import TerpyKit
+
+// MARK: - Pre-round card (§7.8.2)
+
+struct FaceoffPreRoundView: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    var store: FaceoffStore
+    @State private var confirmLoad = false
+
+    var body: some View {
+        let p = theme.palette
+        let dev = model.device
+        if let match = store.match {
+            TScreen(id: "faceoff.preround", title: "Round \(match.currentRound)",
+                    subtitle: "\(match.config.mode.title) · \(match.maxRounds == 1 ? "one round" : "best of \(match.maxRounds)")") {
+                scoreLine(match)
+
+                TCard(sticker: true, stickerShadow: p.accent2) {
+                    HStack(spacing: 14) {
+                        if let persona = match.persona {
+                            PersonaEmblem(persona: persona, size: 60)
+                        } else {
+                            Image(systemName: "figure.walk.motion")
+                                .font(.largeTitle.weight(theme.symbolWeight))
+                                .foregroundStyle(p.accentText)
+                                .frame(width: 60, height: 60)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(store.opponentName)
+                                .font(theme.type.title)
+                                .foregroundStyle(p.textPrimary)
+                            Text(match.persona?.title ?? (store.ghost?.label ?? "Your best session"))
+                                .font(theme.type.caption)
+                                .foregroundStyle(p.textSecondary)
+                        }
+                    }
+                    if let line = match.rounds.isEmpty ? store.introLine : store.lastBanter {
+                        Text("“\(line)”")
+                            .font(theme.type.body.italic())
+                            .foregroundStyle(p.textPrimary)
+                    }
+                    if match.persona != nil {
+                        Text("\(match.config.difficulty.label) difficulty\(match.config.keepItClose ? " · keep it close" : "")")
+                            .font(theme.type.caption)
+                            .foregroundStyle(p.textSecondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+
+                if match.persona != nil { rulesCard(match) }
+
+                TCard {
+                    Text("Your profile")
+                        .font(theme.type.caption.weight(.semibold))
+                        .foregroundStyle(p.textSecondary)
+                    let prof = dev.activeProfile
+                    if store.rules == .botsRules, let loaded = store.loaded {
+                        Text("\(loaded.preset.name) · \(Int(loaded.preset.targetF)) °F · \(Int(loaded.preset.durationS)) s on profile \(loaded.slot + 1)")
+                            .font(theme.type.body.weight(.semibold))
+                            .foregroundStyle(p.textPrimary)
+                    } else {
+                        Text("\(prof.name) · \(prof.tempF) °F · \(prof.seconds) s")
+                            .font(theme.type.body.weight(.semibold))
+                            .foregroundStyle(p.textPrimary)
+                    }
+                    Text("When you're ready, Terpy counts down. Then you start the heat (device button or Start). The scored window opens when the chamber is up to temperature.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                }
+
+                if !dev.isConnected {
+                    Label("Connect your Proxy or turn on Demo mode to play a round.", systemImage: "antenna.radiowaves.left.and.right.slash")
+                        .font(theme.type.callout)
+                        .foregroundStyle(p.warning)
+                }
+
+                TButton("Ready", systemImage: "flag.checkered", kind: .primary, fullWidth: true) {
+                    store.startCountdown()
+                }
+                .disabled(!dev.isConnected || store.presetBusy)
+                .accessibilityIdentifier("faceoff.ready")
+
+                TButton("Quit match", systemImage: "xmark", fullWidth: true) { store.quit() }
+            }
+        }
+    }
+
+    private func scoreLine(_ match: FaceoffMatch) -> some View {
+        let p = theme.palette
+        return HStack {
+            Text("You \(match.playerWins)")
+            Spacer()
+            Text("\(match.opponentWins) \(store.opponentName)")
+                .lineLimit(1)
+        }
+        .font(theme.type.numerals)
+        .foregroundStyle(p.textPrimary)
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Score: you \(match.playerWins), \(store.opponentName) \(match.opponentWins)")
+    }
+
+    private func rulesCard(_ match: FaceoffMatch) -> some View {
+        let p = theme.palette
+        return TCard {
+            Text("Rules")
+                .font(theme.type.headline)
+                .foregroundStyle(p.textPrimary)
+            TSegmented([FaceoffRules.yourRules, .botsRules], selection: Binding(
+                get: { store.rules }, set: { store.setRules($0) })) { $0 == .yourRules ? "Your Rules" : "Bot's Rules" }
+                .disabled(!store.canChangeRules)
+            if store.rules == .yourRules {
+                Text("Play your own profile. A heat-difficulty factor evens out hot and gentle profiles, so technique decides it.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+            } else if let preset = store.roundPreset {
+                Text("\(store.opponentName) plays \(preset.name): \(Int(preset.targetF)) °F for \(Int(preset.durationS)) s.")
+                    .font(theme.type.callout)
+                    .foregroundStyle(p.textPrimary)
+                if store.needsPresetLoad {
+                    TButton(store.presetBusy ? "Loading…" : "Load \(preset.name) on profile \(model.device.activeProfileID + 1)…",
+                            systemImage: "square.and.arrow.down", fullWidth: true) {
+                        confirmLoad = true
+                    }
+                    .disabled(store.presetBusy || !model.device.canLoadFaceoffPreset)
+                    if let blocker = model.device.faceoffPresetBlocker {
+                        Text(blocker).font(theme.type.caption).foregroundStyle(p.textSecondary)
+                    }
+                    Text("Or skip it and play the bot's rules on your current profile (temperature adherence is then judged against it).")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                } else {
+                    Label("Loaded on profile \(store.loaded.map { $0.slot + 1 } ?? 0)", systemImage: "checkmark.circle.fill")
+                        .font(theme.type.callout.weight(.semibold))
+                        .foregroundStyle(p.success)
+                }
+            }
+            if !store.canChangeRules, match.config.mode == .daily {
+                Text("Today's challenge fixes the rules.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+            }
+            if let e = store.presetError {
+                Text(e).font(theme.type.caption).foregroundStyle(p.danger)
+            }
+        }
+        .confirmationDialog(confirmTitle, isPresented: $confirmLoad, titleVisibility: .visible) {
+            Button("Load preset") { store.confirmPresetLoad() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(confirmMessage)
+        }
+    }
+
+    private var confirmTitle: String { "Change profile \(model.device.activeProfileID + 1)?" }
+
+    private var confirmMessage: String {
+        let prof = model.device.activeProfile
+        guard let preset = store.roundPreset else { return "" }
+        return "\(prof.name): \(prof.tempF) °F, \(prof.seconds) s → \(preset.name): \(Int(preset.targetF)) °F, \(Int(preset.durationS)) s. Terpy doesn't start heat; you can restore your settings after the match."
+    }
+}
+
+// MARK: - 3-2-1
+
+struct FaceoffCountdownView: View {
+    @Environment(\.theme) private var theme
+    var store: FaceoffStore
+    var value: Int
+
+    var body: some View {
+        let p = theme.palette
+        VStack(spacing: 24) {
+            Spacer()
+            Text("\(value)")
+                .font(theme.type.celebration)
+                .scaleEffect(theme.reduceMotion ? 1 : 2.4)
+                .foregroundStyle(p.accentText)
+                .contentTransition(.numericText(countsDown: true))
+                .id(value)
+                .transition(theme.reduceMotion ? AnyTransition.opacity : .scale.combined(with: .opacity))
+                .accessibilityLabel("\(value)")
+            Text("Get ready. You start the heat when it hits go.")
+                .font(theme.type.headline)
+                .foregroundStyle(p.textPrimary)
+                .multilineTextAlignment(.center)
+            Spacer()
+            TButton("Cancel", systemImage: "xmark") { store.quit() }
+                .padding(.bottom, 24)
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+// MARK: - Live split screen
+
+struct FaceoffLiveView: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    var store: FaceoffStore
+
+    var body: some View {
+        let p = theme.palette
+        let live = store.live
+        let dev = model.device
+        VStack(spacing: 14) {
+            botHalf
+            Rectangle().fill(p.stroke).frame(height: max(theme.shape.hairline, 1))
+                .accessibilityHidden(true)
+            youHalf(live)
+            Spacer(minLength: 0)
+            controls(live, dev)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+    }
+
+    private var botHalf: some View {
+        let p = theme.palette
+        return TCard(stickerShadow: p.accent2) {
+            HStack(spacing: 12) {
+                if let persona = store.match?.persona {
+                    PersonaEmblem(persona: persona, size: 40)
+                } else {
+                    Image(systemName: "figure.walk.motion").font(.title2).foregroundStyle(p.accentText)
+                }
+                Text(store.opponentName)
+                    .font(theme.type.headline)
+                    .foregroundStyle(p.textPrimary)
+                Spacer()
+                Text(store.live.windowOpenedAt == nil ? "Waiting for your window" : "Live")
+                    .font(theme.type.caption.weight(.semibold))
+                    .foregroundStyle(p.textSecondary)
+            }
+            if store.opponent?.bot != nil {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+                    let level = store.botLevel(at: ctx.date)
+                    VStack(alignment: .leading, spacing: 8) {
+                        RipMeter(level: level, warnAt: store.scoring.pullWarnThreshold, label: "\(store.opponentName)'s draw")
+                        TempCurve(points: botPoints(ctx.date), ghost: store.botCurve(),
+                                  target: store.opponent?.bot?.script.targetTempF, color: p.accent2,
+                                  timeSpan: max(store.opponent?.bot?.script.windowSeconds ?? 40, 10))
+                    }
+                }
+            } else if let opp = store.opponent {
+                Text("Ghost round to beat: \(Int(opp.breakdown.total.rounded()))")
+                    .font(theme.type.numerals)
+                    .foregroundStyle(p.textPrimary)
+            }
+        }
+    }
+
+    private func botPoints(_ date: Date) -> [CGPoint] {
+        guard let script = store.opponent?.bot?.script, let open = store.live.windowOpenedDate else { return [] }
+        let now = min(date.timeIntervalSince(open), script.windowSeconds)
+        guard now > 0 else { return [] }
+        let n = max(2, Int(now * 4))
+        return (0...n).map { i in
+            let t = now * Double(i) / Double(n)
+            return CGPoint(x: t, y: script.tempF(at: t))
+        }
+    }
+
+    private func youHalf(_ live: FaceoffStore.LiveState) -> some View {
+        let p = theme.palette
+        return TCard {
+            HStack(alignment: .firstTextBaseline) {
+                Text("You")
+                    .font(theme.type.headline)
+                    .foregroundStyle(p.textPrimary)
+                Spacer()
+                Text(phaseLabel(live))
+                    .font(theme.type.caption.weight(.semibold))
+                    .foregroundStyle(p.textSecondary)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(live.tempF > 0 ? "\(Int(live.tempF.rounded()))°" : "—")
+                    .font(theme.type.numeralsHero)
+                    .foregroundStyle(p.textPrimary)
+                    .monospacedDigit()
+                Text("/ \(Int(live.targetF)) °F")
+                    .font(theme.type.callout)
+                    .foregroundStyle(p.textSecondary)
+                Spacer()
+                Text(Self.clock(live.roundClock))
+                    .font(theme.type.numerals)
+                    .foregroundStyle(p.textPrimary)
+                    .monospacedDigit()
+                    .accessibilityLabel("Round clock \(Int(live.roundClock)) seconds")
+            }
+            RipMeter(level: live.level, warnAt: store.scoring.pullWarnThreshold, label: "Rip Meter")
+            TempCurve(points: live.curve, target: live.targetF, color: p.accent)
+            HStack {
+                Text("Pulls \(live.pulls)")
+                Spacer()
+                if live.hardPullWarnings > 0 {
+                    Label("\(live.hardPullWarnings) too hard", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(p.warning)
+                }
+            }
+            .font(theme.type.caption.weight(.semibold))
+            .foregroundStyle(p.textSecondary)
+            if let note = live.linkNote {
+                Label(note, systemImage: "antenna.radiowaves.left.and.right.slash")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.warning)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func controls(_ live: FaceoffStore.LiveState, _ dev: DeviceStore) -> some View {
+        let p = theme.palette
+        VStack(spacing: 10) {
+            if dev.isDemo, live.phase != .waitingForHeat {
+                HoldToDraw(holding: Binding(get: { store.demoHolding }, set: { store.demoHolding = $0 }))
+            }
+            if dev.phase.isRunning {
+                // Stop is always one tap away (§12.1).
+                TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat() }
+                    .accessibilityIdentifier("faceoff.stop")
+            } else if live.phase == .waitingForHeat {
+                TButton("Start heat", systemImage: "flame.fill", kind: .primary, fullWidth: true) { dev.startHeat() }
+                    .disabled(!dev.isConnected)
+                    .accessibilityIdentifier("faceoff.startHeat")
+                Text("Or press the device button. Terpy never starts heat on its own.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            if let e = dev.actionError {
+                Text(e).font(theme.type.caption).foregroundStyle(p.danger)
+            }
+            HStack {
+                TButton("End round", systemImage: "flag.fill") { store.endRoundNow() }
+                    .disabled(live.phase == .waitingForHeat)
+                TButton("Quit", systemImage: "xmark") { store.quit() }
+            }
+        }
+    }
+
+    private func phaseLabel(_ live: FaceoffStore.LiveState) -> String {
+        switch live.phase {
+        case .waitingForHeat: "Start the heat"
+        case .preheating: "Preheating · window opens at temp"
+        case .live: live.cappedWindow ? "Window open (preheat cap)" : "Window open"
+        case .paused: "Paused by the device"
+        case .cycleEnded: "Cycle ended"
+        case .finished: "Scoring…"
+        }
+    }
+
+    static func clock(_ s: Double) -> String {
+        let t = max(0, Int(s))
+        return String(format: "%d:%02d", t / 60, t % 60)
+    }
+}
+
+/// Demo mode only: press and hold to simulate a draw (the virtual device has no airflow sensor).
+private struct HoldToDraw: View {
+    @Environment(\.theme) private var theme
+    @Binding var holding: Bool
+
+    var body: some View {
+        let p = theme.palette
+        Text(holding ? "Drawing…" : "Hold to draw (Demo)")
+            .font(theme.type.label)
+            .foregroundStyle(holding ? p.onAccent : p.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .themedSurface(.control, state: holding ? .pressed : .raised, fill: holding ? p.accent : nil)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { _ in if !holding { holding = true } }
+                .onEnded { _ in holding = false })
+            .accessibilityElement()
+            .accessibilityLabel("Hold to draw, Demo")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { holding.toggle() }
+            .accessibilityIdentifier("faceoff.holdToDraw")
+    }
+}
+
+// MARK: - Round result
+
+struct FaceoffRoundResultView: View {
+    @Environment(\.theme) private var theme
+    var store: FaceoffStore
+
+    var body: some View {
+        let p = theme.palette
+        if let rec = store.lastRecord, let match = store.match {
+            TScreen(id: "faceoff.roundresult", title: headline(rec), subtitle: "Round \(rec.round) · You \(match.playerWins) – \(match.opponentWins) \(store.opponentName)") {
+                TCard(sticker: true, stickerShadow: p.accent2) {
+                    HStack {
+                        score("You", rec.playerScore)
+                        Spacer()
+                        score(store.opponentName, rec.opponentScore)
+                    }
+                }
+                .overlay {
+                    if theme.decorated, rec.winner == .player { SprayBurst(color: p.accent).frame(height: 160) }
+                }
+
+                if let line = store.lastBanter {
+                    TCard {
+                        Text("“\(line)”")
+                            .font(theme.type.body.italic())
+                            .foregroundStyle(p.textPrimary)
+                        Text("— \(store.opponentName)")
+                            .font(theme.type.caption)
+                            .foregroundStyle(p.textSecondary)
+                    }
+                }
+
+                TCard {
+                    BreakdownTable(player: rec.player, opponent: rec.opponent, opponentLabel: store.opponentName,
+                                   weights: store.scoring.weights)
+                    if match.config.mode == .steadyHand || match.config.mode == .precision {
+                        Text("\(match.config.mode.title) scores: you \(BreakdownTable.fmt(rec.playerScore)), \(store.opponentName) \(BreakdownTable.fmt(rec.opponentScore)).")
+                            .font(theme.type.caption)
+                            .foregroundStyle(p.textSecondary)
+                    }
+                }
+
+                if !rec.botEvents.isEmpty {
+                    TSectionLabel(text: "\(store.opponentName)'s round")
+                    FlowBadges(labels: rec.botEvents.map(\.label))
+                }
+
+                if let r = store.lastReport {
+                    TCard {
+                        Text("\(r.pulls.count) pulls · \(r.puffCount) puffs · \(r.hardPulls.count) too hard")
+                            .font(theme.type.callout)
+                            .foregroundStyle(p.textPrimary)
+                        if !r.gate.counted {
+                            Label("This round didn't count toward rating (a cycle needs at least 20 s and 450 °F).",
+                                  systemImage: "info.circle")
+                                .font(theme.type.caption)
+                                .foregroundStyle(p.warning)
+                        }
+                        if rec.retaken {
+                            Text("\(store.opponentName) used Back Again and retook the round.")
+                                .font(theme.type.caption)
+                                .foregroundStyle(p.textSecondary)
+                        }
+                    }
+                }
+
+                TButton(match.isFinished ? "Match result" : "Next round", systemImage: "arrow.right", kind: .primary, fullWidth: true) {
+                    store.continueAfterRound()
+                }
+                .accessibilityIdentifier("faceoff.next")
+                if !match.isFinished {
+                    TButton("Quit match", systemImage: "xmark", fullWidth: true) { store.quit() }
+                }
+            }
+        }
+    }
+
+    private func headline(_ rec: FaceoffRoundRecord) -> String {
+        switch rec.winner {
+        case .player: "You take it"
+        case .opponent: "\(store.opponentName) takes it"
+        case .draw: "Dead even"
+        }
+    }
+
+    private func score(_ who: String, _ value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(who)
+                .font(theme.type.caption.weight(.semibold))
+                .foregroundStyle(theme.palette.textSecondary)
+                .lineLimit(1)
+            Text(BreakdownTable.fmt(value))
+                .font(theme.type.celebration)
+                .foregroundStyle(theme.palette.accentText)
+                .monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Wrapping row of small badges.
+struct FlowBadges: View {
+    var labels: [String]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { ForEach(labels, id: \.self) { TBadge($0, tone: .neutral) } }
+            VStack(alignment: .leading, spacing: 8) { ForEach(labels, id: \.self) { TBadge($0, tone: .neutral) } }
+        }
+    }
+}
+
+// MARK: - Match result
+
+struct FaceoffMatchResultView: View {
+    @Environment(\.theme) private var theme
+    var store: FaceoffStore
+
+    var body: some View {
+        let p = theme.palette
+        if let result = store.result, let match = store.match {
+            TScreen(id: "faceoff.matchresult", title: title(result.outcome),
+                    subtitle: "\(match.config.mode.title) vs \(store.opponentName) · \(match.playerWins)–\(match.opponentWins)") {
+                ZStack {
+                    if theme.decorated, result.outcome == .win { SprayBurst(color: p.accent).frame(height: 200) }
+                    TCard(sticker: true, stickerShadow: p.accent2) {
+                        Text("Terp Rating")
+                            .font(theme.type.caption.weight(.semibold))
+                            .foregroundStyle(p.textSecondary)
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(Int(result.ratingAfter.rounded()))")
+                                .font(theme.type.celebration)
+                                .foregroundStyle(p.accentText)
+                                .monospacedDigit()
+                            Text(result.rated ? String(format: "%+.0f", result.delta) : "unrated")
+                                .font(theme.type.numerals)
+                                .foregroundStyle(result.delta >= 0 ? p.success : p.danger)
+                        }
+                        if result.rankAfter != result.rankBefore {
+                            TBadge("\(result.rankBefore.displayName) → \(result.rankAfter.displayName)", systemImage: "rosette", tone: .accent)
+                        } else {
+                            TBadge(result.rankAfter.displayName, systemImage: "rosette", tone: .accent)
+                        }
+                        if let note = result.note {
+                            Text(note).font(theme.type.caption).foregroundStyle(p.textSecondary)
+                        }
+                    }
+                }
+
+                if let line = store.lastBanter {
+                    TCard {
+                        Text("“\(line)”").font(theme.type.body.italic()).foregroundStyle(p.textPrimary)
+                        Text("— \(store.opponentName)").font(theme.type.caption).foregroundStyle(p.textSecondary)
+                    }
+                }
+
+                if !result.unlocks.isEmpty || result.newGhost {
+                    TSectionLabel(text: "Unlocked")
+                    TCard {
+                        ForEach(Array(result.unlocks.enumerated()), id: \.offset) { _, item in
+                            Label(unlockLabel(item), systemImage: item.symbol)
+                                .font(theme.type.callout)
+                                .foregroundStyle(p.textPrimary)
+                        }
+                        if result.newGhost {
+                            Label("New ghost: your best session to race", systemImage: "figure.walk.motion")
+                                .font(theme.type.callout)
+                                .foregroundStyle(p.textPrimary)
+                        }
+                    }
+                }
+
+                TSectionLabel(text: "Rounds")
+                TCard {
+                    ForEach(match.rounds, id: \.round) { r in
+                        HStack {
+                            Text("Round \(r.round)").font(theme.type.callout).foregroundStyle(p.textPrimary)
+                            Spacer()
+                            Text("\(BreakdownTable.fmt(r.playerScore)) – \(BreakdownTable.fmt(r.opponentScore))")
+                                .font(theme.type.numeralsSmall).foregroundStyle(p.textPrimary)
+                            Image(systemName: r.winner == .player ? "checkmark.circle.fill" : r.winner == .draw ? "equal.circle" : "xmark.circle")
+                                .foregroundStyle(r.winner == .player ? p.success : p.textSecondary)
+                                .accessibilityLabel(r.winner == .player ? "won" : r.winner == .draw ? "drawn" : "lost")
+                        }
+                    }
+                }
+
+                if let restore = store.restoreAvailable {
+                    TCard {
+                        Text("Put profile \(restore.slot + 1) back to \(restore.previousName) (\(Int(restore.previousTempF)) °F, \(Int(restore.previousSeconds)) s)?")
+                            .font(theme.type.callout)
+                            .foregroundStyle(p.textPrimary)
+                        TButton(store.presetBusy ? "Restoring…" : "Restore my profile", systemImage: "arrow.uturn.backward", fullWidth: true) {
+                            store.restoreProfile()
+                        }
+                        .disabled(store.presetBusy)
+                        if let e = store.presetError { Text(e).font(theme.type.caption).foregroundStyle(p.danger) }
+                    }
+                }
+
+                TButton("Rematch", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) { store.rematch() }
+                    .accessibilityIdentifier("faceoff.rematch")
+                TButton("Done", systemImage: "checkmark", fullWidth: true) { store.quit() }
+                    .accessibilityIdentifier("faceoff.done")
+            }
+        }
+    }
+
+    private func title(_ o: MatchOutcome) -> String {
+        switch o {
+        case .win: "You win"
+        case .loss: "\(store.opponentName) wins"
+        case .draw: "Drawn match"
+        }
+    }
+
+    private func unlockLabel(_ item: FaceoffUnlockItem) -> String {
+        if case .opponent(let id) = item, let p = store.roster.persona(id: id) {
+            return "New opponent: \(store.name(p))"
+        }
+        return item.label
+    }
+}
