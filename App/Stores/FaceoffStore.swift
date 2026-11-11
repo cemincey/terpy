@@ -1,0 +1,680 @@
+import Foundation
+import Observation
+import SwiftUI
+import UIKit
+import TerpyKit
+
+/// 1v1 Faceoffs (§7.8): adapts the device telemetry stream to `FaceoffSample`, runs TerpyKit's
+/// match / round / bot engines, and persists rating, progress, normalizer peaks and the Ghost record.
+///
+/// Safety (§12.1): this store only OBSERVES the device. It never starts heat — the owner starts each
+/// round from the device button or the live screen's Start button (which calls `DeviceStore.startHeat()`
+/// from a direct tap). The only device write is the owner-confirmed Bot's Rules profile load.
+///
+/// One instance per app (`FaceoffHub`), so a match survives tab switches.
+@MainActor
+@Observable
+final class FaceoffStore {
+
+    enum Stage: Equatable {
+        case lobby, preRound, countdown(Int), live, roundResult, matchResult
+    }
+
+    struct LiveState: Equatable {
+        var phase: FaceoffRoundPhase = .waitingForHeat
+        /// (seconds since the round screen opened, chamber °F) once heat started.
+        var curve: [CGPoint] = []
+        var level: Double = 0
+        var tempF: Double = 0
+        var targetF: Double = 0
+        var heatStartedAt: Double?
+        /// Wall-clock time the scored window opened (drives the bot's animation).
+        var windowOpenedDate: Date?
+        var windowOpenedAt: Double?
+        var roundClock: Double = 0
+        var pulls = 0
+        var hardPullWarnings = 0
+        var linkNote: String?
+        var cappedWindow = false
+    }
+
+    struct MatchResult: Equatable {
+        var outcome: MatchOutcome
+        var rated: Bool
+        var ratingBefore: Double
+        var ratingAfter: Double
+        var delta: Double
+        var rankBefore: TerpRank
+        var rankAfter: TerpRank
+        var unlocks: [FaceoffUnlockItem]
+        var newGhost: Bool
+        var note: String?
+    }
+
+    struct PresetLoad: Equatable {
+        var preset: Preset
+        var slot: Int
+        var previousName: String
+        var previousTempF: Double
+        var previousSeconds: Double
+    }
+
+    // MARK: Content
+
+    let roster: PersonaRoster
+    private let scoringBase: ScoringConfig
+
+    // MARK: Persisted
+
+    private(set) var rating: TerpRating
+    private(set) var progress: FaceoffProgress
+    private(set) var peaks: [Double]
+    private(set) var ghost: GhostRecord?
+    private(set) var history: [FaceoffMatchSummary]
+    private var storedPrefs: FaceoffPrefs
+    /// Saved on every change.
+    var prefs: FaceoffPrefs {
+        get { storedPrefs }
+        set {
+            guard newValue != storedPrefs else { return }
+            storedPrefs = newValue
+            archive.save(newValue, .prefs)
+        }
+    }
+
+    // MARK: Match flow
+
+    private(set) var stage: Stage = .lobby
+    private(set) var match: FaceoffMatch?
+    private(set) var opponent: OpponentRound?
+    private(set) var introLine: String?
+    private(set) var lastRecord: FaceoffRoundRecord?
+    private(set) var lastReport: RipReport?
+    private(set) var lastBanter: String?
+    private(set) var result: MatchResult?
+    private(set) var live = LiveState()
+    /// Demo mode only: the "Hold to draw" control.
+    var demoHolding = false
+
+    // Bot's Rules
+    /// The preset loaded on the device for this match (nil = the owner's own profile).
+    private(set) var loaded: PresetLoad?
+    /// Kept after the match so the lobby can offer "Restore your profile".
+    private(set) var restoreAvailable: PresetLoad?
+    private(set) var presetBusy = false
+    var presetError: String?
+
+    // Calibration
+    private(set) var calibration: DrawCalibration?
+    private(set) var calibrationResult: DrawCalibration.Result?
+    private(set) var calibrationError: String?
+
+    // MARK: Plumbing
+
+    private let model: AppModel
+    private var device: DeviceStore { model.device }
+    private let archive: FaceoffArchive
+    @ObservationIgnored private var engine: FaceoffRoundEngine?
+    @ObservationIgnored private var normalizer = DrawNormalizer()
+    @ObservationIgnored private var hardWatch = HardPullWatch(threshold: 0.85)
+    @ObservationIgnored private var synth = DemoDrawSynth()
+    @ObservationIgnored private var loop: Task<Void, Never>?
+    @ObservationIgnored private var countdownTask: Task<Void, Never>?
+    @ObservationIgnored private var liveStart = Date()
+    @ObservationIgnored private var lastRaw = 0.0
+    @ObservationIgnored private var disconnectedSince: Double?
+
+    static let disconnectGraceSeconds = 15.0
+    static let sampleInterval = Duration.milliseconds(200)
+
+    init(model: AppModel) {
+        self.model = model
+        let archive = FaceoffArchive(inMemory: model.screenshotMode)
+        self.archive = archive
+        roster = Self.loadRoster()
+        scoringBase = Self.loadScoring()
+        rating = archive.load(TerpRating.self, .rating) ?? TerpRating()
+        progress = archive.load(FaceoffProgress.self, .progress) ?? FaceoffProgress()
+        peaks = archive.load([Double].self, .peaks) ?? []
+        ghost = archive.load(GhostRecord.self, .ghost)
+        history = archive.load([FaceoffMatchSummary].self, .history) ?? []
+        var prefs = archive.load(FaceoffPrefs.self, .prefs) ?? FaceoffPrefs()
+        if model.screenshotMode { prefs.disclaimerSeen = true }
+        storedPrefs = prefs
+    }
+
+    // MARK: Resources
+
+    /// `App/Resources/Faceoff/Personas.json` (grows without code changes, §7.8.6); falls back to
+    /// the embedded roster if the file is missing or invalid.
+    private static func loadRoster() -> PersonaRoster {
+        if let url = Bundle.main.url(forResource: "Personas", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let roster = try? PersonaRoster.load(from: data), !roster.personas.isEmpty {
+            return roster
+        }
+        return .builtIn
+    }
+
+    /// Optional `Scoring.json` override (full shape only, see M7-core handoff); embedded defaults otherwise.
+    private static func loadScoring() -> ScoringConfig {
+        if let url = Bundle.main.url(forResource: "Scoring", withExtension: "json"),
+           let data = try? Data(contentsOf: url),
+           let config = try? JSONDecoder().decode(ScoringConfig.self, from: data) {
+            return config
+        }
+        return .default
+    }
+
+    var scoring: ScoringConfig {
+        var s = scoringBase
+        s.pullWarnThreshold = prefs.pullWarn
+        return s
+    }
+
+    // MARK: Names, locks, records
+
+    var disclaimer: String { roster.disclaimer }
+
+    func name(_ persona: BotPersona) -> String {
+        if let custom = prefs.renames[persona.id]?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return custom
+        }
+        return prefs.parodyAliases ? persona.parodyAlias : persona.displayName
+    }
+
+    func rename(_ id: String, to name: String) {
+        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(32))
+        prefs.renames[id] = trimmed.isEmpty ? nil : trimmed
+    }
+
+    func isUnlocked(_ persona: BotPersona) -> Bool { progress.isUnlocked(persona, roster: roster) }
+    func isBeaten(_ persona: BotPersona) -> Bool { progress.beatenBotIDs.contains(persona.id) }
+    func record(_ persona: BotPersona) -> HeadToHead { progress.records[persona.id] ?? HeadToHead() }
+
+    var tiers: [Int] { Array(Set(roster.personas.map(\.tier))).sorted() }
+
+    /// What a locked persona needs.
+    func lockReason(_ persona: BotPersona) -> String {
+        if persona.isFinalBoss { return "Beat every Tier 4 bot" }
+        return "Beat every Tier \(persona.tier - 1) bot"
+    }
+
+    var opponentName: String {
+        guard let match else { return "" }
+        if let p = match.persona { return name(p) }
+        return "Your ghost"
+    }
+
+    var todayChallenge: DailyChallenge {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        return DailyChallenge.make(year: c.year ?? 2026, month: c.month ?? 1, day: c.day ?? 1, roster: roster)
+    }
+
+    var bestRoundScore: Int {
+        Int((history.map(\.bestRoundScore).max() ?? 0).rounded())
+    }
+
+    /// Mirror the faceoff record into the Home "Today" strip.
+    func syncHomeStats() {
+        guard !model.screenshotMode, !history.isEmpty else { return }
+        device.bestRipScore = bestRoundScore
+        device.faceoffWins = history.filter { $0.outcome == .win }.count
+        device.faceoffLosses = history.filter { $0.outcome == .loss }.count
+    }
+
+    // MARK: Starting a match
+
+    /// Start a match. `botID` is required for Quick / Ladder / Steady Hand / Precision; Daily picks
+    /// its own bot; Ghost races the stored best session.
+    func begin(mode: FaceoffMode, botID: String? = nil) {
+        cancelLoops()
+        presetError = nil
+        let hour = Calendar.current.component(.hour, from: Date())
+        let config: FaceoffMatchConfig
+        switch mode {
+        case .daily:
+            config = todayChallenge.matchConfig(localHour: hour)
+        case .ghost:
+            guard let ghost else { return }
+            config = FaceoffMatchConfig(mode: .ghost, opponent: .ghost(ghost), difficulty: prefs.difficulty,
+                                        rules: .yourRules, seed: UInt64.random(in: 1...UInt64.max), localHour: hour)
+        default:
+            guard let botID, let p = roster.persona(id: botID), isUnlocked(p) else { return }
+            config = FaceoffMatchConfig(mode: mode, opponent: .bot(id: botID), difficulty: prefs.difficulty,
+                                        rules: .yourRules, keepItClose: prefs.keepItClose,
+                                        enduranceRules: prefs.enduranceRules && mode.baseRounds > 1,
+                                        seed: UInt64.random(in: 1...UInt64.max), localHour: hour)
+        }
+        guard makeMatch(config) else { return }
+        result = nil
+        lastRecord = nil
+        lastReport = nil
+        lastBanter = nil
+        stage = .preRound
+    }
+
+    @discardableResult
+    private func makeMatch(_ config: FaceoffMatchConfig) -> Bool {
+        guard var m = try? FaceoffMatch(config: config, roster: roster, scoring: scoring) else { return false }
+        opponent = try? m.prepareRound()
+        introLine = m.banter(.intro)
+        match = m
+        return true
+    }
+
+    /// Rules toggle (pre-round card, before round 1 only; Daily fixes its rules).
+    var canChangeRules: Bool {
+        guard let match else { return false }
+        return match.rounds.isEmpty && match.config.mode != .daily && match.config.mode != .ghost
+    }
+
+    var rules: FaceoffRules { match?.config.rules ?? .yourRules }
+
+    func setRules(_ rules: FaceoffRules) {
+        guard canChangeRules, var config = match?.config, config.rules != rules else { return }
+        config.rules = rules
+        makeMatch(config)
+    }
+
+    /// The bot's preset for the coming round, mapped to M5's presets (Bot's Rules).
+    var roundPreset: Preset? {
+        guard let match, match.persona != nil else { return nil }
+        let id = opponent?.bot?.presetID ?? match.persona!.preset(forRound: match.currentRound)
+        return FaceoffPresetMap.preset(for: id)
+    }
+
+    /// Bot's Rules is chosen but this round's preset isn't on the device yet.
+    var needsPresetLoad: Bool {
+        guard rules == .botsRules, let p = roundPreset else { return false }
+        guard let loaded else { return true }
+        return loaded.preset.targetF != p.targetF || loaded.preset.durationS != p.durationS
+    }
+
+    /// Called only from the confirmation dialog's "Load" button (the owner confirmed).
+    func confirmPresetLoad() {
+        guard let preset = roundPreset, !presetBusy else { return }
+        if let blocker = device.faceoffPresetBlocker { presetError = blocker; return }
+        presetBusy = true
+        presetError = nil
+        let previous: (String, Double, Double) = loaded.map { ($0.previousName, $0.previousTempF, $0.previousSeconds) }
+            ?? restoreAvailable.map { ($0.previousName, $0.previousTempF, $0.previousSeconds) }
+            ?? (device.activeProfile.name, Double(device.activeProfile.tempF), Double(device.activeProfile.seconds))
+        Task {
+            defer { presetBusy = false }
+            do {
+                let slot = try await device.loadFaceoffProfile(tempF: preset.targetF, seconds: preset.durationS)
+                loaded = PresetLoad(preset: preset, slot: slot, previousName: previous.0,
+                                    previousTempF: previous.1, previousSeconds: previous.2)
+                restoreAvailable = loaded
+            } catch {
+                presetError = (error as? TerpyError)?.userMessage ?? error.localizedDescription
+            }
+        }
+    }
+
+    /// Put the owner's own temperature and time back on the slot Bot's Rules changed.
+    func restoreProfile() {
+        guard let r = restoreAvailable, !presetBusy else { return }
+        if let blocker = device.faceoffPresetBlocker { presetError = blocker; return }
+        guard device.activeProfileID == r.slot else {
+            presetError = "Select profile \(r.slot + 1) on the device first, then restore."
+            return
+        }
+        presetBusy = true
+        Task {
+            defer { presetBusy = false }
+            do {
+                _ = try await device.loadFaceoffProfile(tempF: r.previousTempF, seconds: r.previousSeconds)
+                restoreAvailable = nil
+                loaded = nil
+                presetError = nil
+            } catch {
+                presetError = (error as? TerpyError)?.userMessage ?? error.localizedDescription
+            }
+        }
+    }
+
+    func dismissRestore() { restoreAvailable = nil }
+
+    // MARK: Round flow
+
+    /// Pre-round "Ready": 3-2-1 with haptics, then the live screen (the owner then starts heat).
+    func startCountdown() {
+        guard match != nil, stage == .preRound else { return }
+        countdownTask?.cancel()
+        stage = .countdown(3)
+        impact(.heavy)
+        countdownTask = Task { [weak self] in
+            for n in [2, 1] {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                self.stage = .countdown(n)
+                self.impact(.heavy)
+            }
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, !Task.isCancelled else { return }
+            self.notify(.success)
+            self.startLive()
+        }
+    }
+
+    private var roundIntent: FaceoffProfileIntent {
+        if rules == .botsRules, let loaded {
+            return FaceoffProfileIntent(targetTempF: loaded.preset.targetF)
+        }
+        return FaceoffProfileIntent(targetTempF: Double(device.activeProfile.tempF))
+    }
+
+    private func startLive() {
+        let intent = roundIntent
+        engine = FaceoffRoundEngine(intent: intent)
+        normalizer = DrawNormalizer(peaks: peaks)
+        hardWatch = HardPullWatch(threshold: scoring.pullWarnThreshold,
+                                  minOverSeconds: scoring.controlPenalty.minOverSeconds)
+        live = LiveState(targetF: intent.targetTempF)
+        liveStart = Date()
+        disconnectedSince = nil
+        demoHolding = false
+        stage = .live
+        loop?.cancel()
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                guard await self.tick() else { return }
+                try? await Task.sleep(for: Self.sampleInterval)
+            }
+        }
+    }
+
+    /// One telemetry sample → round engine. Returns false once the round has resolved.
+    private func tick() async -> Bool {
+        guard stage == .live, engine != nil else { return false }
+        let t = Date().timeIntervalSince(liveStart)
+        guard let state = device.faceoffHeatState else {
+            // Link down: skip samples; resolve the round after a grace period if it was under way.
+            if disconnectedSince == nil { disconnectedSince = t }
+            live.linkNote = "Waiting for the device…"
+            if let since = disconnectedSince, t - since > Self.disconnectGraceSeconds,
+               let phase = engine?.phase, phase != .waitingForHeat {
+                engine?.finish(at: t)
+                finishRound()
+                return false
+            }
+            return true
+        }
+        disconnectedSince = nil
+        live.linkNote = nil
+
+        let raw: Double
+        if device.isDemo {
+            raw = synth.sample(time: t, holding: demoHolding)
+        } else {
+            raw = await device.readFaceoffDraw() ?? lastRaw
+        }
+        guard stage == .live, var engine = self.engine else { return false }
+        lastRaw = raw
+        let tempF = device.heaterF
+        let sample = FaceoffSample(time: t, tempF: tempF, drawRaw: raw, state: state)
+        let events = engine.ingest(sample)
+        self.engine = engine
+
+        let out = normalizer.update(raw: raw, time: t)
+        live.level = out.level
+        live.tempF = tempF
+        live.phase = engine.phase
+        live.roundClock = engine.roundClock
+        if out.pullEnded { live.pulls += 1 }
+        if state.isInCycle, hardWatch.update(level: out.level, time: t) {
+            live.hardPullWarnings += 1
+            notify(.warning)   // MinceWare's "ease off" haptic
+        }
+        for e in events {
+            switch e {
+            case .heatStarted(let at): live.heatStartedAt = at
+            case .windowOpened(let at, let capped):
+                live.windowOpenedAt = at
+                live.windowOpenedDate = Date()
+                live.cappedWindow = capped
+                impact(.medium)
+            default: break
+            }
+        }
+        if live.heatStartedAt != nil {
+            live.curve.append(CGPoint(x: t, y: tempF))
+            if live.curve.count > 900 { live.curve.removeFirst(live.curve.count - 900) }
+        }
+        if engine.phase == .finished {
+            finishRound()
+            return false
+        }
+        return true
+    }
+
+    /// The bot's animated meter / ghost temperature at `date` (from `BotPerformanceScript`).
+    func botLevel(at date: Date) -> Double {
+        guard let script = opponent?.bot?.script, let open = live.windowOpenedDate else { return 0 }
+        return script.drawLevel(at: date.timeIntervalSince(open))
+    }
+
+    func botTempF(at date: Date) -> Double? {
+        guard let script = opponent?.bot?.script else { return nil }
+        guard let open = live.windowOpenedDate else { return nil }
+        return script.tempF(at: min(date.timeIntervalSince(open), script.windowSeconds))
+    }
+
+    /// The bot's full ghost curve for the window (drawn faintly behind its live point).
+    func botCurve(points: Int = 60) -> [CGPoint] {
+        guard let script = opponent?.bot?.script, script.windowSeconds > 0 else { return [] }
+        return (0...points).map { i in
+            let t = script.windowSeconds * Double(i) / Double(points)
+            return CGPoint(x: t, y: script.tempF(at: t))
+        }
+    }
+
+    /// Owner's "End round now" (e.g. they stopped early). Scores what was captured.
+    func endRoundNow() {
+        guard stage == .live, engine != nil else { return }
+        engine?.finish(at: Date().timeIntervalSince(liveStart))
+        finishRound()
+    }
+
+    private func finishRound() {
+        loop?.cancel()
+        loop = nil
+        demoHolding = false
+        guard var match = self.match, let engine = self.engine else { return }
+        let report = engine.report(config: scoring, priorPeaks: peaks, normalizeHeat: match.normalizeHeat)
+        guard let record = try? match.submitPlayerRound(report.breakdown, counted: report.gate.counted) else { return }
+        peaks = Array(report.drawPeaks.suffix(30))
+        archive.save(peaks, .peaks)
+        self.match = match
+        self.engine = nil
+        lastReport = report
+        lastRecord = record
+        lastBanter = match.reactionBanter()
+        notify(record.winner == .player ? .success : .warning)
+        stage = .roundResult
+    }
+
+    /// From the round result: next round, or the match result.
+    func continueAfterRound() {
+        guard var match = self.match else { return }
+        if match.isFinished {
+            finishMatch()
+        } else {
+            opponent = try? match.prepareRound()
+            self.match = match
+            stage = .preRound
+        }
+    }
+
+    private func finishMatch() {
+        guard let match = self.match, let outcome = match.outcome else { return }
+        let before = rating.rating
+        let rankBefore = rating.rank
+        var delta = 0.0
+        if match.config.mode.isRated {
+            delta = rating.apply(match: match, dayKey: Self.dayKey())
+        }
+        let unlocks = progress.record(match, roster: roster)
+        var note: String?
+        if !match.isRatedEligible, match.config.mode.isRated {
+            note = "Unrated: every round has to be a full cycle (at least 20 s and 450 °F)."
+        } else if delta == 0, match.isRatedEligible, outcome == .win {
+            note = "Daily rating gain cap reached. Wins still count for unlocks."
+        }
+
+        // Ghost: keep the best counted best-of-3 run.
+        var newGhost = false
+        if [.quick, .ladder, .daily].contains(match.config.mode), match.rounds.allSatisfy(\.playerCounted) {
+            let mean = FaceoffStats.mean(match.rounds.map(\.player.total))
+            let best = ghost.map { FaceoffStats.mean($0.breakdowns.map(\.total)) } ?? -1
+            if mean > best {
+                let label = "Your best · \(Date().formatted(date: .abbreviated, time: .omitted))"
+                ghost = GhostRecord(label: label, breakdowns: match.rounds.map(\.player))
+                archive.save(ghost, .ghost)
+                newGhost = true
+            }
+        }
+
+        let summary = FaceoffMatchSummary(
+            date: Date(), mode: match.config.mode, opponentID: match.persona?.id, opponentName: opponentName,
+            outcome: outcome, playerWins: match.playerWins, opponentWins: match.opponentWins,
+            bestRoundScore: match.rounds.map(\.playerScore).max() ?? 0, ratingDelta: delta,
+            rated: match.isRatedEligible && match.config.mode.isRated)
+        history.insert(summary, at: 0)
+        if history.count > 100 { history.removeLast(history.count - 100) }
+
+        archive.save(rating, .rating)
+        archive.save(progress, .progress)
+        archive.save(history, .history)
+        syncHomeStats()
+
+        result = MatchResult(outcome: outcome, rated: summary.rated, ratingBefore: before,
+                             ratingAfter: rating.rating, delta: delta, rankBefore: rankBefore,
+                             rankAfter: rating.rank, unlocks: unlocks, newGhost: newGhost, note: note)
+        lastBanter = match.reactionBanter()
+        if outcome == .win { notify(.success) }
+        stage = .matchResult
+    }
+
+    /// Same opponent and mode again.
+    func rematch() {
+        guard let config = match?.config else { return }
+        switch config.opponent {
+        case .bot(let id): begin(mode: config.mode, botID: id)
+        case .ghost: begin(mode: .ghost)
+        }
+    }
+
+    /// Leave the match (no rating change). Bot's Rules keeps its restore offer in the lobby.
+    func quit() {
+        cancelLoops()
+        match = nil
+        opponent = nil
+        engine = nil
+        loaded = nil
+        stage = .lobby
+    }
+
+    private func cancelLoops() {
+        loop?.cancel()
+        loop = nil
+        countdownTask?.cancel()
+        countdownTask = nil
+    }
+
+    // MARK: Calibration (§7.1 step 4)
+
+    func startCalibration() {
+        cancelCalibrationLoop()
+        calibration = DrawCalibration()
+        calibrationResult = nil
+        calibrationError = nil
+        demoHolding = false
+        let start = Date()
+        calStart = start
+        calLoop = Task { [weak self] in
+            var reads = 0
+            while !Task.isCancelled {
+                guard let self, var cal = self.calibration else { return }
+                let t = Date().timeIntervalSince(start)
+                let raw: Double?
+                if self.device.isDemo {
+                    raw = self.synth.sample(time: t, holding: self.demoHolding)
+                } else {
+                    raw = await self.device.readFaceoffDraw()
+                }
+                guard !Task.isCancelled, self.calibration != nil else { return }
+                if let raw {
+                    reads += 1
+                    cal.ingest(time: t, raw: raw)
+                } else if reads == 0, t > 8 {
+                    self.calibrationError = "Terpy can't read the draw sensor. Check the connection and try again."
+                    self.calibration = nil
+                    self.notify(.error)
+                    return
+                }
+                self.calibration = cal
+                if cal.stage == .done, let r = cal.result {
+                    self.peaks = r.peaks
+                    self.archive.save(r.peaks, .peaks)
+                    self.prefs.calibratedAt = Date()
+                    self.calibrationResult = r
+                    self.notify(.success)
+                    return
+                }
+                if cal.stage == .failed { self.notify(.error); return }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+
+    func stopCalibration() {
+        cancelCalibrationLoop()
+        calibration = nil
+        demoHolding = false
+    }
+
+    /// Seconds left in the "don't draw" rest stage.
+    func calibrationRestRemaining(at date: Date) -> Double {
+        calibration?.restRemaining(at: date.timeIntervalSince(calStart)) ?? 0
+    }
+
+    @ObservationIgnored private var calStart = Date()
+    @ObservationIgnored private var calLoop: Task<Void, Never>?
+    private func cancelCalibrationLoop() { calLoop?.cancel(); calLoop = nil }
+
+    // MARK: Haptics
+
+    private var hapticsOn: Bool { model.haptics != .off && !model.screenshotMode }
+
+    private func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
+        guard hapticsOn else { return }
+        UIImpactFeedbackGenerator(style: style).impactOccurred()
+    }
+
+    private func notify(_ type: UINotificationFeedbackGenerator.FeedbackType) {
+        guard hapticsOn else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(type)
+    }
+
+    static func dayKey(_ date: Date = Date()) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+}
+
+/// The app's single `FaceoffStore` (created on first use; the 1v1 tab and Settings share it).
+@MainActor
+enum FaceoffHub {
+    private static var shared: FaceoffStore?
+
+    static func store(for model: AppModel) -> FaceoffStore {
+        if let shared { return shared }
+        let s = FaceoffStore(model: model)
+        shared = s
+        return s
+    }
+}
