@@ -74,6 +74,8 @@ final class HeatStore {
     var warnLimitF = HeatControlRules.defaultWarnLimitF
     /// Off in screenshot mode.
     var notificationsEnabled = true
+    /// M8 Settings → Notifications: which kinds may post ("Heater stopped" always stays on).
+    var allowedNotices: Set<HeatNotice.Kind> = [.ready, .cycleDone, .emergencyStop]
 
     // MARK: Plumbing
 
@@ -187,7 +189,7 @@ final class HeatStore {
         // 4. Notifications (only while backgrounded; the planner dedupes per cycle).
         if notificationsEnabled {
             for n in planner.notices(for: events, appActive: appActive, profileName: context.profile.name,
-                                     useCelsius: useCelsius, finished: finished) {
+                                     useCelsius: useCelsius, finished: finished) where allowedNotices.contains(n.kind) {
                 notifier.post(n)
             }
         }

@@ -1,0 +1,94 @@
+import SwiftUI
+import TerpyKit
+
+/// Warm Q-tip assist (§7.10). Terpy never starts heat here: the owner presses the device button or
+/// uses the normal interlocked Hold-to-start (`HeatActionArea`, M4) on the lowest-temperature
+/// profile. Terpy watches the cycle and prompts the moment to swab. Stop stays one tap away.
+struct WarmQtipView: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let p = theme.palette
+        let care = M8Hub.care(model)
+        let dev = model.device
+        TScreen(id: "care.qtip", title: "Warm Q-tip", subtitle: phaseText(care.qtipPhase), showsNavBar: true) {
+            TCard {
+                ForEach(Array(care.qtipCues.enumerated()), id: \.offset) { _, cue in
+                    cueView(cue)
+                }
+                if care.qtipCues.isEmpty {
+                    Text("Have a cotton swab ready. Terpy watches your next cycle and tells you when to swab. It never starts heat on its own.")
+                        .font(theme.type.callout).foregroundStyle(p.textPrimary)
+                }
+            }
+
+            if dev.isConnected {
+                TCard {
+                    SettingsValueRow("Chamber", M8Format.temp(dev.heaterF, model.units))
+                    SettingsValueRow("Active profile", dev.activeProfile.name + " · " + M8Format.temp(Double(dev.activeProfile.tempF), model.units))
+                    if let lowest = dev.profiles.min(by: { $0.tempF < $1.tempF }), lowest.id != dev.activeProfileID {
+                        SettingsNote("Tip: \(lowest.name) is your lowest profile (\(M8Format.temp(Double(lowest.tempF), model.units))). Select it on Home first.")
+                    }
+                }
+            } else {
+                SettingsNote("Connect your device (or turn on Demo) to use the assist.")
+            }
+
+            if care.qtipActive {
+                HeatActionArea()   // M4's interlocked Hold-to-start / Stop — the owner's own action
+                if care.qtipPhase == .swabbing || care.qtipPhase == .waitingToSwab {
+                    TButton("Done swabbing", systemImage: "checkmark.circle", kind: .primary, fullWidth: true) { care.qtipSwabDone() }
+                }
+                TButton("Cancel assist", systemImage: "xmark", fullWidth: true) { care.cancelQtip() }
+            } else {
+                TButton(care.qtipPhase == .idle ? "Begin" : "Run again", systemImage: "wand.and.sparkles", kind: .primary, fullWidth: true) {
+                    care.beginQtip()
+                }
+                .disabled(!dev.isConnected)
+            }
+            SettingsNote("Swab timing is Terpy's guess until checked against Puffco's guidance [UNCONFIRMED]. Follow the Proxy manual's cleaning steps.")
+        }
+        .onDisappear { if care.qtipPhase == .waitingForStart { care.cancelQtip() } }
+    }
+
+    @ViewBuilder
+    private func cueView(_ cue: WarmQtipCue) -> some View {
+        let p = theme.palette
+        switch cue {
+        case .instructions(let lines):
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
+                    Text("\(i + 1). \(line)").font(theme.type.callout).foregroundStyle(p.textPrimary)
+                }
+            }
+        case .offerStart:
+            SettingsNote("Start the cycle yourself: press the device button, or hold Start below.")
+        case .offerStop:
+            SettingsNote("Stop is below if you need it.")
+        case .status(let s):
+            Text(s).font(theme.type.headline).foregroundStyle(p.textPrimary)
+        case .swabNow(let s):
+            Label(s, systemImage: "hand.point.up.left.fill")
+                .font(theme.type.headline).foregroundStyle(p.accentText)
+        case .haptic:
+            EmptyView()
+        case .finished(let s):
+            Text(s).font(theme.type.callout).foregroundStyle(p.success)
+        case .aborted(let s):
+            Text(s).font(theme.type.callout).foregroundStyle(p.danger)
+        }
+    }
+
+    private func phaseText(_ phase: WarmQtipPlanner.Phase) -> String {
+        switch phase {
+        case .idle: "Ready when you are"
+        case .waitingForStart: "Waiting for you to start a cycle"
+        case .warming: "Warming"
+        case .waitingToSwab, .swabbing: "Swab now"
+        case .finished: "Done"
+        case .aborted: "Stopped"
+        case .cancelled: "Cancelled"
+        }
+    }
+}
