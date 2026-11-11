@@ -120,7 +120,28 @@ Prereqs: build from this branch merged, Proxy charged and claimed (M3), official
 
 Send: the calibration numbers, a screenshot of one round breakdown, and the diagnostics export if anything misbehaves.
 
-## M5, M8, M10 (to be written)
+## M8 — Stats, Settings, Care, Advanced, Backup/Restore, About
+
+Prereqs: IPA from `ipa.yml`, Proxy claimed (M3), a few real cycles logged (M4).
+
+1. **Settings** opens; every row navigates; Demo on/off still works.
+2. **Stats:** counts match Home's Today; charts render for 7/30/90/365; tap a session → curve with draws/boosts; odometer shows device lifetime dabs next to Terpy's count. Export each CSV/JSON to Files and open them.
+3. **Device settings:** note which rows appear (send the list + a diagnostics export if any expected row is missing). Change charge limit 80 → 90 → back; low-battery warning; stealth on/off (check LEDs during a cycle). Each shows a green "saved".
+4. **Clock:** Sync now → drift reads "In sync". Fault log lists entries with sensible dates.
+5. **Rename** to a 16-byte name, reconnect, check the name persists; try an emoji name and check the "saved as" preview.
+6. **Trip reset** → trip 0; lifetime unchanged.
+7. **Warn cap:** set warn to 520 °F, start a 510 °F profile, Boost should refuse with the reason.
+8. **Power:** Battery LED sweep (lights show battery), Sleep (device sleeps; wake with the button; Terpy reconnects), Power off (device off). Each needs the confirm.
+9. **Restore original profiles** after changing a slot in the official app: slots return; a `before-restore-*.json` exists (Diagnostics export lists backups).
+10. **Forget pairings** (last, optional): device forgets bonds; forget the Puffco in iOS Bluetooth; claim again.
+11. **Care:** set reminder 2 dabs/1 day → after 2 cycles the ring is due; "I cleaned it" resets. Add a chamber part, log Cleaned/Replaced. Battery chart fills after ~1 h connected.
+12. **Warm Q-tip:** Begin → start a low cycle yourself (device button) → "Swab now" with a haptic after it ends → Done swabbing logs it. Confirm Terpy never started heat.
+13. **Notifications:** turn Ready off/Cycle done on, background Terpy, run a cycle → only "Cycle done". Battery low at the device's level (if convenient). Daily challenge on → pending at 10:00.
+14. **Advanced:** Show advanced → Path browser → read `/p/bat/soc`, watch it; write stealth `01` then `00`. Toggle Unsafe writes, type TERPY → raw console: readShort `/p/sys/fw/ver`. Try writeShort to `/p/app/mc` → refused. Restart Terpy → Unsafe writes is off again.
+15. **Backup → delete app → reinstall → restore:** Data & privacy → Back up now → save to Files (or set an auto-backup folder and Back up to folder). Delete Terpy, reinstall the IPA, claim the Proxy again, Data & privacy → Choose a backup file → preview shows sessions/care/settings to add → Replace → sessions, care log, caps and notification choices are back; restart Terpy → 1v1 rating/trophies and lighting presets are back; Device settings → Restore original profiles is offered (first-connect backup restored).
+16. **Reset app data:** type RESET → history/care/settings gone, device still claimed.
+
+## M5, M10 (to be written)
 - Start / stop / boost a heat cycle from Terpy.
 - Write a profile and read it back.
 - Lighting; Live Activity; notifications; a faceoff round.
