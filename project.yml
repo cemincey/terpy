@@ -18,6 +18,7 @@ settings:
     SWIFT_STRICT_CONCURRENCY: complete
     DEVELOPMENT_TEAM: ""           # free Apple ID: sideload tools re-sign; left blank for CI (no signing)
     CODE_SIGNING_ALLOWED: NO       # CI builds unsigned; Sideloadly/SideStore sign on the owner's side
+    TERPY_APP_GROUP_ID: group.com.terpy.app   # requested App Group (Info.plist TerpyAppGroupID); tools may rewrite it
 
 targets:
   Terpy:
@@ -25,8 +26,10 @@ targets:
     platform: iOS
     sources:
       - App
+      - Extensions/Shared             # snapshot, activity attributes, intents (also in TerpyWidgets)
     dependencies:
       - package: TerpyKit
+      - target: TerpyWidgets          # the ONE extension (§4: free account = 2 App IDs); embedded in PlugIns/
     configFiles:                    # optional #include? of the gitignored Secrets.xcconfig (BLE key)
       Debug: Config/Terpy.xcconfig
       Release: Config/Terpy.xcconfig
@@ -43,6 +46,28 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Terpy connects to your own Puffco over Bluetooth to control heat, lighting and profiles."
         TARGETED_DEVICE_FAMILY: "1"   # iPhone
+        CODE_SIGN_ENTITLEMENTS: Config/Terpy.entitlements   # App Group; applied ad hoc in ipa.yml
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TERPY_APP"   # intents act only in the app process
+
+  # M9: widgets, Live Activities (Heat/Session/Faceoff) and the Preheat control (§5.5). The only extension.
+  TerpyWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Extensions/TerpyWidgets
+      - Extensions/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app.widgets
+        MARKETING_VERSION: "0.0.1"     # keep equal to the app's
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Config/TerpyWidgets-Info.plist   # NSExtension point + TerpyAppGroupID
+        INFOPLIST_KEY_CFBundleDisplayName: Terpy
+        CODE_SIGN_ENTITLEMENTS: Config/TerpyWidgets.entitlements
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
 
   # Demo-mode screenshot capture for every theme × appearance × key screen (§9.3, §10).
   TerpyScreenshots:
