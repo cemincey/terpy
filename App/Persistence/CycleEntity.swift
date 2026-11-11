@@ -92,7 +92,8 @@ final class SwiftDataCycleRepository: CycleRepository {
 
     /// `inMemory` for Demo and screenshot mode, so virtual cycles never mix with real history.
     init(inMemory: Bool) throws {
-        let config = ModelConfiguration("TerpyCycles", isStoredInMemoryOnly: inMemory)
+        let config = ModelConfiguration(inMemory ? "TerpyCyclesDemo" : "TerpyCycles", isStoredInMemoryOnly: inMemory,
+                                        cloudKitDatabase: .none)
         container = try ModelContainer(for: CycleEntity.self, configurations: config)
     }
 

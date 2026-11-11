@@ -78,11 +78,11 @@ final class HeatStore {
     // MARK: Plumbing
 
     let sessions: SessionStore
-    @ObservationIgnored private let defaults: UserDefaults
+    private let defaults: UserDefaults
     @ObservationIgnored private var recorder = CycleRecorder()
     @ObservationIgnored private var optimistic = OptimisticHeat()
     @ObservationIgnored private var planner = HeatNoticePlanner()
-    @ObservationIgnored private let notifier = HeatNotifier()
+    private let notifier = HeatNotifier()
     @ObservationIgnored private var observers: [UUID: @MainActor (HeatCycleEvent) -> Void] = [:]
     @ObservationIgnored private var cycleStartedAt: Date?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
@@ -297,6 +297,7 @@ final class HeatStore {
     func showToast(_ kind: Toast.Kind, _ title: String, _ message: String) {
         let t = Toast(kind: kind, title: title, message: message)
         toast = t
+        if appActive { UIAccessibility.post(notification: .announcement, argument: "\(title). \(message)") }
         toastTask?.cancel()
         let seconds: Double = kind == .emergency ? 12 : 5
         toastTask = Task { [weak self] in
@@ -329,8 +330,8 @@ final class HeatNotifier {
         guard !asked else { return }
         asked = true
         let center = UNUserNotificationCenter.current()
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .notDetermined else { return }
+        let status = await center.notificationSettings().authorizationStatus
+        guard status == .notDetermined else { return }
         _ = try? await center.requestAuthorization(options: [.alert, .sound])
     }
 

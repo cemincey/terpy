@@ -75,6 +75,7 @@ final class DeviceStore {
     private var pendingTempWrite: Task<Void, Never>?
     private var watchTask: Task<Void, Never>?
     private var stateWatchHandle: UInt16?
+    private var stateWatchWanted = false
     private var stopInFlight = false
     // Poll-loop bookkeeping (shared by the timed loop and background watch wake-ups).
     private var tickInFlight = false
@@ -411,6 +412,7 @@ final class DeviceStore {
     /// Arm (backgrounded) or disarm (foreground) the state WATCH. Failures are logged, not fatal.
     private func setStateWatch(armed: Bool) {
         guard let session else { return }
+        stateWatchWanted = armed
         let gen = generation
         Task { [weak self] in
             guard let self else { return }
@@ -418,6 +420,8 @@ final class DeviceStore {
                 do {
                     let h = try await session.watch(Paths.state, size: 1, periodMs: 1000)
                     guard gen == self.generation else { return }
+                    // Foregrounded again while the arm was in flight: undo it.
+                    guard self.stateWatchWanted else { try? await session.unwatch(handle: h); return }
                     self.stateWatchHandle = h
                     self.log.connectionEvent("background state watch armed")
                 } catch {
