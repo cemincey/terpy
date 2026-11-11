@@ -65,6 +65,15 @@ final class SessionStore {
 
     func cycles(from: Date, to: Date) -> [RecordedCycle] { (try? repo.cycles(from: from, to: to)) ?? [] }
 
+    /// M8: every cycle in the active store, oldest first (Stats, export, backup).
+    func allCycles() -> [RecordedCycle] { cycles(from: .distantPast, to: .distantFuture) }
+
+    /// M8: delete one cycle (restore in replace mode, reset app data).
+    func delete(id: String) {
+        do { try repo.delete(id: id) } catch { lastError = "Couldn't delete a cycle: \(error.localizedDescription)" }
+        reload()
+    }
+
     func reload() {
         recent = (try? repo.recent(limit: 20)) ?? []
         let start = calendar.startOfDay(for: Date())

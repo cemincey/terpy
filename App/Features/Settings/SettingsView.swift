@@ -1,14 +1,23 @@
 import SwiftUI
 
-/// Settings (§7.10) — the App section is live in M2; Device/Care/Data/Advanced fill in later.
+/// Settings (§7.10): the index. Theme, units and Demo live here; everything else is one level
+/// down (Stats, Device, Care, 1v1, Notifications, Background, Data & privacy, Advanced, About).
 struct SettingsView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
-    @AppStorage("terpy.showAdvanced") private var showAdvanced = false
 
     var body: some View {
         let p = theme.palette
+        let settings = M8Hub.settings(model)
         TScreen(id: "settings", title: "Settings") {
+            TSectionLabel(text: "Your data")
+            TCard {
+                SettingsLinkRow(title: "Stats & history", detail: "Sessions, charts, export", systemImage: "chart.bar.xaxis",
+                                accessibilityID: "settings.stats") { StatsView() }
+                SettingsLinkRow(title: "Care & maintenance", detail: "Cleaning, parts, battery, help", systemImage: "sparkles",
+                                accessibilityID: "settings.care") { CareView() }
+            }
+
             TSectionLabel(text: "Theme")
             TCard {
                 ForEach(ThemeID.allCases) { id in
@@ -56,81 +65,81 @@ struct SettingsView: View {
             }
 
             TSectionLabel(text: "Device")
+            deviceCard
+
+            TSectionLabel(text: "1v1")
             TCard {
-                let dev = model.device
-                if let claimed = model.connections.primary {
-                    row("Name", claimed.nickname)
-                    row("Status", model.demoMode ? "Demo mode on" : dev.link.label)
-                    if let fw = dev.info?.firmware { row("Firmware", fw.display) }
-                    if let c = dev.info?.chamber { row("Chamber", c.label) }
-                    if let note = dev.backupNote {
-                        Text(note).font(theme.type.caption).foregroundStyle(p.textSecondary)
-                    }
-                    if !model.demoMode {
-                        TButton("Reconnect", systemImage: "arrow.clockwise", fullWidth: true) { dev.retry() }
-                    }
-                    TButton("Forget this device", systemImage: "trash", kind: .destructive, fullWidth: true) {
-                        if model.demoMode { model.connections.forget(claimed.id) } else { dev.forgetDevice() }
-                    }
-                } else {
-                    Text("No device claimed yet. Claim your Puffco to control it; Terpy never connects to anything else.")
-                        .font(theme.type.callout)
-                        .foregroundStyle(p.textSecondary)
-                    TButton("Claim a device", systemImage: "dot.radiowaves.left.and.right", kind: .primary, fullWidth: true) {
-                        model.startClaiming()
-                    }
+                SettingsLinkRow(title: "Roster", detail: "Rename bots, parody aliases", systemImage: "person.2",
+                                accessibilityID: "settings.roster") {
+                    FaceoffRosterSettingsView(store: FaceoffHub.store(for: model))
                 }
             }
 
-            TSectionLabel(text: "Advanced")
+            TSectionLabel(text: "App")
             TCard {
-                TToggle("Show advanced", isOn: $showAdvanced, accessibilityID: "toggle.advanced")
-                if showAdvanced {
-                    NavigationLink {
-                        DiagnosticsView()
-                    } label: {
-                        HStack {
-                            Text("Diagnostics")
-                                .font(theme.type.body)
-                                .foregroundStyle(p.textPrimary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.bold))
-                                .foregroundStyle(p.textSecondary)
-                        }
-                        .frame(minHeight: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("settings.diagnostics")
-                }
+                SettingsLinkRow(title: "Notifications", detail: "Choose each kind", systemImage: "bell.badge",
+                                accessibilityID: "settings.notifications") { NotificationSettingsView() }
+                SettingsLinkRow(title: "Data & privacy", detail: "Backup, restore, export, reset", systemImage: "externaldrive",
+                                accessibilityID: "settings.data") { DataPrivacyView() }
             }
 
             BackgroundSettingsSection()   // M9: signing expiry, Lock Screen activity, widgets, background log
+
+            TSectionLabel(text: "Advanced")
+            TCard {
+                TToggle("Show advanced", isOn: Binding(get: { settings.advancedEnabled }, set: { settings.advancedEnabled = $0 }),
+                        accessibilityID: "toggle.advanced")
+                if settings.advancedEnabled {
+                    SettingsLinkRow(title: "Advanced console", detail: "Path browser, read/watch, raw frames",
+                                    systemImage: "terminal", accessibilityID: "settings.advanced") { AdvancedView() }
+                    SettingsLinkRow(title: "Diagnostics", detail: "RSSI, MTU, events, frame log", systemImage: "waveform.path.ecg",
+                                    accessibilityID: "settings.diagnostics") { DiagnosticsView() }
+                }
+            }
+
             TSectionLabel(text: "About")
             TCard {
                 row("Version", Self.version)
-                NavigationLink {
-                    LicensesView()
-                } label: {
-                    HStack {
-                        Text("Font licenses")
-                            .font(theme.type.body)
-                            .foregroundStyle(p.textPrimary)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(p.textSecondary)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                SettingsLinkRow(title: "About Terpy", detail: "Signing, licenses, disclaimers", systemImage: "info.circle",
+                                accessibilityID: "settings.about") { AboutView() }
                 TButton("Show onboarding again", systemImage: "arrow.counterclockwise") {
                     model.restartOnboarding()
                 }
-                Text("Terpy is an unofficial personal tool and is not affiliated with Puffco. Faceoff bots are parody.")
-                    .font(theme.type.caption)
+            }
+        }
+    }
+
+    @ViewBuilder private var deviceCard: some View {
+        let p = theme.palette
+        let dev = model.device
+        TCard {
+            if let claimed = model.connections.primary {
+                row("Name", claimed.nickname)
+                row("Status", model.demoMode ? "Demo mode on" : dev.link.label)
+                if let fw = dev.info?.firmware { row("Firmware", fw.display) }
+                if let c = dev.info?.chamber { row("Chamber", c.label) }
+                if let note = dev.backupNote {
+                    Text(note).font(theme.type.caption).foregroundStyle(p.textSecondary)
+                }
+            }
+            if model.connections.primary != nil || model.demoMode {
+                SettingsLinkRow(title: "Device settings", detail: "Caps, battery, name, faults, power",
+                                systemImage: "slider.horizontal.3", accessibilityID: "settings.device") { DeviceSettingsView() }
+            }
+            if let claimed = model.connections.primary {
+                if !model.demoMode {
+                    TButton("Reconnect", systemImage: "arrow.clockwise", fullWidth: true) { dev.retry() }
+                }
+                TButton("Forget this device", systemImage: "trash", kind: .destructive, fullWidth: true) {
+                    if model.demoMode { model.connections.forget(claimed.id) } else { dev.forgetDevice() }
+                }
+            } else {
+                Text("No device claimed yet. Claim your Puffco to control it; Terpy never connects to anything else.")
+                    .font(theme.type.callout)
                     .foregroundStyle(p.textSecondary)
+                TButton("Claim a device", systemImage: "dot.radiowaves.left.and.right", kind: .primary, fullWidth: true) {
+                    model.startClaiming()
+                }
             }
         }
     }
