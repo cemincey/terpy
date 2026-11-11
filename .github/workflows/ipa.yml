@@ -1,5 +1,5 @@
 name: Unsigned IPA
-# Manual only — builds an unsigned .ipa for sideloading. Run it only for on-device test rounds
+# Manual only — builds an ad-hoc-signed .ipa (app + TerpyWidgets extension) for sideloading. Run it only for on-device test rounds
 # (macOS minutes are 10x). Sideloadly/SideStore sign it on the owner's side (free Apple ID).
 on:
   workflow_dispatch:
@@ -29,13 +29,33 @@ jobs:
           -archivePath build/Terpy.xcarchive
           -destination 'generic/platform=iOS'
           CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-      - name: Package unsigned IPA
+      - name: Package IPA (extension embedded, ad-hoc signed with entitlements)
+        # §9.3: copy Terpy.app into Payload/, ad-hoc sign the extension and then the app with their
+        # entitlements files (`codesign -s -`) so Sideloadly/SideStore can read the requested App Group
+        # and re-sign both with the owner's free Apple ID. Inner bundles are signed before the outer one.
         run: |
+          set -euo pipefail
           APP="build/Terpy.xcarchive/Products/Applications/Terpy.app"
-          if [ ! -d "$APP" ]; then echo "No app in archive"; exit 1; fi
+          if [ ! -d "$APP" ]; then echo "::error::No app in archive"; exit 1; fi
           rm -rf Payload && mkdir -p Payload
           cp -R "$APP" Payload/
+          APP="Payload/Terpy.app"
+          APPEX="$APP/PlugIns/TerpyWidgets.appex"
+          if [ ! -d "$APPEX" ]; then echo "::error::PlugIns/TerpyWidgets.appex is missing from Terpy.app"; ls -la "$APP"; exit 1; fi
+          plutil -p "$APPEX/Info.plist" | grep -E 'CFBundleIdentifier|NSExtensionPointIdentifier|TerpyAppGroupID|CFBundleShortVersionString' || true
+          plutil -p "$APP/Info.plist" | grep -E 'CFBundleIdentifier|NSSupportsLiveActivities|TerpyAppGroupID|CFBundleShortVersionString' || true
+          if [ -d "$APP/Frameworks" ]; then
+            find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 |
+              xargs -0 -I{} codesign --force --sign - --timestamp=none "{}"
+          fi
+          codesign --force --sign - --timestamp=none --generate-entitlement-der --entitlements Config/TerpyWidgets.entitlements "$APPEX"
+          codesign --force --sign - --timestamp=none --generate-entitlement-der --entitlements Config/Terpy.entitlements "$APP"
+          echo "--- extension entitlements"; codesign -d --entitlements - --xml "$APPEX" | plutil -p - || true
+          echo "--- app entitlements"; codesign -d --entitlements - --xml "$APP" | plutil -p - || true
+          codesign --verify --deep --strict --verbose=2 "$APP"
           /usr/bin/zip -qr "Terpy-unsigned.ipa" Payload
+          echo "--- IPA contents (PlugIns)"
+          unzip -l Terpy-unsigned.ipa | grep -E 'PlugIns/TerpyWidgets\.appex/(TerpyWidgets|Info\.plist|_CodeSignature/CodeResources)$'
       - uses: actions/upload-artifact@v4
         with:
           name: Terpy-unsigned-ipa
