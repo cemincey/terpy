@@ -29,6 +29,7 @@ struct RootView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let forced = model.forcedScheme
@@ -57,6 +58,10 @@ struct RootView: View {
         .tint(theme.palette.accentText)
         .preferredColorScheme(forced)
         .background(theme.palette.background.ignoresSafeArea())
+        .onChange(of: scenePhase) { _, phase in
+            // Foreground: reconnect now with backoff. Background: pending connect only (§4, §5.3).
+            model.scenePhaseChanged(active: phase == .active)
+        }
     }
 }
 

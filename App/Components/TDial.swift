@@ -6,7 +6,7 @@ struct TDial: View {
     @Environment(\.theme) private var theme
     var heaterF: Double
     var targetF: Double
-    var phase: HeatPhase
+    var phase: DialPhase
     var progress: Double          // 0…1 through the whole cycle
     var timeRemaining: Int
     var boostCount: Int
@@ -95,8 +95,8 @@ struct TDial: View {
 
     /// Clay knob's pointer: rotates with the target temperature.
     private var knobTick: some View {
-        let f = (targetF - DemoDeviceSource.tempRangeF.lowerBound)
-            / (DemoDeviceSource.tempRangeF.upperBound - DemoDeviceSource.tempRangeF.lowerBound)
+        let f = (targetF - DeviceStore.tempRangeF.lowerBound)
+            / (DeviceStore.tempRangeF.upperBound - DeviceStore.tempRangeF.lowerBound)
         return Capsule()
             .fill(theme.palette.accent)
             .frame(width: 6, height: 18)
@@ -131,12 +131,12 @@ struct TDial: View {
     private var phaseRing: some View {
         let p = theme.palette
         let gap = 0.012
-        let segment = 0.75 / Double(HeatPhase.ring.count)
+        let segment = 0.75 / Double(DialPhase.ring.count)
         return ZStack {
-            ForEach(Array(HeatPhase.ring.enumerated()), id: \.offset) { index, ph in
+            ForEach(Array(DialPhase.ring.enumerated()), id: \.offset) { index, ph in
                 let start = Double(index) * segment + gap
                 let current = ph == phase
-                let done = phase.isRunning && (HeatPhase.ring.firstIndex(of: phase) ?? 0) > index
+                let done = phase.isRunning && (DialPhase.ring.firstIndex(of: phase) ?? 0) > index
                 Circle()
                     .trim(from: start, to: start + segment - gap * 2)
                     .stroke(current ? p.accentText : (done ? p.textSecondary : p.track),

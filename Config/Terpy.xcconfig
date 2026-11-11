@@ -1,0 +1,7 @@
+// Committed build settings for the Terpy app target (referenced from project.yml).
+// The BLE access key comes from the gitignored Config/Secrets.xcconfig (written locally by
+// scripts/extract-protocol-constants.ps1, and in CI from the PUFFCO_ACCESS_KEY secret).
+// `#include?` is optional: without the file the key is empty, the app still builds, Demo mode
+// works and a real device shows "Unlock key missing" (TERPY_MASTER_PROMPT.md §12.3).
+PUFFCO_ACCESS_KEY_HEX =
+#include? "Secrets.xcconfig"

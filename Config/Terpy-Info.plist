@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged with the generated Info.plist (GENERATE_INFOPLIST_FILE = YES). -->
+<plist version="1.0">
+<dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+	</array>
+	<!-- Filled from the PUFFCO_ACCESS_KEY_HEX build setting (Config/Terpy.xcconfig). Empty = no key. -->
+	<key>TerpyAccessKeyHex</key>
+	<string>$(PUFFCO_ACCESS_KEY_HEX)</string>
+</dict>
+</plist>
