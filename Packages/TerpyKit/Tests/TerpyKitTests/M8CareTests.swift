@@ -296,7 +296,16 @@ final class M8CareTests: XCTestCase {
         XCTAssertFalse(e?.clockLikelyUnset ?? true)
         XCTAssertNil(FaultLogDecoder.decodeEntry([1, 2, 3, 4]))
 
-        let buf = LE.u32(100) + [13] + [0, 0, 0, 0, 0] + LE.u32(epoch + 50) + [42] + [0xFF, 0xFF, 0xFF, 0xFF, 0xFF] + LE.u32(epoch) + [0] + [9, 9]
+        // Built in steps: one long `+` chain times out the Swift 6.0 type-checker on CI.
+        var buf: [UInt8] = LE.u32(100)
+        buf += [13]
+        buf += [0, 0, 0, 0, 0]
+        buf += LE.u32(epoch + 50)
+        buf += [42]
+        buf += [0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
+        buf += LE.u32(epoch)
+        buf += [0]
+        buf += [9, 9]
         let all = FaultLogDecoder.decodeEntries(buf)
         XCTAssertEqual(all.count, 3)
         XCTAssertTrue(all[0].clockLikelyUnset)
