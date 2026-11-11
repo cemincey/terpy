@@ -36,7 +36,53 @@ Numbered steps the owner runs on the iPhone + Proxy, each with an expected resul
 12. **Demo still works.** Settings → Demo mode on.
     **Expected:** Home shows "Proxy" with a Demo badge; Start heat runs a simulated cycle (preheat → active → cooldown). Turn Demo off → Terpy reconnects to the real Proxy.
 
-## M4+ (to be written)
+## M4 — Heat control, session recording, notifications
+
+**Before you start:** sideload an IPA built from this branch (merged). Proxy charged above 20 % and cold (idle for a few minutes). Terpy connected (Home shows "Connected").
+
+1. **Start needs a hold.** On Home, tap **Hold to start** quickly once.
+   **Expected:** nothing heats; a line appears: "Press and hold for a moment to start…".
+2. **Hold to start.** Press and hold **Hold to start** for about a second.
+   **Expected:** the button fills over ~0.7 s, a light haptic, the dial switches to Preheat immediately, and the Proxy starts heating within ~1 s. iOS asks once to allow notifications — tap Allow.
+3. **Live telemetry.** Open the **Heat** tab during the cycle.
+   **Expected:** the graph draws the temperature rising to a dashed target line; phase badge Preheat → Ready → Active; "Elapsed m:ss · Ns left · Boosts 0" updates; a "Ready" toast + success haptic when preheat finishes. Take a draw: the draw meter rises and the puff count goes up; the graph shows a shaded band and a temperature dip.
+4. **Boost.** While Active, tap **Boost** (on a profile whose temp + boost stays ≤ 560 °F, e.g. a 500 °F profile).
+   **Expected:** the target rises by the boost amount, "Boosts 1". On a profile at ≥ ~552 °F the Boost button is disabled and the text says it would pass your 560 °F warn limit.
+5. **Stop.** Tap **Stop**.
+   **Expected:** within ~1 s the dial shows Cooldown and the Proxy stops heating. Start stays locked ("Cooling down…") until it's idle again. In Recent cycles a new row appears: "stopped", with **Not counted** if it ran < 20 s.
+6. **Full cycle + counted.** Hold to start again and let the cycle run to the end without touching Terpy.
+   **Expected:** the cycle ends on its own; Recent cycles shows it as **Counted** with its duration and peak; Home → Today → Dabs goes up by one.
+7. **Device-button cycle.** Press the Proxy's own button to start a cycle.
+   **Expected:** a toast "Cycle started on the device", the Heat screen shows a "Device button" badge, **Stop** is on screen and works. Afterwards the row in Recent cycles has a small hand icon.
+8. **Ready / Done notifications.** Hold to start, then immediately lock the phone (or go to the Home Screen). Don't force-quit Terpy.
+   **Expected:** a "Ready" notification when preheat finishes and a "Cycle done" notification at the end (with duration and peak). If none arrive, export diagnostics and look for "background state watch armed" / "failed".
+9. **History survives relaunch.** Swipe Terpy away and reopen it.
+   **Expected:** Recent cycles on the Heat tab still lists the cycles from steps 5–8.
+10. **Interlocks.** Right after a cycle ends (chamber still hot), look at the start button.
+    **Expected:** it's disabled with "Chamber is still hot (over 480 °F)…" or "Cooling down…", and unlocks by itself once the chamber cools.
+11. **Timers.** Heat tab → Timers: turn on **Reload countdown**, set 1:00. Run a short cycle and stop it.
+    **Expected:** the Reload ring counts down from 1:00; the Session timer shows elapsed time and "N cycles · M counted"; starting a new cycle cancels the reload countdown. Nothing heats on its own when the countdown ends.
+12. **Never starts by itself.** Leave Terpy open on Home for 2 minutes, then background it for 2 minutes, then reopen; also toggle Demo on and off.
+    **Expected:** the Proxy never starts heating unless you held Start or pressed its button.
+13. **Demo.** Settings → Demo mode on → Heat tab.
+    **Expected:** Recent cycles shows 3 sample cycles (Today → Dabs = 3). Hold to start runs a simulated cycle; **Device button** on the Demo card starts one too (hand icon in the list); **Take a draw** moves the draw meter. Turn Demo off: the real history (steps 5–9) is back and the Demo cycles are gone.
+
+## M9 — Background, Live Activities, widgets
+
+Prereqs: install the IPA from `ipa.yml` with Sideloadly (keep extensions), claim the Proxy (M3), and don't force-quit Terpy.
+1. **Settings → Background & Lock Screen:** "Signing" shows "Expires in 6–7 days (date)", and "Widgets" shows "Sharing data".
+2. Turn on **Show Proxy on Lock Screen**. A Live Activity appears on the Lock Screen and in the Dynamic Island showing "Idle · NN% battery".
+3. Add the **Terpy widget** (small and medium) to the Home Screen and the circular/rectangular ones to the Lock Screen. Battery and status appear within about a minute.
+4. **Lock the phone** with Terpy in the background. **Press the device button** to start a cycle. Expected: the Live Activity switches to Preheating, then Ready/Heating, with the temperature and ring moving and the countdown ticking.
+5. While it heats, long-press the **Dynamic Island → Stop**. Expected: the heater stops within ~2 s and the activity shows Cooling down/Idle.
+6. Start another cycle **from Terpy** (Home → Start), background it, and tap **Boost** in the activity once. Expected: Boost ×1.
+7. After the cycles end, unlock and open the **medium widget**: "Last session" shows the profile, peak °F and duration. Settings → "Cycles logged" went up.
+8. Turn the Session toggle **off**, start a cycle from Terpy in the foreground, and go to the Lock Screen. A separate Heat Cycle activity appears and dismisses ~90 s after the cycle ends.
+9. **Control Center:** add "Preheat in Terpy" and tap it. Terpy opens with "Start heat?". Tap **Cancel** first (no heat), then repeat and tap Start (heat starts).
+10. **Siri/Shortcuts:** "Puffco battery in Terpy" answers with the percentage. "Stop heat in Terpy" during a cycle stops it.
+11. **Settings → Export background log** and send it. It should show the background launch/wake lines, `cycle started (background / device button)`, `cycle ended … logged`, and whether a background Live Activity start was refused.
+
+## M5–M8, M10 (to be written)
 - Start / stop / boost a heat cycle from Terpy.
 - Write a profile and read it back.
 - Lighting; Live Activity; notifications; a faceoff round.
