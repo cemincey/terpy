@@ -1,0 +1,293 @@
+import SwiftUI
+import TerpyKit
+
+/// Settings → Device (§7.10). Shows only what the connected device answers: a row whose path
+/// didn't read back is hidden, not disabled. Every write is read back before it shows as saved.
+/// Power, pairing and restore actions each sit behind a confirm.
+struct DeviceSettingsView: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    @State private var readout: DeviceSettingsReadout?
+    @State private var loading = false
+    @State private var message: String?
+    @State private var errorText: String?
+    @State private var nameDraft = ""
+    @State private var confirm: Confirm?
+    @State private var hasOriginals = false
+
+    enum Confirm: String, Identifiable {
+        case sleep, powerOff, sweep, forgetPairings, restoreOriginals, resetTrip
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .sleep: "Put the device to sleep?"
+            case .powerOff: "Power the device off?"
+            case .sweep: "Show the battery LED sweep?"
+            case .forgetPairings: "Forget all pairings on the device?"
+            case .restoreOriginals: "Restore the original profiles?"
+            case .resetTrip: "Reset the trip counter?"
+            }
+        }
+        var message: String {
+            switch self {
+            case .sleep: "Any running cycle stops. Wake it with the device button."
+            case .powerOff: "Any running cycle stops. Terpy disconnects until you turn it back on."
+            case .sweep: "The device lights show its battery level. Nothing else changes."
+            case .forgetPairings: "Every phone paired with this Puffco is forgotten, including this one. Afterwards: iOS Settings → Bluetooth → forget the Puffco, then Settings → Device → Claim a device."
+            case .restoreOriginals: "Writes back the four slots exactly as Terpy first read them. Terpy saves a copy of the current slots first."
+            case .resetTrip: "Sets the trip dabs and trip time to zero. Lifetime totals don't change."
+            }
+        }
+        var button: String {
+            switch self {
+            case .sleep: "Sleep"
+            case .powerOff: "Power off"
+            case .sweep: "Show sweep"
+            case .forgetPairings: "Forget pairings"
+            case .restoreOriginals: "Restore"
+            case .resetTrip: "Reset trip"
+            }
+        }
+        var destructive: Bool { self == .forgetPairings || self == .powerOff || self == .restoreOriginals }
+    }
+
+    var body: some View {
+        let p = theme.palette
+        let dev = model.device
+        let settings = M8Hub.settings(model)
+        TScreen(id: "settings.device", title: "Device settings", subtitle: dev.deviceName, showsNavBar: true) {
+            if let message { SettingsNote(message, tone: .success) }
+            if let errorText { SettingsNote(errorText, tone: .danger) }
+
+            capsCard(settings)
+
+            if dev.settingsSession == nil {
+                TCard {
+                    Text(dev.isDemo ? "The demo device is starting…" : "Connect your Puffco to change device settings.")
+                        .font(theme.type.callout).foregroundStyle(p.textSecondary)
+                    if !dev.isDemo { SettingsValueRow("Status", dev.link.label) }
+                }
+            } else if loading && readout == nil {
+                TCard { ProgressView("Reading the device…").tint(p.accentText) }
+            }
+
+            if let r = readout, dev.settingsSession != nil {
+                deviceCards(r, settings)
+            }
+        }
+        .task(id: dev.link.isConnected) { await load() }
+        .refreshable { await load() }
+        .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }),
+                            titleVisibility: .visible, presenting: confirm) { c in
+            Button(c.button, role: c.destructive ? .destructive : nil) { Task { await run(c) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { c in
+            Text(c.message)
+        }
+    }
+
+    // MARK: Cards
+
+    private func capsCard(_ settings: SettingsStore) -> some View {
+        let unit = model.units
+        return VStack(alignment: .leading, spacing: 12) {
+            TSectionLabel(text: "Heat safety")
+            TCard {
+                TSlider("Warn above", value: Binding(get: { settings.warnAboveF },
+                                                     set: { settings.setCaps(warn: $0, never: settings.neverExceedF) }),
+                        in: SettingsStore.capRange, step: 5) { M8Format.temp($0, unit) }
+                SettingsNote("Boost is refused when it would pass this. Default 560 °F.")
+                TSlider("Never exceed", value: Binding(get: { settings.neverExceedF },
+                                                       set: { settings.setCaps(warn: min(settings.warnAboveF, $0), never: $0) }),
+                        in: SettingsStore.capRange, step: 5) { M8Format.temp($0, unit) }
+                SettingsNote("Terpy's own ceiling; it can't be set above the device-safety floor (590 °F).")
+                SettingsValueRow("Hold to start", "Always on")
+                SettingsNote("Heat starts only from a deliberate hold in Terpy or the device button. That isn't switchable.")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func deviceCards(_ r: DeviceSettingsReadout, _ settings: SettingsStore) -> some View {
+        let p = theme.palette
+        let dev = model.device
+        if r.stealth != nil || r.chargeLimitPercent != nil || r.lowBatteryPercent != nil {
+            TSectionLabel(text: "Lights & battery")
+            TCard {
+                if let stealth = r.stealth {
+                    TToggle("Stealth (LEDs off while heating)", isOn: Binding(get: { stealth }, set: { v in
+                        write { try await dev.setDeviceStealth(v) } done: { "Stealth \(v ? "on" : "off")." }
+                    }))
+                }
+                if let limit = r.chargeLimitPercent {
+                    Text("Charge limit").font(theme.type.body).foregroundStyle(p.textPrimary)
+                    TSegmented(ChargeLimitSetting.allCases, selection: Binding(
+                        get: { chargeOption(limit) },
+                        set: { v in write { try await dev.setChargeLimit(v) } done: { "Charge limit \(v.rawValue) %." } })) { "\($0.rawValue) %" }
+                    if (try? ChargeLimitSetting(percent: limit)) == nil {
+                        SettingsNote("The device is set to \(Int(limit)) %, which Terpy doesn't offer. Pick one to change it.")
+                    }
+                    SettingsNote("Stopping at 80–90 % slows battery wear.")
+                }
+                if let low = r.lowBatteryPercent {
+                    Text("Low-battery warning").font(theme.type.body).foregroundStyle(p.textPrimary)
+                    TSegmented(LowBatteryWarningSetting.allCases, selection: Binding(
+                        get: { (try? LowBatteryWarningSetting(percent: low)) ?? .fifteen },
+                        set: { v in write { try await dev.setLowBatteryWarning(v) } done: { "Low-battery warning at \(v.rawValue) %." } })) { "\($0.rawValue) %" }
+                }
+            }
+        }
+
+        if let drift = r.clockDriftS {
+            TSectionLabel(text: "Clock")
+            TCard {
+                TToggle("Sync clock on connect", isOn: Binding(get: { settings.autoClockSync }, set: { settings.autoClockSync = $0 }))
+                SettingsValueRow("Device clock", abs(drift) < 60 ? "In sync (\(Int(drift)) s)" : "\(Int(abs(drift))) s \(drift < 0 ? "behind" : "ahead")")
+                TButton("Sync now", systemImage: "clock.arrow.circlepath", fullWidth: true) {
+                    write { _ = try await dev.syncClockIfNeeded(force: true) } done: { "Clock set to the phone's time." }
+                }
+                SettingsNote("Syncs when the device is off by 60 s or more. The fault log uses this clock.")
+            }
+        }
+
+        if r.deviceName != nil {
+            TSectionLabel(text: "Name")
+            TCard {
+                TextField("Device name", text: $nameDraft)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .font(theme.type.body)
+                    .foregroundStyle(p.textPrimary)
+                    .padding(10)
+                    .themedSurface(.control)
+                let clean = DeviceNameRule.sanitize(nameDraft)
+                SettingsNote("\(clean.utf8.count)/\(DeviceNameRule.maxBytes) bytes" + (DeviceNameRule.wouldChange(nameDraft) && !clean.isEmpty ? " · saved as \"\(clean)\"" : ""))
+                TButton("Save name to device", systemImage: "checkmark", kind: .primary, fullWidth: true) {
+                    let draft = nameDraft
+                    write { let saved = try await dev.renameOnDevice(draft); nameDraft = saved } done: { "Name saved and verified." }
+                }
+            }
+        }
+
+        if r.hasOdometer || r.hasTrip {
+            TSectionLabel(text: "Odometer")
+            TCard {
+                if let d = r.odometer.lifetimeDabs { SettingsValueRow("Lifetime dabs (device)", "\(d)") }
+                SettingsValueRow("Dabs Terpy logged", "\(M8Hub.stats(model).countedTotal)")
+                if let t = r.odometer.lifetimeHeatSeconds { SettingsValueRow("Lifetime heat time", M8Format.duration(Double(t))) }
+                if r.hasTrip {
+                    SettingsValueRow("Trip dabs", r.odometer.tripDabs.map(String.init) ?? "—")
+                    SettingsValueRow("Trip heat time", r.odometer.tripHeatSeconds.map { M8Format.duration(Double($0)) } ?? "—")
+                    TButton("Reset trip counter", systemImage: "arrow.counterclockwise", fullWidth: true) { confirm = .resetTrip }
+                }
+            }
+        }
+
+        if let faults = r.faults {
+            TSectionLabel(text: "Fault log")
+            TCard {
+                if faults.isEmpty {
+                    SettingsNote("No faults recorded.")
+                }
+                ForEach(Array(faults.enumerated()), id: \.offset) { _, f in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(f.title).font(theme.type.body.weight(.semibold)).foregroundStyle(p.textPrimary)
+                            Spacer()
+                            if let sev = f.code?.severity { TBadge(sev.rawValue.capitalized, tone: tone(sev)) }
+                        }
+                        Text(f.clockLikelyUnset ? "Date unknown (device clock wasn't set)" : M8Format.date(f.date))
+                            .font(theme.type.caption).foregroundStyle(p.textSecondary)
+                        Text(f.fix).font(theme.type.callout).foregroundStyle(p.textPrimary)
+                    }
+                    .padding(.vertical, 4)
+                }
+                SettingsNote("Fixes are Terpy's plain-English suggestions [UNCONFIRMED], not Puffco's wording. If a fault keeps coming back, contact Puffco support.")
+            }
+        }
+
+        TSectionLabel(text: "Firmware")
+        TCard {
+            SettingsValueRow("Installed", dev.info?.firmware?.display ?? "Unknown")
+            SettingsNote("Read-only. Terpy never flashes firmware; updates go through the official Puffco app.")
+        }
+
+        TSectionLabel(text: "Pairing & recovery")
+        TCard {
+            if hasOriginals && !dev.isDemo {
+                TButton("Restore original profiles", systemImage: "clock.arrow.2.circlepath", fullWidth: true) { confirm = .restoreOriginals }
+                SettingsNote("Uses the backup Terpy made the first time it connected.")
+            }
+            TButton("Forget all pairings", systemImage: "link.badge.plus", kind: .destructive, fullWidth: true) { confirm = .forgetPairings }
+        }
+
+        TSectionLabel(text: "Power")
+        TCard {
+            TButton("Sleep", systemImage: "moon.zzz", fullWidth: true) { confirm = .sleep }
+            TButton("Battery LED sweep", systemImage: "battery.75percent", fullWidth: true) { confirm = .sweep }
+            TButton("Power off", systemImage: "power", kind: .destructive, fullWidth: true) { confirm = .powerOff }
+        }
+    }
+
+    private func chargeOption(_ limit: Double) -> ChargeLimitSetting {
+        if let exact = try? ChargeLimitSetting(percent: limit) { return exact }
+        let decoded = ChargeLimitSetting.decode(LE.f32(Float(limit)))
+        return decoded?.nearest ?? .full
+    }
+
+    private func tone(_ s: FaultLogCode.Severity) -> TBadgeTone {
+        switch s.rawValue {
+        case "info": .neutral
+        case "warning": .warning
+        default: .danger
+        }
+    }
+
+    // MARK: Actions
+
+    private func load() async {
+        let dev = model.device
+        hasOriginals = dev.hasFirstConnectBackup
+        guard dev.settingsSession != nil else { return }
+        loading = true
+        defer { loading = false }
+        if let r = await dev.readDeviceSettings() {
+            readout = r
+            M8Hub.settings(model).lastReadout = r
+            if nameDraft.isEmpty { nameDraft = r.deviceName ?? "" }
+        }
+    }
+
+    private func write(_ op: @escaping @MainActor () async throws -> Void, done: @escaping @MainActor () -> String) {
+        message = nil
+        errorText = nil
+        Task {
+            do {
+                try await op()
+                message = done()
+                await load()
+            } catch {
+                errorText = m8ErrorText(error)
+                await load()
+            }
+        }
+    }
+
+    private func run(_ c: Confirm) async {
+        let dev = model.device
+        message = nil
+        errorText = nil
+        do {
+            switch c {
+            case .sleep: try await dev.sendPowerCommand(.sleep); message = "Sleep sent."
+            case .powerOff: try await dev.sendPowerCommand(.powerOff); message = "Power-off sent."
+            case .sweep: try await dev.sendPowerCommand(.batterySweep); message = "Battery sweep sent."
+            case .forgetPairings: try await dev.forgetDevicePairings(); message = "Pairings cleared on the device. Forget the Puffco in iOS Bluetooth settings, then claim it again."
+            case .restoreOriginals: message = try await dev.restoreOriginalProfiles()
+            case .resetTrip: try await dev.resetTripCounter(); message = "Trip counter reset."; await load()
+            }
+        } catch {
+            errorText = m8ErrorText(error)
+        }
+    }
+}
