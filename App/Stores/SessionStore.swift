@@ -54,13 +54,57 @@ final class SessionStore {
         reload()
     }
 
-    func save(_ r: RecordedCycle) {
+    /// Saves a finished cycle and returns it as stored (a pending faceoff Rip Score is attached here).
+    @discardableResult
+    func save(_ r: RecordedCycle) -> RecordedCycle {
         var r = r
         r.isDemo = isDemo
+        if let link = pendingRip {
+            if link.isExpired(at: Date()) {
+                pendingRip = nil
+            } else if r.ripScore == nil, link.matches(cycleStartedAt: r.startedAt) {
+                r.ripScore = link.score
+                pendingRip = nil
+                ripAttached = r
+            }
+        }
         do { try repo.save(r) } catch {
             lastError = "Couldn't save the last cycle: \(error.localizedDescription)"
         }
         reload()
+        if ripAttached?.id == r.id { notifyRip(r) }
+        return r
+    }
+
+    // MARK: Rip Score (M7 → M4 wiring, M10)
+
+    /// Called after a Rip Score lands on a stored cycle (BackgroundServices updates widgets/cycles.json).
+    @ObservationIgnored var onRipScore: (@MainActor (RecordedCycle) -> Void)?
+    @ObservationIgnored private var pendingRip: RipScoreLink?
+    @ObservationIgnored private var ripAttached: RecordedCycle?
+
+    /// A faceoff round resolved with `score`. Attach it to the cycle that round scored: now, if that
+    /// cycle is already saved, otherwise when the recorder saves it (within `RipScoreLink.maxPendingS`).
+    func attachRipScore(_ score: Double, roundStartedAt: Date, resolvedAt: Date = Date()) {
+        let link = RipScoreLink(score: score, roundStartedAt: roundStartedAt, resolvedAt: resolvedAt)
+        let candidates = cycles(from: roundStartedAt.addingTimeInterval(-RipScoreLink.leadS),
+                                to: link.resolvedAt.addingTimeInterval(1))
+        if var hit = link.pick(candidates) {
+            hit.ripScore = link.score
+            do { try repo.save(hit) } catch {
+                lastError = "Couldn't save the Rip Score: \(error.localizedDescription)"
+            }
+            pendingRip = nil
+            reload()
+            notifyRip(hit)
+        } else {
+            pendingRip = link
+        }
+    }
+
+    private func notifyRip(_ r: RecordedCycle) {
+        ripAttached = nil
+        onRipScore?(r)
     }
 
     func cycles(from: Date, to: Date) -> [RecordedCycle] { (try? repo.cycles(from: from, to: to)) ?? [] }

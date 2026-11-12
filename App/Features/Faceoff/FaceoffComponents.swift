@@ -151,11 +151,14 @@ struct BreakdownTable: View {
         VStack(spacing: 8) {
             HStack {
                 Text("Component").frame(maxWidth: .infinity, alignment: .leading)
-                Text("You").frame(width: 64, alignment: .trailing)
-                if opponent != nil { Text(opponentLabel).lineLimit(1).frame(width: 84, alignment: .trailing) }
+                Text("You").lineLimit(1).minimumScaleFactor(0.5).frame(width: 64, alignment: .trailing)
+                if opponent != nil {
+                    Text(opponentLabel).lineLimit(1).minimumScaleFactor(0.5).frame(width: 84, alignment: .trailing)
+                }
             }
             .font(theme.type.caption.weight(.semibold))
             .foregroundStyle(p.textSecondary)
+            .accessibilityHidden(true)   // each row speaks its own "you / opponent" values
             row("Timing", player.timing, opponent?.timing, weights.timing)
             row("Smoothness", player.smoothness, opponent?.smoothness, weights.smoothness)
             row("Consistency", player.consistency, opponent?.consistency, weights.consistency)
@@ -172,23 +175,32 @@ struct BreakdownTable: View {
     private func row(_ name: String, _ mine: Double, _ theirs: Double?, _ max: Double?, bold: Bool = false) -> some View {
         let p = theme.palette
         let suffix = max.map { "/\(Int($0))" } ?? ""
+        let mineText: String = Self.fmt(mine) + (bold ? "" : suffix)
+        let spoken: String = theirs.map { "\(name): you \(Self.fmt(mine)), \(opponentLabel) \(Self.fmt($0))" }
+            ?? "\(name): you \(Self.fmt(mine))"
         return HStack {
             Text(name)
                 .font(bold ? theme.type.body.weight(.bold) : theme.type.callout)
                 .foregroundStyle(p.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(Self.fmt(mine) + (bold ? "" : suffix))
+            // Fixed columns: numerals shrink rather than clip at large Dynamic Type sizes.
+            Text(mineText)
                 .font(theme.type.numeralsSmall)
                 .foregroundStyle(p.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .frame(width: 64, alignment: .trailing)
             if let theirs {
                 Text(Self.fmt(theirs))
                     .font(theme.type.numeralsSmall)
                     .foregroundStyle(p.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .frame(width: 84, alignment: .trailing)
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
     }
 
     static func fmt(_ x: Double) -> String { String(format: "%.1f", x) }

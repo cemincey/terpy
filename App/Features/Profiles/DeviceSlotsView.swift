@@ -38,7 +38,7 @@ struct DeviceSlotsView: View {
                                 .font(theme.type.callout.weight(.semibold))
                                 .foregroundStyle(p.textPrimary)
                                 .padding(.horizontal, 14)
-                                .frame(minHeight: 40)
+                                .frame(minHeight: 44)
                                 .themedSurface(.capsule)
                                 .draggable(prof.id) {
                                     Text(prof.name).padding(10).themedSurface(.capsule)

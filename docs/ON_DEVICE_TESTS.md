@@ -1,182 +1,311 @@
-# Terpy — On-device test scripts
+# Terpy — Live test script (v1.0.0, one session)
 
-Numbered steps the owner runs on the iPhone + Proxy, each with an expected result. Filled in per milestone as device features land. On any failure, export the diagnostics log (Settings → Advanced → Diagnostics → Export log) and send the file back.
+One pass through every device feature, in order, on your iPhone 17 Pro Max and Proxy. Each step: **do** → **expect** → *If not:* what to capture. Steps are numbered 1–104 across phases. Write pass/fail per step in the table at the end. The research questions these steps answer are listed in `docs/PROTOCOL_NOTES.md` ("Open [UNCONFIRMED] Proxy assumptions").
 
-## M0 — Hello app
-1. Sideload the IPA (see SIDELOAD.md). **Expected:** Terpy launches. (Since M2 the hello screen is replaced by onboarding / Home.)
+## What you need
+- iPhone (Bluetooth on, charged), the Proxy charged above 50 % and cold, a few dabs' worth of material, swabs.
+- The IPA `Terpy-1.0.0-unsigned.ipa` (CI artifact `Terpy-unsigned-ipa`, or the v1.0.0 draft release). It must come from the `Unsigned IPA` workflow so it carries the unlock key.
+- Windows PC with Sideloadly, iTunes, iCloud (desktop versions) and the USB cable. See `docs/SIDELOAD.md`.
+- Time: about 60–90 min for phases 0–8 and 10 (plus a 15 min sunset-fade wait in phase 5). Phase 9 runs across one day.
 
-## M3 — Connect, claim, unlock, live dashboard
+## Rules
+- **Force-quit the official Puffco app before you start**, and again any time you open it. It holds the Bluetooth link.
+- **Don't force-quit Terpy** (swipe it away) unless a step says so. Backgrounding and locking are fine.
+- **Stop is always on screen while a cycle runs.** If anything heats when you didn't ask it to, tap Stop, then write down the step number. That is a fail even if everything else works.
+- **On any failure:** note the step number, take a screenshot, then export both logs and send them with the screenshot:
+  - Settings → Advanced → Diagnostics → **Export log** (needs "Show advanced" on; step 16 turns it on)
+  - Settings → Background & Lock Screen → **Export background log**
+- **Checkpoints** (between phases) ask for a diagnostics export even when everything passed. The frame list only holds recent traffic, so export at each one.
 
-**Before you start:** build the IPA with the `Unsigned IPA` workflow (it writes the unlock key from the `PUFFCO_ACCESS_KEY` secret; the log shows `key: 32 hex chars`). Sideload it. Charge the Proxy above 20 %. Have the official Puffco app closed (force-quit it) so it isn't holding the Bluetooth link. Delete and reinstall Terpy if you've run an older build, so onboarding starts fresh.
+---
 
-1. **Bluetooth permission.** Open Terpy → Get started → pick a theme → Bluetooth → **Continue**.
-   **Expected:** iOS asks to allow Bluetooth for Terpy (once). Tap Allow. The "Nearby devices" screen appears with "Scanning for Puffco devices…".
-2. **Scan.** Press the Proxy's button once to wake it, hold it within 1 m.
-   **Expected:** within ~10 s your Proxy appears with its name, "Puffco Proxy" and a signal reading in dBm (−40 to −70 close up). No "Untested on hardware" badge on a Proxy. Nothing that isn't a Puffco appears. _If nothing appears after 30 s: note it (it answers PROTOCOL_NOTES Q1), export diagnostics later from Settings._
-3. **Claim + connect + unlock.** Tap your Proxy.
-   **Expected:** "Connecting" screen → within ~10 s "Connected", then the screen title becomes "Name your device". iOS may first show a **Bluetooth pairing request** — tap Pair. The card shows Model "Puffco Proxy", a Firmware value (letters like `AV`, plus `api x.y`) and "Chamber: Proxy", and the line "Backed up 4 of 4 profile slots and N values."
-   _If it says "Unlock key missing": the IPA was built without the secret — rebuild it. If it says "The device refused Terpy's unlock key": stop and send the diagnostics export._
-4. **Name it.** Change the name (e.g. "Proxy") → **Finish**.
-   **Expected:** Home opens. The status rail shows your name, a green "Connected" badge and the battery %, matching the official app within a few %.
-5. **Live values.** Watch Home for 30 s without touching the device.
-   **Expected:** The dial shows the chamber temperature (room temp ≈ 70–80 °F when cold), phase "Idle", and the profile chip shows the device's active profile name. The 4 quick-preset chips show your device's 4 profile names.
-6. **Live heat values (device button).** Press the Proxy's button to start a heat cycle **on the device** (don't use Terpy's Start for M3).
-   **Expected:** within ~1 s Home shows Preheat and the temperature climbs; then Active with a countdown; then Cooldown and back to Idle. **Stop** is visible while it runs; tapping it stops the cycle within ~1 s.
-7. **Profile switch.** While idle, tap a different quick-preset chip.
-   **Expected:** the chip highlights and the device's light/profile changes to that slot within ~1 s (the only write M3 makes).
-8. **Reconnect (out of range).** Walk away from the Proxy (or put it in another room) until Home shows "Reconnecting…", then come back.
-   **Expected:** the badge counts down "Reconnecting in 1s / 2s / 5s / 15s" and reconnects on its own within ~15 s of being back in range. No heat starts.
-9. **Reconnect (background).** With Terpy connected, lock the phone for 2 minutes, turn the Proxy off/on (or walk out of range and back), then unlock and open Terpy. Do **not** force-quit Terpy.
-   **Expected:** Terpy is connected again within a few seconds of opening (it may already be connected). No heat starts.
-10. **Relaunch.** Swipe Terpy away (force-quit is OK for this one step), reopen it.
-    **Expected:** Home connects to the claimed Proxy automatically (no scan, no onboarding).
-11. **Diagnostics export.** Settings → Advanced → turn on **Show advanced** → Diagnostics.
-    **Expected:** the header shows Source: Device, Link: Connected, Unlock key present: yes, Firmware, Chamber, Time unit, RSSI, session counters; "Connection events" lists the connect/reconnects from steps 3–10; "Latest frames" scrolls with `TX`/`RX` lines. Tap **Export log** → share sheet → Save to Files.
-    **Expected:** a `terpy-diagnostics-….txt` file. Open it: the UNLOCK line reads `<redacted 16 B>` and the SEED reply reads `<redacted …>`. Send this file back — it answers the open protocol questions.
-12. **Demo still works.** Settings → Demo mode on.
-    **Expected:** Home shows "Proxy" with a Demo badge; Start heat runs a simulated cycle (preheat → active → cooldown). Turn Demo off → Terpy reconnects to the real Proxy.
+## Phase 0 — Sideload and launch
 
-## M4 — Heat control, session recording, notifications
+1. **Developer Mode.** iPhone: Settings → Privacy & Security → Developer Mode → On → Restart → **Turn On** + passcode.
+   → Developer Mode is on. *If not:* the option appears after the first sideload attempt (step 2); come back here after it.
+2. **Install.** If an older Terpy is on the phone, delete it first (fresh onboarding). Plug in, unlock, **Trust This Computer**. Sideloadly: drop in the IPA, type your Apple ID, open Advanced options and make sure **"Remove app extensions" is NOT ticked**, leave App Group handling on → **Start** → password/2FA.
+   → Sideloadly says "Done". *If not:* screenshot Sideloadly's log.
+3. **Trust.** iPhone: Settings → General → VPN & Device Management → your Apple ID → **Trust**.
+   → Developer app trusted. *If not:* "Untrusted Developer" on launch means this step didn't take.
+4. **Launch.** Open Terpy.
+   → Welcome screen, no crash. *If not:* screenshot; note whether it closes instantly (send the Sideloadly log).
 
-**Before you start:** sideload an IPA built from this branch (merged). Proxy charged above 20 % and cold (idle for a few minutes). Terpy connected (Home shows "Connected").
+## Phase 1 — Onboarding, claim, unlock, first-connect backup (M3)
 
-1. **Start needs a hold.** On Home, tap **Hold to start** quickly once.
-   **Expected:** nothing heats; a line appears: "Press and hold for a moment to start…".
-2. **Hold to start.** Press and hold **Hold to start** for about a second.
-   **Expected:** the button fills over ~0.7 s, a light haptic, the dial switches to Preheat immediately, and the Proxy starts heating within ~1 s. iOS asks once to allow notifications — tap Allow.
-3. **Live telemetry.** Open the **Heat** tab during the cycle.
-   **Expected:** the graph draws the temperature rising to a dashed target line; phase badge Preheat → Ready → Active; "Elapsed m:ss · Ns left · Boosts 0" updates; a "Ready" toast + success haptic when preheat finishes. Take a draw: the draw meter rises and the puff count goes up; the graph shows a shaded band and a temperature dip.
-4. **Boost.** While Active, tap **Boost** (on a profile whose temp + boost stays ≤ 560 °F, e.g. a 500 °F profile).
-   **Expected:** the target rises by the boost amount, "Boosts 1". On a profile at ≥ ~552 °F the Boost button is disabled and the text says it would pass your 560 °F warn limit.
-5. **Stop.** Tap **Stop**.
-   **Expected:** within ~1 s the dial shows Cooldown and the Proxy stops heating. Start stays locked ("Cooling down…") until it's idle again. In Recent cycles a new row appears: "stopped", with **Not counted** if it ran < 20 s.
-6. **Full cycle + counted.** Hold to start again and let the cycle run to the end without touching Terpy.
-   **Expected:** the cycle ends on its own; Recent cycles shows it as **Counted** with its duration and peak; Home → Today → Dabs goes up by one.
-7. **Device-button cycle.** Press the Proxy's own button to start a cycle.
-   **Expected:** a toast "Cycle started on the device", the Heat screen shows a "Device button" badge, **Stop** is on screen and works. Afterwards the row in Recent cycles has a small hand icon.
-8. **Ready / Done notifications.** Hold to start, then immediately lock the phone (or go to the Home Screen). Don't force-quit Terpy.
-   **Expected:** a "Ready" notification when preheat finishes and a "Cycle done" notification at the end (with duration and peak). If none arrive, export diagnostics and look for "background state watch armed" / "failed".
-9. **History survives relaunch.** Swipe Terpy away and reopen it.
-   **Expected:** Recent cycles on the Heat tab still lists the cycles from steps 5–8.
-10. **Interlocks.** Right after a cycle ends (chamber still hot), look at the start button.
-    **Expected:** it's disabled with "Chamber is still hot (over 480 °F)…" or "Cooling down…", and unlocks by itself once the chamber cools.
-11. **Timers.** Heat tab → Timers: turn on **Reload countdown**, set 1:00. Run a short cycle and stop it.
-    **Expected:** the Reload ring counts down from 1:00; the Session timer shows elapsed time and "N cycles · M counted"; starting a new cycle cancels the reload countdown. Nothing heats on its own when the countdown ends.
-12. **Never starts by itself.** Leave Terpy open on Home for 2 minutes, then background it for 2 minutes, then reopen; also toggle Demo on and off.
-    **Expected:** the Proxy never starts heating unless you held Start or pressed its button.
-13. **Demo.** Settings → Demo mode on → Heat tab.
-    **Expected:** Recent cycles shows 3 sample cycles (Today → Dabs = 3). Hold to start runs a simulated cycle; **Device button** on the Demo card starts one too (hand icon in the list); **Take a draw** moves the draw meter. Turn Demo off: the real history (steps 5–9) is back and the Demo cycles are gone.
+5. **Bluetooth permission.** Get started → pick a theme (all three preview live) → Bluetooth → **Continue** → Allow.
+   → iOS asks once; then "Nearby devices" with "Scanning for Puffco devices…". *If not:* screenshot.
+6. **Scan.** Press the Proxy's button once to wake it, hold it within 1 m.
+   → Within ~10 s it appears with its name, "Puffco Proxy" and −40 to −70 dBm. No "Untested on hardware" badge, no non-Puffco devices. *If not after 30 s:* note it and send diagnostics later (scan filter question).
+7. **Claim, connect, unlock.** Tap your Proxy. If iOS shows a Bluetooth **pairing request**, tap Pair and note that it appeared.
+   → "Connected" within ~10 s, then "Name your device": Model "Puffco Proxy", Firmware letters + `api x.y`, "Chamber: Proxy", "Backed up 4 of 4 profile slots and N values". *If not:* "Unlock key missing" = wrong IPA (rebuild); "refused Terpy's unlock key" = stop here, send diagnostics.
+8. **Name it.** Type a name (e.g. "Proxy") — don't tap Finish yet.
+   → Under the name field there's **Calibrate draw sensor (optional)**. *If not:* screenshot.
+9. **Calibration from onboarding (optional).** Tap **Calibrate draw sensor (optional)**.
+   → A sheet opens the **Faceoff calibration screen** (same as 1v1 → Calibrate). Either calibrate now (step 55's instructions; write down resting level + span) or tap Done. The Proxy never heats. Back on the name screen, tap **Finish** → Home. *If not:* note what opened instead.
+10. **Home.** Finish onboarding.
+    → Home: your device name, green "Connected", battery % within a few % of the official app. *If not:* screenshot.
 
-## M9 — Background, Live Activities, widgets
+## Phase 2 — Live dashboard and reconnect (M3)
 
-Prereqs: install the IPA from `ipa.yml` with Sideloadly (keep extensions), claim the Proxy (M3), and don't force-quit Terpy.
-1. **Settings → Background & Lock Screen:** "Signing" shows "Expires in 6–7 days (date)", and "Widgets" shows "Sharing data".
-2. Turn on **Show Proxy on Lock Screen**. A Live Activity appears on the Lock Screen and in the Dynamic Island showing "Idle · NN% battery".
-3. Add the **Terpy widget** (small and medium) to the Home Screen and the circular/rectangular ones to the Lock Screen. Battery and status appear within about a minute.
-4. **Lock the phone** with Terpy in the background. **Press the device button** to start a cycle. Expected: the Live Activity switches to Preheating, then Ready/Heating, with the temperature and ring moving and the countdown ticking.
-5. While it heats, long-press the **Dynamic Island → Stop**. Expected: the heater stops within ~2 s and the activity shows Cooling down/Idle.
-6. Start another cycle **from Terpy** (Home → Start), background it, and tap **Boost** in the activity once. Expected: Boost ×1.
-7. After the cycles end, unlock and open the **medium widget**: "Last session" shows the profile, peak °F and duration. Settings → "Cycles logged" went up.
-8. Turn the Session toggle **off**, start a cycle from Terpy in the foreground, and go to the Lock Screen. A separate Heat Cycle activity appears and dismisses ~90 s after the cycle ends.
-9. **Control Center:** add "Preheat in Terpy" and tap it. Terpy opens with "Start heat?". Tap **Cancel** first (no heat), then repeat and tap Start (heat starts).
-10. **Siri/Shortcuts:** "Puffco battery in Terpy" answers with the percentage. "Stop heat in Terpy" during a cycle stops it.
-11. **Settings → Export background log** and send it. It should show the background launch/wake lines, `cycle started (background / device button)`, `cycle ended … logged`, and whether a background Live Activity start was refused.
+11. **Live values.** Watch Home for 30 s without touching the Proxy.
+    → Dial shows chamber temperature (≈70–80 °F cold), phase "Idle"; profile chip = the device's active profile; the 4 quick chips = your 4 device profile names. *If not:* screenshot Home.
+12. **Profile switch.** Idle: tap a different quick chip.
+    → Chip highlights; the Proxy's light/profile changes to that slot within ~1 s. *If not:* note whether the device changed at all.
+13. **Reconnect, out of range.** Walk away until Home says "Reconnecting…", then come back.
+    → Badge counts "Reconnecting in 1s / 2s / 5s / 15s" and reconnects by itself within ~15 s of being back. No heat. *If not:* note how long it took.
+14. **Reconnect, background.** Lock the phone 2 min, turn the Proxy off and on, unlock, open Terpy.
+    → Connected again within a few seconds (may already be). No heat. *If not:* export both logs.
+15. **Relaunch (force-quit OK here).** Swipe Terpy away, reopen.
+    → Connects to the claimed Proxy automatically: no scan, no onboarding. *If not:* screenshot.
+16. **Diagnostics.** Settings → Advanced → turn on **Show advanced** → Diagnostics.
+    → Header: Source Device, Link Connected, Unlock key present yes, Firmware, Chamber, **Time unit (write down "learned" or "default")**, RSSI, counters; "Connection events" lists steps 7–15; "Latest frames" shows `TX`/`RX`. **Export log** → Save to Files. In the file, UNLOCK reads `<redacted 16 B>` and the SEED reply `<redacted …>`. *If not:* screenshot the header.
 
-## M6 — Lighting Studio
+**Checkpoint A:** keep the step 16 export (file A).
 
-Before: sideload the build from this branch (or `main` after merge). Proxy charged > 20 %, official app force-quit, Terpy connected (Home shows Connected). Open the **Lights** tab. After the run, Settings → Advanced → Diagnostics → **Export log** and send it.
+## Phase 3 — Heat start/stop/boost, device button, notifications (M4)
 
-1. **Status.** Expected: the card shows the device name, "Proxy lighting", and the lantern/stealth badges match the device (lantern off unless you left it on).
-2. **Lantern on.** Pick the Ember look, tap **Lantern** on. Expected: the Proxy lantern lights in the Ember gradient within ~1 s; the card says "Lantern on · verified on device".
-3. **Lantern off.** Toggle off. Expected: the lantern goes dark.
-4. **Brightness.** Lantern on, drag Brightness to 30 %, then 100 %. Expected: the LEDs dim and brighten; "Brightness 30% · verified on device"; no error.
-5. **Stealth exclusion.** With the lantern on, turn **Stealth** on. Expected: the lantern turns off and the Lantern toggle flips off. Turn the lantern on again: stealth turns off.
-6. **Live preview.** Live preview on, lantern off, idle: tap different palette colors. Expected: the device shows each color briefly (preview), ~0.3 s after each tap.
-7. **Gradient moods.** Mood → Disco, Fade, Spin, Slide, Split, each with Aurora, then **Show on lantern**. Expected: each animates on the device by itself; moving Tempo 0 → 100 % and re-showing speeds it up.
-8. **Looks.** Tap 3–4 looks with the lantern on and Show on lantern. Expected: colors match the strips.
-9. **Particle moods (chunked).** Mood → Lava, then Confetti, Density min and max, Show on lantern. Expected: the device animates; no error. If it errors or shows garbage, note which and send the export (decision 1).
-10. **Sunset fade.** Lantern on at 100 %, choose 15 min, Start. Expected: the line shows "now N%" stepping down every 30 s; after 15 min the lantern is off. Repeat and move Brightness by hand: "Sunset fade cancelled". Repeat and switch the Proxy off (or walk out of range): "stopped: the device disconnected".
-11. **Per-phase lighting.** Heat phases → turn on "Change with the heat phase"; set Preheat = a red still, Ready = green, Active = Disco, Cooldown = violet (pick in the studio, select the phase, **Use studio**). Start a heat cycle from Home. Expected: the device light changes at each phase. Heat behaves exactly as without lighting (no delay to Stop).
-12. **Profile color.** Idle, studio still color, **Use as <profile> color**. Expected: "Profile N color saved · verified on device"; the device shows that color for that profile. During a heat cycle the button is disabled.
-13. **Presets.** Save current as preset "Test", change everything, tap "Test". Expected: colors, brightness and the phase set come back; force-quit and reopen Terpy: "Test" is still listed. Delete it: it's gone.
-14. **Demo mode.** Settings → Demo on, Lights tab: every control works and reports "verified on device" against the virtual Proxy; no real device lights change.
+Proxy cold and idle for a few minutes. Home shows Connected.
 
-## M7 — 1v1 Faceoffs
+17. **Tap doesn't start.** On Home, tap **Hold to start** quickly once.
+    → Nothing heats; "Press and hold for a moment to start…". *If not:* tap Stop; this is a safety fail.
+18. **Hold to start.** Press and hold ~1 s.
+    → Button fills over ~0.7 s, light haptic, dial goes to Preheat at once, Proxy heats within ~1 s. iOS asks once for notifications → Allow. *If not:* if Terpy shows "Didn't take" but the Proxy is heating anyway, note it (start-confirm timeout).
+19. **Live telemetry.** Open the **Heat** tab.
+    → Graph climbs to a dashed target line; Preheat → Ready → Active; "Elapsed m:ss · Ns left · Boosts 0" updates; "Ready" toast + haptic. Take a draw: meter rises, puff count goes up, graph shows a shaded band and a dip. *If not:* note if the draw meter never moves or sits at full.
+20. **Boost.** While Active on a profile ≤ ~500 °F, tap **Boost**.
+    → Target rises by the boost amount (write down the amount and the official app's boost setting for that profile), "Boosts 1". *If not:* note the numbers.
+21. **Stop.** Tap **Stop**.
+    → Within ~1 s Cooldown, Proxy stops. Start shows "Cooling down…". Recent cycles: new row "stopped", **Not counted** if under 20 s. *If not:* note how long the stop took.
+22. **Hot interlock.** Right after, look at the start button.
+    → Disabled with "Chamber is still hot (over 480 °F)…" or "Cooling down…"; unlocks by itself when cool. *If not:* screenshot.
+23. **Full cycle.** Hold to start and leave it to the end, hands off.
+    → Ends by itself; Recent cycles shows **Counted** with duration and peak; Home → Today → Dabs +1. *If not:* screenshot Recent cycles.
+24. **Device-button cycle.** Press the Proxy's button to start. After Ready, tap **Stop** in Terpy.
+    → Toast "Cycle started on the device", "Device button" badge, Stop works within ~1 s; the row has a small hand icon. *If not:* note which part was missing.
+25. **Notifications in background.** Hold to start, then lock the phone right away. Let it run.
+    → "Ready" notification when preheat ends; "Cycle done" at the end with duration and peak. *If not:* export both logs; look for "background state watch armed" / "failed".
+26. **Timers.** Heat tab → Timers → **Reload countdown** on, 1:00. Run a short cycle and stop it.
+    → Reload ring counts down from 1:00; Session timer shows elapsed and "N cycles · M counted"; a new cycle cancels the countdown. Nothing heats when it ends. *If not:* screenshot.
+27. **Never starts by itself.** Leave Terpy open on Home 2 min, background it 2 min, reopen.
+    → The Proxy never heats unless you held Start or pressed its button. *If not:* safety fail, send both logs.
 
-Prereqs: build from this branch merged, Proxy charged and claimed (M3), official Puffco app closed.
+**Checkpoint B:** Diagnostics → Export log (file B: start/stop/boost frames and state values for idle, preheat, active, fade, cooldown).
 
-1. **Disclaimer:** open 1v1. The parody disclaimer shows once; tap **Got it**. Relaunch the app → it doesn't come back.
-2. **Calibrate:** 1v1 → Calibrate draw sensor → Start. Don't draw for 4 s, then take three normal pulls with the device idle (no heat). Expect "Calibrated" and a resting level + span. **Write down both numbers.** Confirm the device never heated.
-3. **Roster:** 1v1 → Quick Faceoff. Tier 1 (Martha Stewart, Seth Rogen) open; Tier 2+ locked with "Beat every Tier 1 bot"; Final Boss locked. Open a bot: stats, signature, preferred preset.
-4. **Full best-of-3, Your Rules:** pick Seth Rogen → Start. Pre-round shows his intro line, Your Rules selected, your profile. Tap **Ready** → 3-2-1 with three haptic taps and a success buzz. Live screen says "Start the heat" — **Terpy must not heat on its own; wait 10 s to confirm.** Press the device button (round 1) — the live screen picks it up, "Preheating", then "Window open" with a tap when the chamber reaches temperature; the bot's meter/ghost curve start then. Take 2–3 steady pulls; one deliberately hard pull > 1 s should buzz a warning and show "too hard". Let the cycle finish. Round result: breakdown, bot line, scores. **Next round** → round 2: start heat with the live screen's **Start heat** button instead. Round 3 if needed (tap **Stop** once mid-cycle on a third cycle to confirm Stop works, then **End round**). Match result: rating change (rated only if each round ran ≥ 20 s and reached 450 °F), rank, unlocks if you won, Rematch/Done.
-5. **Bot's Rules:** Quick vs Martha Stewart → Bot's Rules → **Load Flavor on profile N…** → confirm dialog shows your profile → Flavor 455 °F / 50 s → Load. Check on the device (or Home after the next cycle) that the slot's temp changed. Play one round, quit, and in the lobby tap **Restore** → the old temp/time come back.
-6. **Steady Hand** and **Precision:** one round each; the result note shows the mode score.
-7. **Daily:** the lobby row names today's bot; play it; relaunch → same bot/rules today.
-8. **Ghost:** after a counted best-of-3, Ghost unlocks; race it (unrated).
-9. **Trophies / names:** Trophy shelf shows any beaten bot. Roster names → rename a bot, toggle parody aliases → names change in the roster and pre-round card.
-10. **Persistence:** force-quit and relaunch: rating, record, trophies, renames, calibration date persist.
-11. **Disconnect:** mid-round, switch the Proxy off. Live screen shows "Waiting for the device…"; after ~15 s the round resolves with what was captured. No crash.
-12. **Demo:** Settings → Demo mode on. Play a round using **Start heat** + **Hold to draw (Demo)**. Scores appear; nothing touches the real Proxy.
+## Phase 4 — Profiles, presets, device slots, ramps (M5)
 
-Send: the calibration numbers, a screenshot of one round breakdown, and the diagnostics export if anything misbehaves.
+Proxy cold. Settings → Device shows "First-connect backup on file".
 
-## M8 — Stats, Settings, Care, Advanced, Backup/Restore, About
+28. **Presets.** Home → Profiles → Presets.
+    → 8 presets. Max Vapor shows **Clamped** with "Ramp: … → …"; Warm Q-tip shows "Device minimum (350 °F)" and a Care badge. *If not:* screenshot.
+29. **Library basics.** Presets → Balanced → **Add to library**. Long-press it → Duplicate, Rename (type 20 characters), Favorite.
+    → "Balanced 2" appears; the name is cut to ≤ 16 bytes; star shows; Favorites filter and search "bal" work. *If not:* screenshot.
+30. **Delete + Undo.** Long-press a profile → Delete → **Undo** within 8 s.
+    → It returns in the same place. *If not:* screenshot.
+31. **Edit + ramp.** Open "Balanced 2" → **Ramp through the cycle** on, drag the last point up, the first down, add a point. Save.
+    → Points snap to 5 °F / whole seconds with a tick; nothing above 560 °F or below 350 °F; row shows **Terpy-enhanced**. *If not:* screenshot the editor.
+32. **Never-exceed clamp.** Note your current never-exceed, set Settings → never-exceed to **540 °F**. Reopen "Balanced 2" and try to drag temperature and ramp points higher.
+    → Nothing goes above 540 °F (warn limit drops to ≤ 540 too). Set never-exceed back afterwards. *If not:* note the highest value it accepted.
+33. **Write to a slot.** Profiles → Device slots → drag "Balanced 2" onto **slot 4** → review → **Write N changes**.
+    → Review lists old → new; "Written and verified." + buzz; slot 4 card shows "From your library: Balanced 2"; the Proxy's slot 4 has the new name/temp. *If not:* screenshot the review (mismatch / rollback offer).
+34. **Write interlock.** Start a cycle, open Device slots → Write to slot.
+    → "A cycle is running. Stop it first." and the button is disabled. Tap Stop. *If not:* safety fail.
+35. **Ramp follows the slot.** Select slot 4 on the device, start with the **device button**. Watch the Heat tab.
+    → Ramp card "Running"; after Ready the target line follows your curve; "N writes · path live" (write down the path name shown). At the end: "Last: Balanced 2 — Finished with the cycle". Terpy never starts heat. *If not:* note whether the curve ran early by about the preheat length.
+36. **Stop ramp.** Start slot 4 from Terpy (hold) → after Ready tap **Stop ramp**.
+    → Cycle keeps running at the device's own target; card says "Stopped by you". *If not:* screenshot.
+37. **Ramp interrupted.** Start slot 4, after Ready turn the phone's Bluetooth off (Control Center) for 30 s, then on.
+    → Device finishes its base cycle; after reconnect the Heat card shows ⚠ "Ramp interrupted (link lost)". *If not:* export diagnostics.
+38. **Home quick edit.** Home → long-press the dial → move temp/time → **Review and save to slot N** → write.
+    → Review shows only temp/time; Home chip shows the new values. *If not:* note whether the review sheet appeared at all.
+39. **Slot set.** Profiles → Slot sets → New → assign two slots → Save → **Write set**.
+    → One review with both slots; one write; both verified. *If not:* screenshot.
+40. **Reset ramp learning.** Settings → **Reset ramp learning** → confirm.
+    → Confirms ramp memory is cleared; profiles and device slots are unchanged. *If not:* note if the row is missing.
+41. **Export / import.** Profiles → ⊕ → Export library → Files. Delete one profile; ⊕ → Import JSON… → the file.
+    → "Imported N profiles · …"; name clashes get a "2" suffix; nothing overwritten. *If not:* screenshot.
+42. **Restore originals.** Device slots → **Review restore…** → Write.
+    → Diff shows your changes going back; afterwards all 4 slots match the first-connect backup. *If not:* screenshot; note any "Not restored" fields.
 
-Prereqs: IPA from `ipa.yml`, Proxy claimed (M3), a few real cycles logged (M4).
+**Checkpoint C:** export diagnostics (file C: slot write/verify, "governor …" and "ramp interrupted" lines).
 
-1. **Settings** opens; every row navigates; Demo on/off still works.
-2. **Stats:** counts match Home's Today; charts render for 7/30/90/365; tap a session → curve with draws/boosts; odometer shows device lifetime dabs next to Terpy's count. Export each CSV/JSON to Files and open them.
-3. **Device settings:** note which rows appear (send the list + a diagnostics export if any expected row is missing). Change charge limit 80 → 90 → back; low-battery warning; stealth on/off (check LEDs during a cycle). Each shows a green "saved".
-4. **Clock:** Sync now → drift reads "In sync". Fault log lists entries with sensible dates.
-5. **Rename** to a 16-byte name, reconnect, check the name persists; try an emoji name and check the "saved as" preview.
-6. **Trip reset** → trip 0; lifetime unchanged.
-7. **Warn cap:** set warn to 520 °F, start a 510 °F profile, Boost should refuse with the reason.
-8. **Power:** Battery LED sweep (lights show battery), Sleep (device sleeps; wake with the button; Terpy reconnects), Power off (device off). Each needs the confirm.
-9. **Restore original profiles** after changing a slot in the official app: slots return; a `before-restore-*.json` exists (Diagnostics export lists backups).
-10. **Forget pairings** (last, optional): device forgets bonds; forget the Puffco in iOS Bluetooth; claim again.
-11. **Care:** set reminder 2 dabs/1 day → after 2 cycles the ring is due; "I cleaned it" resets. Add a chamber part, log Cleaned/Replaced. Battery chart fills after ~1 h connected.
-12. **Warm Q-tip:** Begin → start a low cycle yourself (device button) → "Swab now" with a haptic after it ends → Done swabbing logs it. Confirm Terpy never started heat.
-13. **Notifications:** turn Ready off/Cycle done on, background Terpy, run a cycle → only "Cycle done". Battery low at the device's level (if convenient). Daily challenge on → pending at 10:00.
-14. **Advanced:** Show advanced → Path browser → read `/p/bat/soc`, watch it; write stealth `01` then `00`. Toggle Unsafe writes, type TERPY → raw console: readShort `/p/sys/fw/ver`. Try writeShort to `/p/app/mc` → refused. Restart Terpy → Unsafe writes is off again.
-15. **Backup → delete app → reinstall → restore:** Data & privacy → Back up now → save to Files (or set an auto-backup folder and Back up to folder). Delete Terpy, reinstall the IPA, claim the Proxy again, Data & privacy → Choose a backup file → preview shows sessions/care/settings to add → Replace → sessions, care log, caps and notification choices are back; restart Terpy → 1v1 rating/trophies and lighting presets are back; Device settings → Restore original profiles is offered (first-connect backup restored).
-16. **Reset app data:** type RESET → history/care/settings gone, device still claimed.
+## Phase 5 — Lighting (M6)
 
-## M5 — Profiles, presets, device slots, ramps
+Open the **Lights** tab.
 
-**Before you start:** sideload an IPA from this branch (merged). Proxy charged, cold, connected (Home shows Connected). Have the M3 first-connect backup (Settings → Device shows "First-connect backup on file").
+43. **Status.** → Card shows the device name, "Proxy lighting", lantern/stealth badges match the device. *If not:* screenshot.
+44. **Lantern.** Pick Ember, Lantern on, then off.
+    → Lights in the Ember gradient within ~1 s, "Lantern on · verified on device"; then dark. *If not:* note whether the toggle shows the wrong state at connect.
+45. **Brightness.** Lantern on, Brightness 30 %, then 100 %.
+    → LEDs dim and brighten; "Brightness 30% · verified on device". *If not:* note mismatch text.
+46. **Stealth exclusion.** Lantern on → Stealth on; then Lantern on again.
+    → Stealth turns the lantern off (toggle flips); lantern on turns stealth off. *If not:* screenshot.
+47. **Live preview.** Live preview on, lantern off, idle: tap palette colors.
+    → The device shows each color ~0.3 s after each tap. *If not:* note if nothing shows (CBOR vs RGBT).
+48. **Gradient moods + looks.** Mood → Disco, Fade, Spin, Slide, Split with Aurora → **Show on lantern**; Tempo 0 → 100 % and re-show; then 3–4 looks.
+    → Each animates on the device by itself; tempo speeds it up; colors match the strips. *If not:* note which mood.
+49. **Particle moods (chunked).** Lava, then Confetti, Density min and max → Show on lantern.
+    → Device animates, no error. *If not:* note which mood and the error text ("too big…" or an errno).
+50. **Per-phase lighting.** Heat phases → "Change with the heat phase" on; Preheat = red still, Ready = green, Active = Disco, Cooldown = violet (**Use studio** each). Start a cycle from Home.
+    → Light changes at each phase; Stop responds as fast as without lighting. *If not:* note whether colors show with the lantern off.
+51. **Profile color.** Idle, still color → **Use as <profile> color**.
+    → "Profile N color saved · verified on device"; the device shows it for that profile; disabled during a cycle. *If not:* screenshot.
+52. **Presets.** Save current as "Test", change everything, tap "Test".
+    → Colors, brightness and phase set come back. Leave "Test" saved (checked again at step 80). *If not:* screenshot.
+53. **Sunset fade (15 min, keep Terpy open).** Lantern on at 100 %, 15 min, Start.
+    → "now N%" steps down every 30 s; after 15 min the lantern is off. Then start again and move Brightness: "Sunset fade cancelled". Start again and switch the Proxy off: "stopped: the device disconnected". *If not:* note the time it stopped.
 
-1. **Presets clamp.** Home → Profiles → Presets.
-   **Expected:** 8 presets. Max Vapor shows **Clamped** with a "Ramp: … → …" line (its 590 °F end held to your 560 °F warn limit). Warm Q-tip shows "Device minimum (350 °F)" and a Care badge.
-2. **Library basics.** Presets → Balanced → **Add to library**; back to Profiles. Long-press it → Duplicate, Rename (type 20 characters), Favorite.
-   **Expected:** "Balanced 2" appears; the rename keeps ≤ 16 bytes; the star shows; Favorites chip filters to it; search "bal" finds both.
-3. **Delete + undo.** Long-press a profile → Delete → tap **Undo** in the banner within 8 s.
-   **Expected:** it comes back in the same position. Force-quit and relaunch: the library is still there.
-4. **Edit + ramp.** Open "Balanced 2" → turn on **Ramp through the cycle**, drag the last point up and the first down, add a point.
-   **Expected:** points snap to 5 °F / whole seconds with a light tick; nothing goes above 560 °F or below 350 °F; the preview line updates. Save → the row shows **Terpy-enhanced**.
-5. **Write to a slot (diff → confirm → verify).** Profiles → Device slots → drag "Balanced 2" onto **slot 4** (or Write to slot → pick it).
-   **Expected:** the review lists old → new for name/temp/time (and boost if changed). Tap **Write N changes**: a progress line, then "Written and verified." with a success buzz. Slot 4's card shows the new values and "From your library: Balanced 2" + Terpy-enhanced. The Proxy's own slot 4 shows the new name/temp.
-6. **Interlock.** Start a cycle, open Device slots → Write to slot.
-   **Expected:** the review shows "A cycle is running. Stop it first." and the write button is disabled.
-7. **Ramp follows the slot (device button).** Select slot 4 on the device; press the **device button** to start.
-   **Expected:** Heat tab → ramp card "Running", then the target line on the graph moves along your curve after Ready; "N writes · path live". Terpy never starts heat on its own. When the cycle ends: "Last: Balanced 2 — Finished with the cycle".
-8. **Stop ramp.** Start slot 4 again from Terpy (hold to start) → after Ready tap **Stop ramp**.
-   **Expected:** the cycle keeps running at the device's own target; card says "Stopped by you".
-9. **Ramp interrupted.** Start slot 4, wait for Ready, then switch Bluetooth off on the phone (or walk out of range).
-   **Expected:** the device finishes its base cycle. After reconnecting, the Heat card shows ⚠ "Ramp interrupted (link lost)". Diagnostics export contains "ramp interrupted".
-10. **Home quick edit.** Home → long-press the dial → move temp/time (haptic detents) → **Review and save to slot N**.
-    **Expected:** the review sheet appears with only temp/time changes; after writing, the Home chip shows the new values; if the slot is bound, the library profile shows them too.
-11. **Slot set.** Profiles → Slot sets → New → assign two slots → Save → **Write set**.
-    **Expected:** one review with both slots' changes; one write; both verified.
-12. **Restore originals.** Device slots → **Review restore…** → Write.
-    **Expected:** the diff shows your changes going back to the factory/first-connect values; after writing, all 4 slots match the first-connect backup (names and temps as before M5 testing).
-13. **Export / import.** Profiles → ⊕ → Export library → save to Files. Delete one profile; ⊕ → Import JSON… → pick the file.
-    **Expected:** "Imported N profiles · …" — copies arrive with "2"-suffixed names where names clash; nothing overwrites existing profiles.
-14. **Demo.** Settings → Demo mode on → repeat 5, 7 (Demo card → Device button) and 12.
-    **Expected:** same behaviour against the virtual Proxy; the real device is untouched.
+**Checkpoint D:** export diagnostics (file D: lighting frames, particle chunks).
 
-Send: the diagnostics export after steps 5, 7 and 9 (ramp log lines + slot write/verify lines), and a screenshot of any review sheet that shows a mismatch.
+## Phase 6 — 1v1 Faceoffs (M7)
 
-## M10 (to be written)
-- Start / stop / boost a heat cycle from Terpy.
-- Write a profile and read it back.
-- Lighting; Live Activity; notifications; a faceoff round.
+54. **Disclaimer.** Open 1v1.
+    → Parody disclaimer once → **Got it**. *If not:* screenshot.
+55. **Calibrate.** 1v1 → Calibrate draw sensor → Start. No draw for 4 s, then three normal pulls, device idle (no heat). Skip if done at step 9 and you have the numbers.
+    → "Calibrated" with resting level + span. **Write down both numbers.** The device never heated. *If not:* note whether the meter moved at all.
+56. **Roster.** Quick Faceoff.
+    → Tier 1 (Martha Stewart, Seth Rogen) open; Tier 2+ locked "Beat every Tier 1 bot"; Final Boss locked; a bot card shows stats, signature, preferred preset. *If not:* screenshot.
+57. **Round 1 (Your Rules).** Seth Rogen → Start → **Ready** → 3-2-1 (three haptic taps + buzz). On "Start the heat" wait 10 s, then press the **device button**. Take 2–3 steady pulls and one hard pull over 1 s.
+    → No heat during the 10 s wait; live screen shows Preheating → "Window open" with a tap; bot meter starts; hard pull buzzes "too hard". *If not:* if the window never opens, note "preheat cap" (state mapping).
+58. **Faceoff Live Activity.** On the round-result screen, lock the phone.
+    → Lock Screen shows the Faceoff activity: round 1 of 3, both scores, status, the bot's line, last Rip Score. Unlock. *If not:* export the background log ("live activity: faceoff refused").
+59. **Rounds 2–3.** **Next round** → start heat with the live screen's **Start heat**. In round 3 (if any) tap **Stop** mid-cycle, then **End round**.
+    → Breakdown, bot line, scores each round; Stop works; match result shows rating change (rated only if each round ran ≥ 20 s and reached 450 °F), rank, Rematch/Done. Activity ends ~2 min later. *If not:* screenshot the result.
+60. **Rip Score wiring.** Stats → open a cycle from that match. Then add Terpy's **medium** Home Screen widget and **rectangular** Lock Screen widget.
+    → Session detail shows that cycle's Rip Score; the widgets show it (medium: last session + Rip Score + rank; rectangular: last Rip Score) within ~1 min. *If not:* screenshot both.
+61. **Bot's Rules.** Quick vs Martha Stewart → Bot's Rules → **Load Flavor on profile N…** → confirm shows your profile → Flavor 455 °F / 50 s → Load. Play one round, quit, lobby → **Restore**.
+    → Slot temp changes on the device; Restore puts the old temp/time back. *If not:* note if only temperature changed (time unit unknown).
+62. **Steady Hand and Precision.** One round each.
+    → Result note shows the mode score. *If not:* screenshot.
+63. **Daily.** Lobby row names today's bot; play it.
+    → Plays; same bot/rules after a relaunch today (checked at step 80). *If not:* screenshot.
+64. **Ghost.** After a counted best-of-3, race the Ghost.
+    → Unlocked; race is unrated. *If not:* note whether any best-of-3 counted.
+65. **Trophies and names.** Trophy shelf; Roster names → rename a bot, toggle parody aliases.
+    → Beaten bots on the shelf; names change in roster and pre-round card. *If not:* screenshot.
+66. **Disconnect mid-round.** Start a round, switch the Proxy off.
+    → "Waiting for the device…", then after ~15 s the round resolves with what was captured. No crash. *If not:* export diagnostics.
+
+**Checkpoint E:** export diagnostics (file E). Send the calibration numbers and one round breakdown screenshot.
+
+## Phase 7 — Stats, Settings, Care, Advanced, Backup/Restore (M8)
+
+67. **Settings.** Open every row.
+    → Each navigates back and forth without errors. *If not:* note the row.
+68. **Stats.** Counts vs Home's Today; 7/30/90/365; tap a session; odometer; export each CSV/JSON to Files.
+    → Counts match; charts render; curve shows draws/boosts; odometer shows device lifetime dabs next to Terpy's count; files open. *If not:* screenshot.
+69. **Device settings.** List the rows shown. Charge limit 80 → 90 → back; low-battery warning; stealth on/off.
+    → Each shows a green "saved"; stealth shows on the LEDs in a cycle. *If not:* send the row list (missing rows = failed reads, e.g. the "AV"-gated light setting).
+70. **Clock and faults.** Sync now; open the fault log.
+    → Drift "In sync"; fault entries with sensible dates. *If not:* screenshot the log (one entry or garbage = cursor protocol needed).
+71. **Rename.** Rename to a 16-byte name, reconnect; then an emoji name.
+    → Name persists; the "saved as" preview shows how the emoji is stored. *If not:* note "didn't keep the new value" (padding).
+72. **Trip reset.** → Trip 0; lifetime unchanged. *If not:* screenshot.
+73. **Warn cap.** Warn 520 °F; start a 510 °F profile; tap Boost. Then a profile ≥ ~552 °F with warn 560.
+    → Boost refuses with the reason in both cases. Set warn back to 560 °F. *If not:* safety fail.
+74. **Power.** Battery LED sweep, Sleep, Power off (each needs a confirm).
+    → Lights show battery; device sleeps (wake with the button, Terpy reconnects); device turns off. *If not:* note which.
+75. **Restore original profiles.** Open the official app, change one slot's temp, **force-quit it**. Terpy: Device settings → Restore original profiles.
+    → Slots return; diagnostics lists a `before-restore-*.json` backup. *If not:* note any "Not restored" fields.
+76. **Care.** Reminder 2 dabs / 1 day; run 2 cycles; "I cleaned it". Add a chamber part, log Cleaned/Replaced.
+    → Ring due after 2 cycles, resets on "I cleaned it"; log entries appear; battery chart fills after ~1 h connected. *If not:* screenshot.
+77. **Warm Q-tip.** Begin → start a low cycle yourself (device button).
+    → "Swab now" + haptic after it ends; Done swabbing logs it. Terpy never started heat. *If not:* safety fail if it heated.
+78. **Notifications.** Ready off, Cycle done on; background Terpy; run a cycle.
+    → Only "Cycle done" arrives. Daily challenge on → pending for 10:00. *If not:* note what arrived.
+79. **Advanced.** Path browser: read `/p/bat/soc`, watch it; write stealth `01` then `00`. Unsafe writes → type TERPY → console: readShort `/p/sys/fw/ver`; try writeShort `/p/app/mc`. Scroll the full path list.
+    → Reads/writes work; `/p/app/mc` write is refused; **no `/p/app/facr`, `/p/htr/tun/…` or `/p/htn/…` path appears anywhere** and no mode 10 is offered. *If not:* safety fail, screenshot.
+80. **Relaunch persistence (force-quit OK here).** Swipe Terpy away, reopen.
+    → Heat history, profile library, lighting preset "Test", 1v1 rating/record/trophies/renames/calibration date and today's Daily all still there; the disclaimer doesn't return; Unsafe writes is off. Delete preset "Test". *If not:* list what was lost.
+81. **Demo sweep.** Settings → Demo mode on. Home; Heat (hold to start, Demo **Device button**, **Take a draw**); Profiles (write slot 4); Lights (any control); 1v1 (one round with Start heat + Hold to draw). Demo off.
+    → Demo badge; 3 sample cycles; everything reports success against the virtual Proxy; the real Proxy never changes. Demo off → real history back, reconnects. *If not:* note the screen.
+82. **Back up.** Data & privacy → **Back up now** → Files.
+    → A backup file saved. *If not:* screenshot.
+83. **Reinstall.** Delete Terpy. Repeat steps 2–3 (Sideloadly), open Terpy, claim the Proxy again (steps 5–10, skip calibration).
+    → Onboarding and claim work again. *If not:* note the step.
+84. **Restore.** Data & privacy → Choose a backup file → preview → **Replace**. Open the Profiles tab right away; then force-quit and reopen once.
+    → Sessions, care log, caps, notification choices back; **Profiles tab shows the library profiles, presets and slot sets without a restart**; after the restart 1v1 rating/trophies and lighting presets are back; Device settings offers Restore original profiles. *If not:* list what's missing.
+
+**Checkpoint F:** export diagnostics (file F).
+
+## Phase 8 — Background, Live Activities, widgets, Shortcuts, Control (M9)
+
+85. **Background settings.** Settings → Background & Lock Screen. Turn **Show Proxy on Lock Screen** off for now.
+    → "Signing: Expires in 6–7 days (date)"; "Widgets: Sharing data". *If not:* "App Group missing" = Sideloadly stripped or renamed the group; screenshot Sideloadly options.
+86. **Heat Live Activity from the app.** Home → hold to start → swipe up to the Home Screen.
+    → A Heat Cycle activity is in the Dynamic Island within ~2 s of Start. Long-press it → **Stop**: heater stops within ~2 s. *If not:* export the background log.
+87. **Heat Live Activity from the device button.** Terpy open in the foreground, press the device button; then go to the Lock Screen and let it finish.
+    → Activity appears too; it dismisses ~90 s after the cycle ends. *If not:* export the background log.
+88. **Session activity.** Turn **Show Proxy on Lock Screen** on.
+    → Lock Screen and Dynamic Island show "Idle · NN% battery". *If not:* check iOS Settings → Terpy → Live Activities is on; screenshot.
+89. **Widgets.** Add the small Home Screen widget and the circular Lock Screen widget (re-add medium/rectangular if the reinstall removed them).
+    → Battery and status within ~1 min. *If not:* screenshot (placeholder = no snapshot/App Group).
+90. **Locked device-button cycle.** Lock the phone, Terpy in the background. Press the device button; watch the Lock Screen for the whole cycle.
+    → Session activity goes Preheating → Ready/Heating; temperature and ring move; countdown ticks; it keeps updating to the end. *If not:* note the minute it froze; export the background log.
+91. **Stop from the Dynamic Island.** Start another device-button cycle, unlock to the Home Screen, long-press the Dynamic Island → **Stop**.
+    → Heater stops within ~2 s; activity shows Cooling down/Idle. *If not:* export the background log.
+92. **Boost from the activity.** Start from Terpy, go to the Home Screen, tap **Boost** in the activity once (after Ready).
+    → "Boost ×1"; target rises. Stop the cycle. *If not:* export the background log.
+93. **Widgets after cycles.** Look at the medium widget; Settings → "Cycles logged".
+    → "Last session" shows profile, peak °F, duration; Cycles logged went up. *If not:* screenshot.
+94. **Control Center Preheat.** Add "Preheat in Terpy" to Control Center; tap it.
+    → Terpy opens with "Start heat?". **Cancel** → nothing heats (wait 10 s). Repeat → **Start** → heat starts. Stop it. *If not:* safety fail if it heated before the tap.
+95. **Siri / Shortcuts.** "Puffco battery in Terpy"; start a cycle and say "Stop heat in Terpy"; run the Preheat shortcut.
+    → Battery % answered; Stop stops the cycle; Preheat opens Terpy and asks to confirm, heat only after the tap. *If not:* note the phrase.
+96. **No heat-starting Shortcuts.** Open the Shortcuts app → Terpy's actions.
+    → Only **Stop heat**, **Puffco battery** and **Preheat in Terpy** are offered ("Start Flavor" / "Start a faceoff" were deliberately not built in v1.0.0). *If not:* screenshot the list.
+97. **Logs.** Export the background log and diagnostics.
+    → Background log shows background launch/wake lines, `cycle started (deviceButton, background)`, `cycle ended … logged`, and whether a background Live Activity start was refused. *If not:* send it anyway.
+
+## Phase 9 — Battery over a day
+
+98. **Morning.** Charge the phone, leave Terpy in the background (not force-quit), Session activity on. Write down time, iPhone %, Proxy %.
+    → (Record only.)
+99. **Evening.** Use the Proxy normally during the day. In the evening write down time, iPhone %, Proxy %, and Terpy's share in iPhone Settings → Battery.
+    → Terpy is not near the top of the battery list; all the day's cycles are in Recent cycles. *If not:* export the background log (frequent wake-ups point to WATCH pushing every period).
+
+## Phase 10 — Accessibility spot-check
+
+100. **VoiceOver dial.** Turn VoiceOver on. On Home, focus the dial; swipe up, then down.
+     → Each swipe changes the target by 5 °F and reads the new value; nothing heats. Turn VoiceOver off. *If not:* note what it read.
+101. **Largest Dynamic Type.** Settings → Accessibility → Display & Text Size → Larger Text → largest. Check Home and Stats.
+     → No clipped or overlapping text; everything reachable by scrolling. Reset the size. *If not:* screenshot.
+102. **Reduce Motion.** Settings → Accessibility → Motion → Reduce Motion on. Use Home, run a 1v1 countdown.
+     → Animations become fades or stop; everything still works. Turn it off. *If not:* screenshot.
+
+## Wrap-up (optional, destructive, do last)
+
+103. **Reset app data.** Data & privacy → Reset → type RESET.
+     → History, care and settings gone; device still claimed. *If not:* screenshot.
+104. **Forget pairings.** Device settings → Forget pairings; then iOS Settings → Bluetooth → forget the Puffco; claim again in Terpy.
+     → Device forgets bonds; claim works again. *If not:* export diagnostics.
+
+---
+
+## What to send back
+- [ ] Diagnostics exports A–F and the step 97 pair (diagnostics + background log)
+- [ ] Any extra exports + screenshots from failed steps, each named with the step number
+- [ ] Step 7: did a pairing prompt appear? Step 16: time unit "learned" or "default"
+- [ ] Step 20: boost amount seen vs the official app's setting
+- [ ] Step 35: ramp path name shown, and whether the curve ran early
+- [ ] Step 55: calibration resting level + span; one round breakdown screenshot (step 59)
+- [ ] Step 69: list of device-setting rows shown
+- [ ] Step 98–99: battery numbers
+- [ ] The pass/fail table below
+
+## Pass/fail table
+
+| Step | Pass / Fail | Note |
+|---|---|---|
+| 1–4 Sideload | | |
+| 5–10 Onboarding / claim | | |
+| 11–16 Dashboard / reconnect | | |
+| 17–27 Heat | | |
+| 28–42 Profiles / ramps | | |
+| 43–53 Lighting | | |
+| 54–66 Faceoff | | |
+| 67–84 Stats / Settings / Backup | | |
+| 85–97 Background / Live Activities | | |
+| 98–99 Battery | | |
+| 100–102 Accessibility | | |
+| 103–104 Wrap-up | | |
+| Failed step numbers | | |

@@ -74,9 +74,11 @@ struct WarmQtipView: View {
         case .haptic:
             EmptyView()
         case .finished(let s):
-            Text(s).font(theme.type.callout).foregroundStyle(p.success)
+            Label(s, systemImage: "checkmark.circle.fill")   // icon + text, not color alone
+                .font(theme.type.callout).foregroundStyle(p.success)
         case .aborted(let s):
-            Text(s).font(theme.type.callout).foregroundStyle(p.danger)
+            Label(s, systemImage: "exclamationmark.triangle.fill")
+                .font(theme.type.callout).foregroundStyle(p.danger)
         }
     }
 

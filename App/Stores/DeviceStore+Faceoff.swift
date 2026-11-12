@@ -14,6 +14,15 @@ extension DeviceStore {
         return FaceoffHeatState.from(dashboard.heatPhase)
     }
 
+    /// The draw value the dashboard poll read within `maxAge` seconds (the poll runs at 5 Hz while
+    /// heating), else one direct read. Live rounds use this, so they add no BLE traffic while heating.
+    func faceoffDraw(maxAge: Double = 0.45) async -> Double? {
+        if link.isConnected, let raw = latestDrawRaw, let at = latestDrawAt, Date().timeIntervalSince(at) <= maxAge {
+            return raw
+        }
+        return await readFaceoffDraw()
+    }
+
     /// One raw draw-sensor read (`/p/app/led/dif`, decoded ÷4096), or nil if it failed.
     func readFaceoffDraw() async -> Double? {
         guard let session, link.isConnected else { return nil }
@@ -43,7 +52,8 @@ extension DeviceStore {
         }
         let slot = activeProfileID
         let limits = HeatLimits()
-        try await session.setProfileTemperature(slot: slot, fahrenheit: limits.clamp(tempF))
+        let capped = min(limits.clamp(tempF), max(limits.minF, heat.neverExceedF))   // never-exceed (M8)
+        try await session.setProfileTemperature(slot: slot, fahrenheit: capped)
         if timeUnit != nil {
             try await session.setProfileTime(slot: slot, seconds: min(max(seconds, 10), 120))
         }

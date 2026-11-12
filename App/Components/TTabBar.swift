@@ -45,6 +45,8 @@ struct TTabBar: View {
         }
         .padding(6)
         .themedSurface(theme.surface == .sticker ? .control : .capsule, stickerShadow: theme.palette.accent2)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isTabBar)   // VoiceOver announces "tab, n of 5"
         .padding(.horizontal, 14)
         .padding(.bottom, 4)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // tab bar stays compact, like the system one

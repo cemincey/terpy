@@ -5,6 +5,8 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @State private var confirmRampReset = false
+    @State private var rampResetDone = false
 
     var body: some View {
         let p = theme.palette
@@ -81,6 +83,23 @@ struct SettingsView: View {
                                 accessibilityID: "settings.notifications") { NotificationSettingsView() }
                 SettingsLinkRow(title: "Data & privacy", detail: "Backup, restore, export, reset", systemImage: "externaldrive",
                                 accessibilityID: "settings.data") { DataPrivacyView() }
+                // M5 ramp governor memory (per device). Doesn't touch profiles, slots or the device.
+                TButton(rampResetDone ? "Ramp learning reset" : "Reset ramp learning",
+                        systemImage: rampResetDone ? "checkmark" : "arrow.uturn.backward") {
+                    confirmRampReset = true
+                }
+                .disabled(rampResetDone)
+                .accessibilityHint("Forgets how ramps have been adjusting to this device. Profiles stay as they are.")
+                .accessibilityIdentifier("settings.resetRampLearning")
+                .confirmationDialog("Reset ramp learning?", isPresented: $confirmRampReset, titleVisibility: .visible) {
+                    Button("Reset", role: .destructive) {
+                        ProfilesHub.ramps(for: model).resetMemory()
+                        rampResetDone = true
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Ramps start learning this device's response again from the next cycle. Profiles and slots aren't changed.")
+                }
             }
 
             BackgroundSettingsSection()   // M9: signing expiry, Lock Screen activity, widgets, background log

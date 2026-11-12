@@ -4,39 +4,8 @@ import TerpyKit
 
 // Named `AppBackupStore` because M3's `BackupStore` (first-connect device backups) already exists.
 
-/// Profiles, user presets and slot sets until M5's app persistence lands: one JSON file, so
-/// backups round-trip them today. M5 integration should point `AppDataStore` at its own store.
-struct LibraryFileContents: Codable, Equatable {
-    var profiles: [Profile] = []
-    var presets: [Preset] = []
-    var slotSets: [SlotSet] = []
-
-    init() {}
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        profiles = (try? c.decodeIfPresent([Profile].self, forKey: .profiles)) ?? []
-        presets = (try? c.decodeIfPresent([Preset].self, forKey: .presets)) ?? []
-        slotSets = (try? c.decodeIfPresent([SlotSet].self, forKey: .slotSets)) ?? []
-    }
-
-    static var url: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Terpy/Library.json")
-    }
-
-    static func load() -> LibraryFileContents {
-        guard let d = try? Data(contentsOf: url) else { return LibraryFileContents() }
-        return (try? BackupCodec.makeDecoder().decode(LibraryFileContents.self, from: d)) ?? LibraryFileContents()
-    }
-
-    func save() throws {
-        try FileManager.default.createDirectory(at: Self.url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try BackupCodec.makeEncoder().encode(self).write(to: Self.url, options: .atomic)
-    }
-}
-
 /// The app's `TerpyDataStore` (M8-core's repository protocols) over the real stores:
+/// profiles/presets/slot sets → M5's `ProfileArchive` (`Profiles.store`, M10 wiring),
 /// sessions → M4's cycle store (adapter), lighting presets → M6's persistence, faceoff → M7's
 /// archive, care → `CareStore`, settings → `SettingsStore`, device slot backups → M3's
 /// first-connect files. Faceoff and lighting writes land on disk; those screens pick them up on
@@ -45,7 +14,8 @@ struct LibraryFileContents: Codable, Equatable {
 final class AppDataStore: TerpyDataStore {
     private let model: AppModel
     private let cycles: CycleSessionRepository
-    private var library = LibraryFileContents.load()
+    /// M5's one profiles store; the live `ProfileStore` is reloaded after a restore.
+    private var library: ProfileArchive { ProfilesHub.store(for: model).archive }
     private lazy var lighting = LightingPersistence(inMemory: model.screenshotMode)
     private(set) var touchedOnDiskOnly = false
 
@@ -54,18 +24,16 @@ final class AppDataStore: TerpyDataStore {
         cycles = CycleSessionRepository(store: model.device.sessions)
     }
 
-    private func saveLibrary() throws { try library.save() }
-
-    // Profiles / presets / slot sets
-    func allProfiles() async throws -> [Profile] { library.profiles }
-    func saveProfile(_ p: Profile) async throws { upsert(p, &library.profiles); try saveLibrary() }
-    func deleteProfile(id: String) async throws { library.profiles.removeAll { $0.id == id }; try saveLibrary() }
-    func allUserPresets() async throws -> [Preset] { library.presets }
-    func saveUserPreset(_ p: Preset) async throws { upsert(p, &library.presets); try saveLibrary() }
-    func deleteUserPreset(id: String) async throws { library.presets.removeAll { $0.id == id }; try saveLibrary() }
-    func allSlotSets() async throws -> [SlotSet] { library.slotSets }
-    func saveSlotSet(_ s: SlotSet) async throws { upsert(s, &library.slotSets); try saveLibrary() }
-    func deleteSlotSet(id: String) async throws { library.slotSets.removeAll { $0.id == id }; try saveLibrary() }
+    // Profiles / presets / slot sets (M5's ProfileArchive)
+    func allProfiles() async throws -> [Profile] { try await library.allProfiles() }
+    func saveProfile(_ p: Profile) async throws { try await library.saveProfile(p) }
+    func deleteProfile(id: String) async throws { try await library.deleteProfile(id: id) }
+    func allUserPresets() async throws -> [Preset] { try await library.allUserPresets() }
+    func saveUserPreset(_ p: Preset) async throws { try await library.saveUserPreset(p) }
+    func deleteUserPreset(id: String) async throws { try await library.deleteUserPreset(id: id) }
+    func allSlotSets() async throws -> [SlotSet] { try await library.allSlotSets() }
+    func saveSlotSet(_ s: SlotSet) async throws { try await library.saveSlotSet(s) }
+    func deleteSlotSet(id: String) async throws { try await library.deleteSlotSet(id: id) }
 
     // Lighting presets (M6)
     func allLightingPresets() async throws -> [LightingPreset] { lighting.presets() }
@@ -161,10 +129,6 @@ final class AppDataStore: TerpyDataStore {
         }
         return DeviceBackup(deviceID: s.deviceID, capturedAt: s.capturedAt, info: DeviceInfo(name: s.deviceName),
                             values: values, missing: [:], possiblyTruncated: [])
-    }
-
-    private func upsert<T: Identifiable>(_ x: T, _ a: inout [T]) where T.ID == String {
-        if let i = a.firstIndex(where: { $0.id == x.id }) { a[i] = x } else { a.append(x) }
     }
 }
 
@@ -343,6 +307,7 @@ final class AppBackupStore {
             let applied = try await BackupService.restore(incoming, into: store, mode: mode, now: Date())
             model.device.sessions.reload()
             M8Hub.stats(model).reload()
+            ProfilesHub.store(for: model).reload()   // M5 library shows restored profiles at once
             restartNeeded = restartNeeded || store.touchedOnDiskOnly
             pending = nil
             previews = [:]
@@ -357,7 +322,7 @@ final class AppBackupStore {
 
     static let resetWord = "RESET"
 
-    /// Deletes history, care, settings, faceoff progress, lighting presets and the library file.
+    /// Deletes history, care, settings, faceoff progress, lighting presets and the profile library.
     /// Keeps the claimed device and its first-connect slot backups (the only way back to factory slots).
     func resetAppData(typed: String) async {
         guard typed.trimmingCharacters(in: .whitespaces) == Self.resetWord else {
@@ -376,7 +341,11 @@ final class AppBackupStore {
         for k in [FaceoffArchive.Key.rating, .progress, .peaks, .ghost, .history] { archive.remove(k) }
         let lighting = LightingPersistence(inMemory: model.screenshotMode)
         for p in lighting.presets() { try? lighting.deletePreset(id: p.id) }
-        try? FileManager.default.removeItem(at: LibraryFileContents.url)
+        let profiles = ProfilesHub.store(for: model)
+        for p in (try? await profiles.archive.allProfiles()) ?? [] { try? await profiles.archive.deleteProfile(id: p.id) }
+        for p in (try? await profiles.archive.allUserPresets()) ?? [] { try? await profiles.archive.deleteUserPreset(id: p.id) }
+        for s in (try? await profiles.archive.allSlotSets()) ?? [] { try? await profiles.archive.deleteSlotSet(id: s.id) }
+        profiles.reload()
         defaults.removeObject(forKey: Key.last)
         lastBackupAt = nil
         M8Hub.stats(model).reload()

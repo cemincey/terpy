@@ -1,6 +1,6 @@
 import Foundation
 
-/// Proof that a heat start came from a direct user action (§12.1). Bots, ramps, schedules,
+/// Proof that a heat start came from a direct user action (Â§12.1). Bots, ramps, schedules,
 /// reconnects and background events must never construct one.
 public struct UserHeatRequest: Sendable, Equatable {
     public enum Source: String, Sendable { case tap, confirmedShortcut }
@@ -23,13 +23,13 @@ public enum StopOutcome: Sendable, Equatable {
 }
 
 /// One device connection. All I/O goes through a single serialized request queue: one
-/// request in flight, FIFO within a priority lane, the high lane (Stop) ahead of normal (§5.3).
+/// request in flight, FIFO within a priority lane, the high lane (Stop) ahead of normal (Â§5.3).
 public actor DeviceSession {
 
     public enum Priority: Sendable { case high, normal }
 
     public struct Config: Sendable {
-        /// Per-request timeout (§5.3: 2 s; the device's own reply budget is 3 s, §6.3).
+        /// Per-request timeout (Â§5.3: 2 s; the device's own reply budget is 3 s, Â§6.3).
         public var requestTimeoutS: Double = 2
         /// Extra attempts for idempotent reads only. Writes and heat commands never auto-retry.
         public var readRetries: Int = 2
@@ -107,9 +107,9 @@ public actor DeviceSession {
     public var isConnected: Bool { connected }
     public var queuedCount: Int { highWaiters.count + normalWaiters.count }
 
-    // MARK: - Connect + auth (§6.9)
+    // MARK: - Connect + auth (Â§6.9)
 
-    /// GATT connect (retries) → discover → read version (ignored) → subscribe → settle.
+    /// GATT connect (retries) â†’ discover â†’ read version (ignored) â†’ subscribe â†’ settle.
     public func connect() async throws {
         var lastError: Error = TerpyError.transport("connect failed")
         var linked = false
@@ -135,12 +135,12 @@ public actor DeviceSession {
         log.log(.info, "connected")
     }
 
-    /// SEED → token → UNLOCK (§6.5). The key is never logged.
+    /// SEED â†’ token â†’ UNLOCK (Â§6.5). The key is never logged.
     public func unlock(key: AccessKey) async throws {
-        let seed = try await request(.seed, context: "seed")
+        let seed = try await dispatch(.seed, context: "seed")
         guard let token = PuffcoAuth.token(key: key, seed: seed) else { throw TerpyError.auth("seed shorter than 16 bytes") }
         do {
-            _ = try await request(.unlock, token, priority: .high, context: "unlock")
+            _ = try await dispatch(.unlock, token, priority: .high, context: "unlock")
         } catch TerpyError.protocolError(let code, _) {
             throw TerpyError.auth("device rejected the token: \(DeviceStatus(code: code).meaning)")
         }
@@ -171,7 +171,7 @@ public actor DeviceSession {
     }
 
     public func negotiateLimits() async throws -> DeviceLimits {
-        let b = try await request(.limits, context: "limits")
+        let b = try await dispatch(.limits, context: "limits")
         guard let l = DeviceLimits.decode(b) else { throw TerpyError.protocolError(code: 71, context: "limits") }
         return l
     }
@@ -200,8 +200,18 @@ public actor DeviceSession {
         else { busy = false }
     }
 
-    /// Send one command and await its reply data. Idempotent reads retry on timeout (≤ `readRetries`).
+    /// Send one command from OUTSIDE the session (the Advanced console's raw frames). Guarded (M10
+    /// hardening): only reads/stats/open/close/limits and offset-0 WriteShort frames that pass
+    /// `SafetyPolicy.validateRawFrame` â€” no auth, handle writes, watches, prunes, mode writes or
+    /// hard-blocked paths, so nothing can bypass the safety floor through a raw frame.
     public func request(_ op: Opcode, _ payload: [UInt8] = [], priority: Priority = .normal, context: String) async throws -> [UInt8] {
+        try policy.validateRawFrame(op, payload, timeUnit: formats.timeUnit)
+        return try await dispatch(op, payload, priority: priority, context: context)
+    }
+
+    /// Send one command and await its reply data. Idempotent reads retry on timeout (â‰¤ `readRetries`).
+    /// Unguarded: only the session's own typed, already-validated APIs call this.
+    func dispatch(_ op: Opcode, _ payload: [UInt8] = [], priority: Priority = .normal, context: String) async throws -> [UInt8] {
         let attempts = op.isIdempotent ? 1 + max(0, config.readRetries) : 1
         var lastError: Error = TerpyError.timeout(context)
         for attempt in 0..<attempts {
@@ -252,7 +262,7 @@ public actor DeviceSession {
             try await transport.write(bytes, to: .command, withResponse: preferWriteWithResponse)
         } catch {
             guard !preferWriteWithResponse else { fail(seq: s, error: error); return }
-            // Fall back to write-with-response (§6.1) and remember it for this link.
+            // Fall back to write-with-response (Â§6.1) and remember it for this link.
             preferWriteWithResponse = true
             do { try await transport.write(bytes, to: .command, withResponse: true) } catch { fail(seq: s, error: error) }
         }
@@ -306,7 +316,7 @@ public actor DeviceSession {
             }
             if case .pruned(let handles) = f.body { for h in handles { watchedPaths.removeValue(forKey: h) } }
             let ack = Payload.ack([(f.seq, f.opcode)])
-            Task { _ = try? await self.request(.ack, ack, context: "ack") }
+            Task { _ = try? await self.dispatch(.ack, ack, context: "ack") }
 
         case .notification:
             break
@@ -330,11 +340,11 @@ public actor DeviceSession {
     // MARK: - Path I/O
 
     public func readShort(_ path: String, maxLength: UInt16 = 64, priority: Priority = .normal) async throws -> [UInt8] {
-        try await request(.readShort, Payload.readShort(path: path, maxLength: maxLength), priority: priority, context: "read \(path)")
+        try await dispatch(.readShort, Payload.readShort(path: path, maxLength: maxLength), priority: priority, context: "read \(path)")
     }
 
     /// Guarded write. Hard-blocked paths, raw mode writes and out-of-limit temps/times throw
-    /// `.unsafeWrite` / `.outOfRange` before anything is queued (§12.1).
+    /// `.unsafeWrite` / `.outOfRange` before anything is queued (Â§12.1).
     public func writeShort(_ path: String, _ value: [UInt8], flags: WriteFlags? = nil, priority: Priority = .normal) async throws {
         try policy.validateWrite(path: path, value: value, timeUnit: formats.timeUnit)
         try await rawWrite(path, value, flags: flags, priority: priority)
@@ -342,7 +352,7 @@ public actor DeviceSession {
 
     private func rawWrite(_ path: String, _ value: [UInt8], flags: WriteFlags?, priority: Priority) async throws {
         let f = flags ?? ((Paths.spec(for: path)?.truncateOnWrite ?? false) ? .truncate : [])
-        _ = try await request(.writeShort, Payload.writeShort(path: path, value: value, flags: f), priority: priority, context: "write \(path)")
+        _ = try await dispatch(.writeShort, Payload.writeShort(path: path, value: value, flags: f), priority: priority, context: "write \(path)")
     }
 
     private func sendMode(_ cmd: ModeCommand, priority: Priority) async throws {
@@ -364,19 +374,19 @@ public actor DeviceSession {
     /// OPEN + WATCH a path; updates arrive on `watchUpdates`.
     @discardableResult
     public func watch(_ path: String, size: UInt16, periodMs: UInt16 = 250) async throws -> UInt16 {
-        let h = try await request(.open, Payload.open(path: path), context: "open \(path)")
+        let h = try await dispatch(.open, Payload.open(path: path), context: "open \(path)")
         guard let handle = LE.u16(h) else { throw TerpyError.protocolError(code: 71, context: "open \(path)") }
         guard let p = Payload.watch(handle: handle, periodMs: periodMs, size: size) else {
             throw TerpyError.outOfRange("watch size \(size) > 255")
         }
-        _ = try await request(.watch, p, context: "watch \(path)")
+        _ = try await dispatch(.watch, p, context: "watch \(path)")
         watchedPaths[handle] = path
         return handle
     }
 
     public func unwatch(handle: UInt16) async throws {
-        _ = try await request(.unwatch, Payload.handle(handle), context: "unwatch")
-        _ = try await request(.close, Payload.handle(handle), context: "close")
+        _ = try await dispatch(.unwatch, Payload.handle(handle), context: "unwatch")
+        _ = try await dispatch(.close, Payload.handle(handle), context: "close")
         watchedPaths.removeValue(forKey: handle)
     }
 
@@ -388,7 +398,7 @@ public actor DeviceSession {
         return OperatingState(raw: raw)
     }
 
-    /// Chamber temperature °C (falls back to `/p/htr/temp` if the app path is missing).
+    /// Chamber temperature Â°C (falls back to `/p/htr/temp` if the app path is missing).
     public func readChamberTempC() async throws -> Double? {
         var b: [UInt8]
         do { b = try await readShort(Paths.temp, maxLength: 4) }
@@ -423,7 +433,7 @@ public actor DeviceSession {
         ValueCodec.dual(try await readShort(Paths.drawSensor, maxLength: 4), scale: 4096, plausible: -0.5...8)?.value
     }
 
-    /// Vote the time unit from the 4 slot times (§6.8) and cache it.
+    /// Vote the time unit from the 4 slot times (Â§6.8) and cache it.
     @discardableResult
     public func learnTimeUnit(isProxy: Bool = false) async throws -> TimeUnit? {
         var slots: [[UInt8]] = []
@@ -433,7 +443,7 @@ public actor DeviceSession {
         return unit
     }
 
-    /// Pick value encodings after unlock (§6.6/§6.8). Current Lorax firmware uses float32 seconds
+    /// Pick value encodings after unlock (Â§6.6/Â§6.8). Current Lorax firmware uses float32 seconds
     /// (report 02; the owner's Proxy is on the latest firmware, 2026-11-11), so that is the default
     /// for a Lorax device; the slot vote still runs first and wins when it is decisive.
     /// Returns the unit in use and whether it came from the vote (`learned`) or the firmware default.
@@ -449,9 +459,9 @@ public actor DeviceSession {
         return (nil, false)
     }
 
-    // MARK: - Telemetry → state machine
+    // MARK: - Telemetry â†’ state machine
 
-    /// One read-loop tick (§6.9): state, temp, target (optional), draw, elapsed, total.
+    /// One read-loop tick (Â§6.9): state, temp, target (optional), draw, elapsed, total.
     /// Feeds the state machine and performs any emergency stop it asks for.
     public func poll(includeTarget: Bool = true, includeBattery: Bool = false) async throws -> (TelemetrySample, [HeatEvent]) {
         var s = TelemetrySample(time: clock.now)
@@ -477,7 +487,7 @@ public actor DeviceSession {
         return events
     }
 
-    // MARK: - Heat control (§6.9, §12.1)
+    // MARK: - Heat control (Â§6.9, Â§12.1)
 
     /// Start a heat cycle. Requires a `UserHeatRequest`; checks the interlocks; writes `[7]` once
     /// (never retried). Throws `.interlock` with a plain reason if refused.
@@ -504,7 +514,7 @@ public actor DeviceSession {
     }
 
     /// Boost: only while heating, and only if target + the active slot's boost delta stays within
-    /// max and, when given, the user's warn limit (§6.9). Returns the resulting target °F.
+    /// max and, when given, the user's warn limit (Â§6.9). Returns the resulting target Â°F.
     @discardableResult
     public func boost(warnLimitF: Double? = nil) async throws -> Double {
         guard let state = machine.lastState, state.isHeating else { throw TerpyError.interlock("boost works only while heating") }
@@ -515,13 +525,13 @@ public actor DeviceSession {
         let resultF = Temperature.cToF(target) + deltaC * 9 / 5
         let ceiling = min(policy.limits.maxF, warnLimitF.map { $0.isFinite ? $0 : policy.limits.maxF } ?? policy.limits.maxF)
         guard resultF <= ceiling else {
-            throw TerpyError.interlock("boost would reach \(Int(resultF)) °F, over \(Int(ceiling)) °F")
+            throw TerpyError.interlock("boost would reach \(Int(resultF)) Â°F, over \(Int(ceiling)) Â°F")
         }
         try await sendMode(.boost, priority: .high)
         return resultF
     }
 
-    /// The active slot's boost temperature delta in °F (nil if unreadable). For the Boost button's hint.
+    /// The active slot's boost temperature delta in Â°F (nil if unreadable). For the Boost button's hint.
     public func readBoostDeltaF() async -> Double? {
         guard let slot = try? await readShort(Paths.activeProfile, maxLength: 1).first,
               let b = try? await readShort(Paths.profile(min(Int(slot), 3), .btmp), maxLength: 4),
@@ -534,13 +544,13 @@ public actor DeviceSession {
 
     // MARK: - Verified writes
 
-    /// Running-session target (no flash write): clamp → encode in the detected format → write → read back.
+    /// Running-session target (no flash write): clamp â†’ encode in the detected format â†’ write â†’ read back.
     public func setLiveTarget(fahrenheit: Double) async throws {
         let f = try policy.clampTemperatureF(fahrenheit)
         try await writeVerifiedTemp(path: Paths.live(.temp), celsius: Temperature.fToC(f))
     }
 
-    /// Profile slot temperature (interlocked: not heating, chamber ≤ 480 °F).
+    /// Profile slot temperature (interlocked: not heating, chamber â‰¤ 480 Â°F).
     public func setProfileTemperature(slot: Int, fahrenheit: Double) async throws {
         guard (0..<Paths.slotCount).contains(slot) else { throw TerpyError.outOfRange("slot \(slot)") }
         try Interlocks.checkProfileWrite(state: machine.lastState, lastTempC: machine.lastTempC)
@@ -548,7 +558,7 @@ public actor DeviceSession {
         try await writeVerifiedTemp(path: Paths.profile(slot, .temp), celsius: Temperature.fToC(f))
     }
 
-    /// Profile slot duration — only in the proven time unit (§6.6).
+    /// Profile slot duration â€” only in the proven time unit (Â§6.6).
     public func setProfileTime(slot: Int, seconds: Double) async throws {
         guard (0..<Paths.slotCount).contains(slot) else { throw TerpyError.outOfRange("slot \(slot)") }
         try Interlocks.checkProfileWrite(state: machine.lastState, lastTempC: machine.lastTempC)

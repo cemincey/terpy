@@ -72,6 +72,8 @@ final class HeatStore {
     var hapticsOn = true
     /// The user's "warn above" cap (§7.10, default 560 °F; Settings wiring is M8). Boost may not pass it.
     var warnLimitF = HeatControlRules.defaultWarnLimitF
+    /// The owner's never-exceed cap (Settings → Device, ≤ 590 °F). Profile limits (M5) and the dial clamp to it.
+    var neverExceedF = ProfileLimits.absoluteMaxF
     /// Off in screenshot mode.
     var notificationsEnabled = true
     /// M8 Settings → Notifications: which kinds may post ("Heater stopped" always stays on).
@@ -235,7 +237,7 @@ final class HeatStore {
     }
 
     private func finish(_ r: RecordedCycle) {
-        sessions.save(r)
+        let r = sessions.save(r)   // as stored (carries a faceoff Rip Score when one was pending)
         lastFinished = r
         cycleStartedAt = nil
         multiDab.noteCycleEnded(at: Self.timerNow(r.endedAt), counted: r.counted)

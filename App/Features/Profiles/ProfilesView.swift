@@ -38,7 +38,11 @@ struct ProfilesView: View {
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("profileSearch")
                 if !store.query.isEmpty {
-                    Button { store.query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(p.textSecondary) }
+                    Button { store.query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(p.textSecondary)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
                         .buttonStyle(.plain).accessibilityLabel("Clear search")
                 }
             }
@@ -103,7 +107,7 @@ struct ProfilesView: View {
                 .accessibilityAction(named: "Duplicate") { store.duplicate(profile.id) }
             }
         }
-        .animation(.snappy, value: store.notice)
+        .animation(theme.spring, value: store.notice)   // honors Reduce Motion
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {

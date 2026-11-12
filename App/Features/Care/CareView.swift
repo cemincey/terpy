@@ -122,12 +122,16 @@ struct CleaningCard: View {
 struct PartRow: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicType
     var part: TrackedPart
 
     var body: some View {
         let p = theme.palette
         let care = M8Hub.care(model)
         let dabs = care.dabCount
+        let ax = dynamicType.isAccessibilitySize
+        // Two chips + delete clip side by side at accessibility sizes; stack them there.
+        let actions = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(part.label).font(theme.type.body.weight(.semibold)).foregroundStyle(p.textPrimary)
@@ -137,10 +141,10 @@ struct PartRow: View {
             Text("\(part.dabsSinceInstall(currentDabCount: dabs)) dabs since installed · \(part.dabsSinceCleaning(currentDabCount: dabs)) since cleaned"
                  + (part.replaceAfterDabs.map { " · replace after \($0)" } ?? ""))
                 .font(theme.type.caption).foregroundStyle(p.textSecondary)
-            HStack {
+            actions {
                 TButton("Cleaned", systemImage: "drop", kind: .chip) { care.log(.cleaned, partID: part.id) }
                 TButton("Replaced", systemImage: "arrow.triangle.2.circlepath", kind: .chip) { care.log(.partReplaced, partID: part.id) }
-                Spacer()
+                if !ax { Spacer() }
                 Button(role: .destructive) { care.removePart(id: part.id) } label: {
                     Image(systemName: "trash").foregroundStyle(p.danger).frame(width: 44, height: 44)
                 }
@@ -320,7 +324,7 @@ struct TroubleshootingCard: View {
                     Link(destination: url) {
                         Label(link.title, systemImage: "arrow.up.right.square")
                             .font(theme.type.body).foregroundStyle(p.accentText)
-                            .frame(minHeight: 40, alignment: .leading)
+                            .frame(minHeight: 44, alignment: .leading)
                     }
                 }
             }

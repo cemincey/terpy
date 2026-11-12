@@ -16,7 +16,7 @@ public enum CycleHistoryMapping {
         return Int(id.dropFirst(5))
     }
 
-    /// Cycle → history record. `ripScore` comes from the app row (M7 fills it), not the cycle.
+    /// Cycle → history record. `ripScore` overrides the cycle's own score when given.
     public static func record(_ c: RecordedCycle, ripScore: Double? = nil) -> SessionHistoryRecord {
         let source: SessionHistoryRecord.Source
         switch c.source {
@@ -35,7 +35,7 @@ public enum CycleHistoryMapping {
             profileID: slotID(c.profile.slot), profileName: c.profile.name,
             targetTempF: c.targetTempF ?? c.profile.tempF ?? c.peakTempF, peakTempF: c.peakTempF,
             averageTempF: c.averageTempF, boostCount: c.boostCount, drawCount: c.drawCount,
-            ripScore: ripScore, isCare: isCare, batteryStartPercent: c.batteryStartPct,
+            ripScore: ripScore ?? c.ripScore, isCare: isCare, batteryStartPercent: c.batteryStartPct,
             batteryEndPercent: c.batteryEndPct, notes: endNote(c), telemetry: points)
     }
 
@@ -58,7 +58,7 @@ public enum CycleHistoryMapping {
             targetTempF: s.targetTempF, peakTempF: s.peakTempF, averageTempF: s.averageTempF,
             boostOffsetsS: Array(repeating: 0, count: s.boostCount), drawCount: s.drawCount,
             batteryStartPct: s.batteryStartPercent, batteryEndPct: s.batteryEndPercent, isDemo: isDemo,
-            telemetry: TelemetryBlob.encodeData(pts))
+            telemetry: TelemetryBlob.encodeData(pts), ripScore: s.ripScore)
     }
 
     static let notePrefix = "end: "

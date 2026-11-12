@@ -6,6 +6,7 @@ import TerpyKit
 struct HeatView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicType
     @State private var editSlot = false
 
     var body: some View {
@@ -13,15 +14,25 @@ struct HeatView: View {
         let dev = model.device
         let heat = dev.heat
         let celsius = model.units == .celsius
+        let ax = dynamicType.isAccessibilitySize
+        // At accessibility sizes, side-by-side rows stack so nothing clips (§8.1).
+        let statusRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                           : AnyLayout(HStackLayout(spacing: 18))
+        let badgeRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                          : AnyLayout(HStackLayout(spacing: 6))
+        let buttonRow = ax ? AnyLayout(VStackLayout(spacing: 12))
+                           : AnyLayout(HStackLayout(spacing: 12))
+        let linkRow = ax ? AnyLayout(VStackLayout(spacing: 10))
+                         : AnyLayout(HStackLayout(spacing: 10))
         TScreen(id: "heat", title: "Heat", subtitle: "Cycle, timers and history") {
             // Live status.
             TCard {
-                HStack(spacing: 18) {
+                statusRow {
                     TGauge(value: dev.progress, label: dev.phase == .preheat ? "Preheat" : "Cycle",
                            valueText: dev.phase.isRunning ? "\(dev.timeRemaining)s" : "--",
                            tint: dev.activeProfile.color, size: 76)
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) {
+                        badgeRow {
                             TBadge(dev.phase.label, systemImage: dev.phase.isRunning ? "flame.fill" : "moon.zzz.fill",
                                    tone: dev.phase.isRunning ? .accent : .neutral)
                             if heat.pendingIntent != nil { ProgressView().controlSize(.small) }
@@ -32,11 +43,12 @@ struct HeatView: View {
                         Text("\(temp(dev.heaterF)) now · \(temp(dev.targetF)) target")
                             .font(theme.type.numeralsSmall)
                             .foregroundStyle(p.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Text(timingLine)
                             .font(theme.type.caption)
                             .foregroundStyle(p.textSecondary)
                     }
-                    Spacer(minLength: 0)
+                    if !ax { Spacer(minLength: 0) }
                 }
                 if model.deviceAvailable {
                     HeatGraph(points: heat.livePoints.isEmpty ? (heat.lastFinished?.points ?? []) : heat.livePoints,
@@ -53,7 +65,7 @@ struct HeatView: View {
                     Text("Demo device").font(theme.type.headline).foregroundStyle(p.textPrimary)
                     Text("Try the virtual Proxy's own controls: a device-button cycle is recorded like any other.")
                         .font(theme.type.callout).foregroundStyle(p.textSecondary)
-                    HStack(spacing: 12) {
+                    buttonRow {
                         TButton("Device button", systemImage: "hand.point.up.left.fill", fullWidth: true) { dev.demoPressDeviceButton() }
                         TButton("Take a draw", systemImage: "wind", fullWidth: true) { dev.demoTakeDraw() }
                             .disabled(!dev.phase.isRunning)
@@ -74,11 +86,13 @@ struct HeatView: View {
                     .foregroundStyle(p.textSecondary)
             }
 
-            HStack(spacing: 10) {
+            linkRow {
                 TButton("Edit slot", systemImage: "slider.horizontal.3", fullWidth: true) { editSlot = true }
                     .disabled(!model.deviceAvailable || dev.phase.isRunning)
                 NavigationLink { ProfilesView() } label: {
-                    Label("Profiles", systemImage: "books.vertical").frame(maxWidth: .infinity)
+                    Label("Profiles", systemImage: "books.vertical")
+                        .lineLimit(ax ? 3 : 1)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(TButtonStyle(kind: .secondary))
             }

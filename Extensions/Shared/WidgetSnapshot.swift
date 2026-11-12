@@ -26,7 +26,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var batteryPct: Int?
     var charging: Bool
     var lastSession: LastSession?
-    /// Latest Rip Score (M7 fills this; until then a Demo stand-in).
+    /// Latest Rip Score (from the last scored faceoff cycle; Demo shows its best score).
     var lastRipScore: Int?
     /// Faceoff rank name and rating (M7 fills these).
     var rankName: String?

@@ -31,7 +31,7 @@ final class CycleEntity {
     var batteryEndPct: Double?
     var isDemo: Bool
     @Attribute(.externalStorage) var telemetry: Data
-    /// Filled by M7 integration (Rip Score); nil until then.
+    /// Faceoff Rip Score of this cycle (M7 → M10 wiring); nil when it wasn't a scored round.
     var ripScore: Double?
 
     init(_ r: RecordedCycle) {
@@ -57,7 +57,7 @@ final class CycleEntity {
         batteryEndPct = r.batteryEndPct
         isDemo = r.isDemo
         telemetry = r.telemetry
-        ripScore = nil
+        ripScore = r.ripScore
     }
 
     /// Back to the TerpyKit value. The quality gate is re-derived from duration and peak.
@@ -71,7 +71,8 @@ final class CycleEntity {
                                                    timeS: profileTimeS, colorHex: profileColorHex.map { UInt32(truncatingIfNeeded: $0) }),
             targetTempF: targetTempF, peakTempF: peakTempF, averageTempF: averageTempF,
             boostOffsetsS: boostOffsetsS, drawCount: drawCount,
-            batteryStartPct: batteryStartPct, batteryEndPct: batteryEndPct, isDemo: isDemo, telemetry: telemetry)
+            batteryStartPct: batteryStartPct, batteryEndPct: batteryEndPct, isDemo: isDemo, telemetry: telemetry,
+            ripScore: ripScore)
     }
 }
 

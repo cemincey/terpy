@@ -46,6 +46,10 @@ final class DeviceStore {
     private(set) var activeProfileID = 1
     private(set) var signalRSSI: Int?
     var bestRipScore = 0
+    /// Raw draw-sensor value from the last poll tick (`/p/app/led/dif` ÷ 4096) and when it was read.
+    /// Published for Faceoffs (M10) so a live round needs no extra BLE reads. Not observed (5 Hz churn).
+    @ObservationIgnored private(set) var latestDrawRaw: Double?
+    @ObservationIgnored private(set) var latestDrawAt: Date?
     var faceoffWins = 0
     var faceoffLosses = 0
 
@@ -373,6 +377,7 @@ final class DeviceStore {
             if vitals { lastVitals = Date() }
             let hp = await session.machine.phase
             dashboard.apply(sample, phase: hp, events: events)
+            if let raw = sample.draw { latestDrawRaw = raw; latestDrawAt = Date() }
             heat.ingest(sample, events: events, dashboard: dashboard,
                         context: CycleContext(profile: profileSnapshot, now: Date(),
                                               batteryPct: dashboard.batteryPct, isDemo: isDemo),
@@ -665,7 +670,8 @@ final class DeviceStore {
     /// Demo only (see `canEditProfiles`): clamp, show, then write to the virtual device (debounced).
     func setActiveProfileTemp(_ f: Double) {
         guard canEditProfiles, let i = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
-        let clamped = min(max(f, Self.tempRangeF.lowerBound), Self.tempRangeF.upperBound)
+        let upper = min(Self.tempRangeF.upperBound, heat.neverExceedF)   // owner's never-exceed cap (M8)
+        let clamped = min(max(f, Self.tempRangeF.lowerBound), max(Self.tempRangeF.lowerBound, upper))
         profiles[i].tempF = Int((clamped / 5).rounded() * 5)
         let slot = activeProfileID
         let value = Double(profiles[i].tempF)

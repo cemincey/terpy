@@ -37,8 +37,15 @@ extension SlotField {
 
 extension ProfileLimits {
     /// The limits M5 clamps against, from M1's session policy plus the user's warn limit (M4/M8).
-    public static func device(policy: SafetyPolicy = SafetyPolicy(), warnTempF: Double) -> ProfileLimits {
-        ProfileLimits(minTempF: policy.limits.minF, maxTempF: policy.limits.maxF, warnTempF: warnTempF,
+    /// - Parameter neverExceedF: the owner's never-exceed cap (Settings, ≤ 590 °F, M8); lowers the
+    ///   maximum every profile, preset and ramp is clamped to. Never raises it above the device limit.
+    public static func device(policy: SafetyPolicy = SafetyPolicy(), warnTempF: Double,
+                              neverExceedF: Double? = nil) -> ProfileLimits {
+        let deviceMax = policy.limits.maxF
+        let cap = neverExceedF.flatMap { $0.isFinite ? $0 : nil } ?? deviceMax
+        let maxF = Swift.max(policy.limits.minF, Swift.min(deviceMax, cap))
+        let warnF = warnTempF.isFinite ? Swift.min(warnTempF, maxF) : maxF
+        return ProfileLimits(minTempF: policy.limits.minF, maxTempF: maxF, warnTempF: warnF,
                       minTimeS: policy.minTimeS, maxTimeS: policy.maxTimeS,
                       maxBoostTempF: policy.maxBoostDeltaF, maxBoostTimeS: policy.maxBoostTimeS)
     }

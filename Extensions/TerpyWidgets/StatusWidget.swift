@@ -105,10 +105,14 @@ private struct SmallView: View {
                 Text(snap.batteryPct.map { "\($0)" } ?? "—")
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 Text("%").font(.headline).foregroundStyle(.white.opacity(0.7))
                 Image(systemName: WidgetStyle.batterySymbol(snap.batteryPct, charging: snap.charging))
                     .foregroundStyle(WidgetStyle.battery(snap.batteryPct))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(WidgetSpoken.battery(snap.batteryPct, charging: snap.charging))
             Text(snap.statusText)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(snap.connected ? WidgetStyle.good : .white.opacity(0.7))
@@ -134,6 +138,7 @@ private struct MediumView: View {
                 if let s = snap.lastSession {
                     HStack(spacing: 6) {
                         Circle().fill(Color(terpyHex: s.colorHex)).frame(width: 10, height: 10)
+                            .accessibilityHidden(true)
                         Text(s.profileName).font(.headline).lineLimit(1)
                     }
                     Text("\(s.peakF)°F · \(s.durationS)s").font(.subheadline).foregroundStyle(.white.opacity(0.8))
@@ -157,6 +162,9 @@ private struct MediumView: View {
                 Text(snap.lastRipScore.map { "\($0)" } ?? "—")
                     .font(.system(size: 34, weight: .heavy, design: .rounded))
                     .foregroundStyle(WidgetStyle.ember)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .accessibilityLabel(snap.lastRipScore.map { "Last Rip Score \($0)" } ?? "No Rip Score yet")
                 Text(snap.rankName ?? "Unranked").font(.caption.weight(.semibold)).lineLimit(1)
                 if let r = snap.rating { Text("\(r)").font(.caption2).foregroundStyle(.white.opacity(0.6)) }
                 if snap.todayCycles > 0 {
@@ -181,6 +189,15 @@ private struct CircularView: View {
         }
         .gaugeStyle(.accessoryCircular)
         .widgetAccentable()
+        .accessibilityLabel(WidgetSpoken.battery(snap.batteryPct, charging: snap.charging))
+    }
+}
+
+/// VoiceOver strings shared by the widget views.
+enum WidgetSpoken {
+    static func battery(_ pct: Int?, charging: Bool) -> String {
+        guard let pct else { return "Battery unknown" }
+        return charging ? "Battery \(pct) percent, charging" : "Battery \(pct) percent"
     }
 }
 

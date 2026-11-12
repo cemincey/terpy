@@ -2,6 +2,50 @@
 
 _Updated 2026-11-11. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md)._
 
+## Milestone: M10 — Hardening + release ✅ BUILT (2026-11-11) · v1.0.0 IPA ready · awaiting the owner's single live test
+
+### What should now work
+- **Wiring (built in parallel, now connected):**
+  - Live Activities, widgets and `cycles.json` follow M4's `HeatStore` events (`subscribe`); a cycle gets a Heat Cycle activity when `source == .terpy`, or when it starts with Terpy open. Phase-stream inference is gone.
+  - Faceoffs drive the Faceoff Live Activity (start at match start, update per round, end at match end or quit).
+  - A round's Rip Score lands on the cycle it scored (`RecordedCycle.ripScore` → `CycleEntity` → Stats / session detail / export / backup), then `BackgroundServices.noteRipScore` updates `cycles.json` and the widgets with rank and rating.
+- **Draw:** `DeviceStore` publishes the poll's draw (`latestDrawRaw`); live rounds reuse it (no extra BLE reads while heating), with a direct read only when it's stale. Calibration keeps its own reads; the device is idle then.
+- **Settings:**
+  - Onboarding's name screen offers **Calibrate draw sensor (optional)**, which opens `FaceoffCalibrationView`.
+  - Settings → App → **Reset ramp learning** calls `RampStore.resetMemory()`.
+  - The never-exceed cap now clamps the M5 profile editor, presets and ramps (`ProfileLimits.device(neverExceedF:)`), the Home dial (Demo), and Bot's Rules loads.
+- **Backup/Restore** reads and writes M5's `ProfileArchive` (`Profiles.store`), reloads the library after a restore, and Reset clears it. The interim `Library.json` is removed.
+- **Hardening:**
+  - `DeviceSession.request` (raw frames from outside the session) now goes through `SafetyPolicy.validateRawFrame`: no auth, handle writes, watch/ack/prune, offset writes, mode writes or hard-blocked paths. Internal calls use the unguarded `dispatch`.
+  - Faceoff/Profiles SwiftData stores pin `cloudKitDatabase: .none`.
+  - One force-unwrap was removed.
+- **Accessibility (code-level):**
+  - Dial: one adjustable element, ±5 °F per step even in °C, phase and temperatures spoken with units, plus an "Edit profile" action.
+  - 44 pt targets; Stop is labelled "Stop heat" everywhere; the hold-to-start hint explains how to start.
+  - Rows stack at accessibility sizes on Heat, Stats, Care and Faceoff; widgets and Live Activities get spoken labels.
+  - Counted/not-counted dots use shape, not only color; Reduce Motion gates the remaining slides and scales.
+- **Release:** `MARKETING_VERSION` 1.0.0, build 2. `ipa.yml` runs on `v*` tags, names the IPA `Terpy-<version>-unsigned.ipa`, prints only the unlock key's length (a tag build with no key fails), and attaches the IPA to a **draft** release.
+- **Docs:** `ON_DEVICE_TESTS.md` is one 104-step live-test script (sideload → claim → M3–M9 → wiring → battery → accessibility). `PROTOCOL_NOTES.md` lists every [UNCONFIRMED] Proxy assumption (Q1–Q30), each with the step that settles it.
+
+### Not built (decided)
+- "Start Flavor on Terpy" / "Start a faceoff against …" App Intents. Selecting a slot and then starting would race on a build only checked by compiling, and "Preheat in Terpy" already covers a confirmed start (DECISIONS 2026-11-11 M10).
+
+### Verification record (M10)
+- Windows `swift test`: 362 tests, 0 failures (M10 adds `M10WiringTests`: Rip Score codable/mapping/link, never-exceed limits, raw-frame guard).
+- CI: see the close-out lines below (kit on push; one IPA run on tag `v1.0.0`).
+- Not on hardware. Not screenshotted (owner rule). Accessibility was checked in code only; VoiceOver and Dynamic Type get checked in live-test phase 10.
+
+### Likeliest mistakes (M10)
+1. **App code is compile-checked only.** The wiring (heat events → activities, Rip Score link timing, the restore reload) first runs on the phone. If Stats shows no Rip Score after a round, check that the round's heat cycle started within 10 s before the live screen and before the round resolved (`RipScoreLink`).
+2. **The Heat Cycle activity now also starts for device-button cycles while Terpy is foreground.** If that's unwanted, set `started` to `source == .terpy` only, in `BackgroundServices.deviceChanged`.
+3. **Shared draw value timing.** Live rounds take the poll's draw if it is ≤ 0.45 s old. If the meter looks steppy, lower `faceoffDraw(maxAge:)` or raise the heating poll rate.
+
+## Next: the owner's live test
+- Install `Terpy-1.0.0-unsigned.ipa` with Sideloadly and run `docs/ON_DEVICE_TESTS.md` top to bottom. Send back the diagnostics and background-log exports.
+- The next session folds the exports into `PROTOCOL_NOTES.md` (golden vectors) and fixes what failed (v1.0.1).
+
+---
+
 ## Milestone: M3 — BLE connect, claim, auth, live dashboard ✅ BUILT (2026-11-11) · awaiting the owner's on-device run
 
 ### What should now work
