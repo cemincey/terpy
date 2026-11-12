@@ -63,7 +63,7 @@ struct RampCurveEditor: View {
                             .onTapGesture { selected = (selected == i ? nil : i) }
                             .accessibilityElement()
                             .accessibilityLabel("Point \(i + 1): \(Int(k.timeS)) seconds, \(ProfileFormat.temp(k.tempF, celsius: celsius))")
-                            .accessibilityAddTraits(selected == i ? .isSelected : [])
+                            .accessibilityAddTraits(selected == i ? AccessibilityTraits.isSelected : AccessibilityTraits())
                             .accessibilityHint("Swipe up or down to change its temperature. Double tap to select it for deleting.")
                             .accessibilityAction { selected = (selected == i ? nil : i) }
                             .accessibilityAdjustableAction { dir in
