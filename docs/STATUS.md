@@ -32,7 +32,9 @@ _Updated 2026-11-11. Re-read this at the start of every session (with TERPY_MAST
 
 ### Verification record (M10)
 - Windows `swift test`: 362 tests, 0 failures (M10 adds `M10WiringTests`: Rip Score codable/mapping/link, never-exceed limits, raw-frame guard).
-- CI: see the close-out lines below (kit on push; one IPA run on tag `v1.0.0`).
+- CI `kit` green on `e84fb65` (run 43156749988). macOS runs: 2. First, the tag `v1.0.0` IPA run 43156996680 **failed** on `c292488` (Swift type-checker timeout in `RampCurveEditor`), fixed in `64db15b`. Then the IPA run 43157286497 (manual dispatch on `main` @ `64db15b`) was **green**. Screenshot jobs: gated and skipped.
+- IPA inspected at `.cię57286497\Terpy-1.0.0-unsigned.ipa`: `com.terpy.app` 1.0.0 (2), arm64 app and appex, MinimumOSVersion 26.0, `PlugIns/TerpyWidgets.appex` (`com.terpy.app.widgets`, widgetkit), both bundles ad-hoc signed, Bluetooth usage string, `UIBackgroundModes` bluetooth-central, `NSSupportsLiveActivities`, App Group key, and the unlock key present (32 hex chars, value not printed).
+- **Open:** tag `v1.0.0` still points at the failed `c292488`, so there is no draft release yet. Moving the tag to `64db15b` (delete and re-push it) needs the owner's OK; the next tag push then builds the IPA and attaches it to a draft release.
 - Not on hardware. Not screenshotted (owner rule). Accessibility was checked in code only; VoiceOver and Dynamic Type get checked in live-test phase 10.
 
 ### Likeliest mistakes (M10)
