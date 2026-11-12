@@ -416,7 +416,7 @@ This keeps the faceoff a game of finesse — timing, steadiness, hitting the pro
 - Bots are **affectionate parody** of public figures' well-known cannabis personas. A one-time disclaimer and the About screen say: *"Parody bots for entertainment. Not affiliated with or endorsed by these people or by Puffco."*
 - All lines are original banter: no song lyrics, no real quotes, no catchphrases presented as their words. About 12 lines per bot across intro, taunt-when-leading, reaction-when-trailing, win, loss.
 - Cannabis-only humor. No references to other drugs, crimes, legal cases, health, deaths or family.
-- **No photos or likenesses.** Avatars are original vector monograms or emblems in each persona's palette.
+- **Photos (amended by the owner 2026-11-12):** avatars show one freely licensed Wikimedia Commons photo per person (CC BY / CC BY-SA / CC0 only), cropped and bundled locally, each credited in Settings → About → Bot photo credits. A "Bot photos" switch falls back to the original vector monogram emblems in each persona's palette, and turning on "parody aliases" also turns photos off. Never use non-free or unlicensed images.
 - Display names are editable in Settings → 1v1 → Roster (also a "parody aliases" switch if the owner ever shares the app).
 - Personas live in `Resources/Personas.json` so the roster can grow without code changes.
 
