@@ -43,34 +43,7 @@ struct RampCurveEditor: View {
                             .stroke(p.warning, style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                     }
                     ForEach(Array(curve.keyframes.enumerated()), id: \.offset) { i, k in
-                        let pt = point(k, in: size)
-                        Circle()
-                            .fill(selected == i ? p.accent : p.background)
-                            .overlay(Circle().stroke(p.accent, lineWidth: 3))
-                            .frame(width: 22, height: 22)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Circle())
-                            .position(pt)
-                            .gesture(
-                                DragGesture(minimumDistance: 2)
-                                    .onChanged { g in
-                                        dragging = i
-                                        selected = i
-                                        move(i, to: g.location, in: size)
-                                    }
-                                    .onEnded { _ in dragging = nil }
-                            )
-                            .onTapGesture { selected = (selected == i ? nil : i) }
-                            .accessibilityElement()
-                            .accessibilityLabel("Point \(i + 1): \(Int(k.timeS)) seconds, \(ProfileFormat.temp(k.tempF, celsius: celsius))")
-                            .accessibilityAddTraits(selected == i ? AccessibilityTraits.isSelected : AccessibilityTraits())
-                            .accessibilityHint("Swipe up or down to change its temperature. Double tap to select it for deleting.")
-                            .accessibilityAction { selected = (selected == i ? nil : i) }
-                            .accessibilityAdjustableAction { dir in
-                                var kf = curve.keyframes[i]
-                                kf.tempF = clampF(kf.tempF + (dir == .increment ? RampCurve.snapTempF : -RampCurve.snapTempF))
-                                curve.keyframes[i] = kf
-                            }
+                        keyframeHandle(i, k, size: size, celsius: celsius)
                     }
                 }
                 .contentShape(Rectangle())
@@ -156,6 +129,45 @@ struct RampCurveEditor: View {
         return RampKeyframe(snapT(t), clampF(f))
     }
 
+    // Split out of `body` so the Swift 6.0 type checker stays within its time budget.
+    private func keyframeHandle(_ i: Int, _ k: RampKeyframe, size: CGSize, celsius: Bool) -> some View {
+        let p = theme.palette
+        let isSelected = selected == i
+        let dot = Circle()
+            .fill(isSelected ? p.accent : p.background)
+            .overlay(Circle().stroke(p.accent, lineWidth: 3))
+            .frame(width: 22, height: 22)
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
+            .position(point(k, in: size))
+        let drag = DragGesture(minimumDistance: 2)
+            .onChanged { g in
+                dragging = i
+                selected = i
+                move(i, to: g.location, in: size)
+            }
+            .onEnded { _ in dragging = nil }
+        return dot
+            .gesture(drag)
+            .onTapGesture { selected = (isSelected ? nil : i) }
+            .modifier(KeyframeAccessibility(label: keyframeLabel(i, k, celsius: celsius), isSelected: isSelected,
+                                            toggle: { selected = (selected == i ? nil : i) },
+                                            step: { up in nudge(i, up: up) }))
+    }
+
+    private func keyframeLabel(_ i: Int, _ k: RampKeyframe, celsius: Bool) -> String {
+        let temp = ProfileFormat.temp(k.tempF, celsius: celsius)
+        return "Point \(i + 1): \(Int(k.timeS)) seconds, \(temp)"
+    }
+
+    private func nudge(_ i: Int, up: Bool) {
+        guard curve.keyframes.indices.contains(i) else { return }
+        var kf = curve.keyframes[i]
+        let delta = up ? RampCurve.snapTempF : -RampCurve.snapTempF
+        kf.tempF = clampF(kf.tempF + delta)
+        curve.keyframes[i] = kf
+    }
+
     private func curvePath(in size: CGSize) -> Path {
         Path { path in
             let n = 80
@@ -213,5 +225,30 @@ struct RampCurveEditor: View {
         var s = "About \(schedule.writes.count) live target writes over the cycle (no flash writes)."
         if !v.adjustments.isEmpty { s += " Some points were clamped to your limits." }
         return s
+    }
+}
+
+/// VoiceOver for one ramp keyframe: label, selected trait, select action, ±5 °F adjust.
+private struct KeyframeAccessibility: ViewModifier {
+    let label: String
+    let isSelected: Bool
+    let toggle: () -> Void
+    let step: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        let traits: AccessibilityTraits = isSelected ? .isSelected : []
+        return content
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(traits)
+            .accessibilityHint("Swipe up or down to change its temperature. Double tap to select it for deleting.")
+            .accessibilityAction { toggle() }
+            .accessibilityAdjustableAction { dir in
+                switch dir {
+                case .increment: step(true)
+                case .decrement: step(false)
+                @unknown default: break
+                }
+            }
     }
 }
