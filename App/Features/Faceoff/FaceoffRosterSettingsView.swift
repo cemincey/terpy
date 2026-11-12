@@ -9,15 +9,24 @@ struct FaceoffRosterSettingsView: View {
     var store: FaceoffStore
     @State private var editing: BotPersona?
     @State private var draft = ""
+    @AppStorage(BotPhotos.enabledKey) private var photosOn = true
 
     var body: some View {
         let p = theme.palette
         TScreen(id: "settings.faceoff.roster", title: "Roster", subtitle: "Names the bots go by", showsNavBar: true) {
             TCard {
+                TToggle("Bot photos", isOn: $photosOn, accessibilityID: "faceoff.botPhotos")
+                Text("Shows each bot's credited photo instead of its monogram. Credits: Settings → About.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
                 TToggle("Parody aliases", isOn: Binding(
-                    get: { store.prefs.parodyAliases }, set: { store.prefs.parodyAliases = $0 }),
+                    get: { store.prefs.parodyAliases },
+                    set: { on in
+                        store.prefs.parodyAliases = on
+                        if on { photosOn = false }   // sharing mode: no real names or photos
+                    }),
                         accessibilityID: "faceoff.parodyAliases")
-                Text("Shows made-up alias names (handy if you ever share the app). Your renames still win.")
+                Text("Shows made-up alias names and turns bot photos off (handy if you ever share the app). Your renames still win.")
                     .font(theme.type.caption)
                     .foregroundStyle(p.textSecondary)
             }
