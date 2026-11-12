@@ -62,6 +62,7 @@ struct AvgTempChart: View {
             .chartYScale(domain: .automatic(includesZero: false))
             .chartYAxisLabel(unit == .celsius ? "°C" : "°F")
             .frame(height: 150)
+            .accessibilityLabel("Average peak temperature")
         }
     }
 }
@@ -78,6 +79,7 @@ struct HeatTimeChart: View {
         }
         .chartYAxisLabel("minutes")
         .frame(height: 140)
+        .accessibilityLabel("Heat time in minutes")
     }
 }
 
@@ -93,6 +95,7 @@ struct ProfileUsageChart: View {
                     .foregroundStyle(by: .value("Profile", u.name))
             }
             .frame(height: 170)
+            .accessibilityLabel("Profile usage")
             ForEach(usage, id: \.key) { u in
                 SettingsValueRow(u.name, "\(u.dabs) · \(Int((u.share * 100).rounded())) %")
             }

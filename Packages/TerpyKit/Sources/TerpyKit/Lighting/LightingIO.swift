@@ -123,8 +123,8 @@ extension DeviceSession {
                 // Same guard as writeShort, once for the whole value, then the offset frames.
                 try policy.validateWrite(path: w.path, value: bytes, timeUnit: nil)
                 for c in chunks {
-                    _ = try await request(.writeShort, Payload.writeShort(path: w.path, value: c.value, flags: c.flags, offset: c.offset),
-                                          context: "write \(w.path) @\(c.offset)")
+                    _ = try await dispatch(.writeShort, Payload.writeShort(path: w.path, value: c.value, flags: c.flags, offset: c.offset),
+                                           context: "write \(w.path) @\(c.offset)")
                 }
             }
             // Values that needed chunks are too long to read back in one ReadShort: count as unreadable.

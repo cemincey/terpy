@@ -113,6 +113,9 @@ final class FaceoffStore {
 
     private let model: AppModel
     private var device: DeviceStore { model.device }
+    /// For the M10 wiring extension (`FaceoffStore+Wiring.swift`).
+    var deviceStore: DeviceStore { model.device }
+    var isScreenshotMode: Bool { model.screenshotMode }
     private let archive: FaceoffArchive
     @ObservationIgnored private var engine: FaceoffRoundEngine?
     @ObservationIgnored private var normalizer = DrawNormalizer()
@@ -252,6 +255,7 @@ final class FaceoffStore {
         lastReport = nil
         lastBanter = nil
         stage = .preRound
+        activityMatchStarted()
     }
 
     @discardableResult
@@ -279,8 +283,8 @@ final class FaceoffStore {
 
     /// The bot's preset for the coming round, mapped to M5's presets (Bot's Rules).
     var roundPreset: Preset? {
-        guard let match, match.persona != nil else { return nil }
-        let id = opponent?.bot?.presetID ?? match.persona!.preset(forRound: match.currentRound)
+        guard let match, let persona = match.persona else { return nil }
+        let id = opponent?.bot?.presetID ?? persona.preset(forRound: match.currentRound)
         return FaceoffPresetMap.preset(for: id)
     }
 
@@ -377,6 +381,7 @@ final class FaceoffStore {
         disconnectedSince = nil
         demoHolding = false
         stage = .live
+        activityUpdate("Round \(match?.currentRound ?? 1) · live")
         loop?.cancel()
         loop = Task { [weak self] in
             while !Task.isCancelled {
@@ -410,7 +415,7 @@ final class FaceoffStore {
         if device.isDemo {
             raw = synth.sample(time: t, holding: demoHolding)
         } else {
-            raw = await device.readFaceoffDraw() ?? lastRaw
+            raw = await device.faceoffDraw() ?? lastRaw
         }
         guard stage == .live, var engine = self.engine else { return false }
         lastRaw = raw
@@ -493,6 +498,7 @@ final class FaceoffStore {
         lastReport = report
         lastRecord = record
         lastBanter = match.reactionBanter()
+        roundScored(record, roundStartedAt: liveStart, heatRan: live.heatStartedAt != nil)
         notify(record.winner == .player ? .success : .warning)
         stage = .roundResult
     }
@@ -506,6 +512,7 @@ final class FaceoffStore {
             opponent = try? match.prepareRound()
             self.match = match
             stage = .preRound
+            activityUpdate("Round \(match.currentRound) · get ready")
         }
     }
 
@@ -556,6 +563,7 @@ final class FaceoffStore {
                              rankAfter: rating.rank, unlocks: unlocks, newGhost: newGhost, note: note)
         lastBanter = match.reactionBanter()
         if outcome == .win { notify(.success) }
+        activityMatchEnded(outcome)
         stage = .matchResult
     }
 
@@ -570,6 +578,7 @@ final class FaceoffStore {
 
     /// Leave the match (no rating change). Bot's Rules keeps its restore offer in the lobby.
     func quit() {
+        if match != nil, stage != .matchResult { activityMatchEnded(nil) }
         cancelLoops()
         match = nil
         opponent = nil
@@ -670,6 +679,8 @@ final class FaceoffStore {
 @MainActor
 enum FaceoffHub {
     private static var shared: FaceoffStore?
+    /// The store if it has been created (doesn't create one; used by BackgroundServices for the rank).
+    static var existing: FaceoffStore? { shared }
 
     static func store(for model: AppModel) -> FaceoffStore {
         if let shared { return shared }

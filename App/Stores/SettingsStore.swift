@@ -72,7 +72,7 @@ final class SettingsStore {
     /// Warn-above cap (boost may not pass it; §7.10 default 560 °F). Clamped ≤ never-exceed.
     var warnAboveF: Double { didSet { save(warnAboveF, Key.warn); applyToHeat() } }
     /// Never-exceed cap (≤ 590 °F, the device-safety floor).
-    var neverExceedF: Double { didSet { save(neverExceedF, Key.never) } }
+    var neverExceedF: Double { didSet { save(neverExceedF, Key.never); applyToHeat() } }
     var autoClockSync: Bool { didSet { save(autoClockSync, Key.clock) } }
     var pacingEnabled: Bool { didSet { save(pacingEnabled, Key.pacing) } }
     var toleranceBreakEnabled: Bool { didSet { save(toleranceBreakEnabled, Key.breaks) } }
@@ -142,6 +142,7 @@ final class SettingsStore {
     func applyToHeat() {
         let heat = model.device.heat
         heat.warnLimitF = warnAboveF
+        heat.neverExceedF = neverExceedF
         var kinds: Set<HeatNotice.Kind> = [.emergencyStop]
         if notifyReady { kinds.insert(.ready) }
         if notifyCycleDone { kinds.insert(.cycleDone) }

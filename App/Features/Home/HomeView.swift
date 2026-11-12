@@ -273,6 +273,8 @@ struct TodayStrip: View {
             Text(value)
                 .font(theme.type.numerals)
                 .foregroundStyle(theme.palette.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)   // three columns: shrink big numerals rather than clip
             Text(label)
                 .font(theme.type.caption)
                 .foregroundStyle(theme.palette.textSecondary)
@@ -299,6 +301,7 @@ struct ProfilePicker: View {
                 } label: {
                     HStack(spacing: 12) {
                         Circle().fill(profile.color).frame(width: 18, height: 18)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(profile.name)
                                 .font(theme.type.headline)
@@ -315,6 +318,7 @@ struct ProfilePicker: View {
                             .foregroundStyle(theme.palette.textSecondary)
                         if selected {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.palette.accentText)
+                                .accessibilityHidden(true)   // conveyed by the .isSelected trait
                         }
                     }
                     .padding(.horizontal, 16)

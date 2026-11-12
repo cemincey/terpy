@@ -1,8 +1,14 @@
 name: Unsigned IPA
-# Manual only — builds an ad-hoc-signed .ipa (app + TerpyWidgets extension) for sideloading. Run it only for on-device test rounds
-# (macOS minutes are 10x). Sideloadly/SideStore sign it on the owner's side (free Apple ID).
+# Manual dispatch or a `v*` tag — builds an ad-hoc-signed .ipa (app + TerpyWidgets extension) for sideloading. Run it only
+# for on-device test rounds (macOS minutes are 10x). Sideloadly/SideStore sign it on the owner's side (free Apple ID).
+# On a tag the IPA is also attached to a DRAFT release on this private repo (never published from CI).
 on:
   workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write   # draft release on tags
 
 jobs:
   ipa:
@@ -53,11 +59,30 @@ jobs:
           echo "--- extension entitlements"; codesign -d --entitlements - --xml "$APPEX" | plutil -p - || true
           echo "--- app entitlements"; codesign -d --entitlements - --xml "$APP" | plutil -p - || true
           codesign --verify --deep --strict --verbose=2 "$APP"
-          /usr/bin/zip -qr "Terpy-unsigned.ipa" Payload
+          # Unlock key present? Print only its length, never the value (§12.3).
+          KLEN="$(plutil -extract TerpyAccessKeyHex raw -o - "$APP/Info.plist" 2>/dev/null | tr -d '[:space:]' | wc -c | tr -d ' ')"
+          echo "TerpyAccessKeyHex: ${KLEN} chars"
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ "${KLEN:-0}" -eq 0 ]; then echo "::error::release build has no unlock key"; exit 1; fi
+          VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$APP/Info.plist")"
+          IPA="Terpy-${VERSION}-unsigned.ipa"
+          /usr/bin/zip -qr "$IPA" Payload
+          echo "IPA=$IPA" >> "$GITHUB_ENV"
           echo "--- IPA contents (PlugIns)"
-          unzip -l Terpy-unsigned.ipa | grep -E 'PlugIns/TerpyWidgets\.appex/(TerpyWidgets|Info\.plist|_CodeSignature/CodeResources)$'
+          unzip -l "$IPA" | grep -E 'PlugIns/TerpyWidgets\.appex/(TerpyWidgets|Info\.plist|_CodeSignature/CodeResources)$'
       - uses: actions/upload-artifact@v4
         with:
           name: Terpy-unsigned-ipa
-          path: Terpy-unsigned.ipa
+          path: ${{ env.IPA }}
           if-no-files-found: error
+      - name: Attach to a DRAFT release (tags only)
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA" --clobber
+          else
+            gh release create "$TAG" "$IPA" --draft --title "Terpy $TAG" --notes "Sideload build for the owner's live test (unsigned; sign with Sideloadly). Draft — not published."
+          fi

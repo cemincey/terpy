@@ -36,8 +36,8 @@ final class ProfileArchive {
     init(inMemory: Bool) {
         let schema = Schema([ProfileRecord.self])
         let config = inMemory
-            ? ModelConfiguration("Profiles", schema: schema, isStoredInMemoryOnly: true)
-            : ModelConfiguration("Profiles", schema: schema)
+            ? ModelConfiguration("Profiles", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            : ModelConfiguration("Profiles", schema: schema, cloudKitDatabase: .none)
         if let container = try? ModelContainer(for: schema, configurations: [config]) {
             context = ModelContext(container)
         } else {

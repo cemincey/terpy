@@ -41,10 +41,13 @@ struct FaceoffLiveActivity: Widget {
                 }
             } compactLeading: {
                 Text("\(s.playerScore)").font(.caption.weight(.heavy)).foregroundStyle(WidgetStyle.ember)
+                    .accessibilityLabel("You \(s.playerScore)")
             } compactTrailing: {
                 Text("\(s.botScore)").font(.caption.weight(.heavy)).foregroundStyle(bot)
+                    .accessibilityLabel("\(context.attributes.botName) \(s.botScore)")
             } minimal: {
                 Text("\(s.playerScore)–\(s.botScore)").font(.caption2.weight(.heavy))
+                    .accessibilityLabel("You \(s.playerScore), \(context.attributes.botName) \(s.botScore)")
             }
             .keylineTint(bot)
         }
@@ -64,7 +67,7 @@ struct FaceoffLockScreenView: View {
             }
             HStack(alignment: .firstTextBaseline) {
                 Text("You \(state.playerScore)").font(.title2.weight(.heavy)).foregroundStyle(WidgetStyle.ember)
-                Text("–").foregroundStyle(.secondary)
+                Text("–").foregroundStyle(.secondary).accessibilityHidden(true)
                 Text("\(state.botScore) \(attributes.botName)").font(.title2.weight(.heavy))
                     .foregroundStyle(Color(terpyHex: attributes.botColorHex)).lineLimit(1)
                 Spacer(minLength: 0)

@@ -111,17 +111,21 @@ struct StatsView: View {
 
 struct StatsSummaryCard: View {
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicType
     var summary: StatsSummary
     var unit: TempUnit
 
     var body: some View {
+        // Three tiles side by side clip at accessibility sizes; stack them there instead.
+        let row = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                                                  : AnyLayout(HStackLayout(alignment: .top))
         TCard {
-            HStack(alignment: .top) {
+            row {
                 tile("\(summary.countedSessions)", "dabs")
                 tile(M8Format.duration(summary.totalHeatSeconds), "heat time")
                 tile(summary.averagePeakTempF.map { M8Format.temp($0, unit) } ?? "—", "avg peak")
             }
-            HStack(alignment: .top) {
+            row {
                 tile("\(summary.activeDays)", "active days")
                 tile(summary.averageRipScore.map { "\(Int($0.rounded()))" } ?? "—", "avg Rip Score")
                 tile("\(summary.notCountedSessions)", "not counted")
@@ -152,9 +156,12 @@ struct SessionRowLink: View {
             SessionDetailView(record: record, cycle: cycle)
         } label: {
             HStack(spacing: 10) {
+                // Counted = filled dot, not counted = hollow ring (never color alone).
                 Circle()
-                    .fill(record.counted ? p.accent : p.track)
+                    .fill(record.counted ? p.accent : Color.clear)
+                    .overlay(Circle().stroke(record.counted ? Color.clear : p.textSecondary, lineWidth: 1.5))
                     .frame(width: 10, height: 10)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(record.profileName).font(theme.type.body).foregroundStyle(p.textPrimary)
                     Text(M8Format.date(record.startedAt) + " · " + M8Format.duration(record.durationS))
@@ -168,6 +175,7 @@ struct SessionRowLink: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityValue(record.counted ? "Counted" : "Not counted")
     }
 }
 

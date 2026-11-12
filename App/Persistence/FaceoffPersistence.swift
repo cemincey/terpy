@@ -62,8 +62,8 @@ final class FaceoffArchive {
     init(inMemory: Bool) {
         let schema = Schema([FaceoffRecord.self])
         let config = inMemory
-            ? ModelConfiguration("Faceoff", schema: schema, isStoredInMemoryOnly: true)
-            : ModelConfiguration("Faceoff", schema: schema)
+            ? ModelConfiguration("Faceoff", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            : ModelConfiguration("Faceoff", schema: schema, cloudKitDatabase: .none)
         if let container = try? ModelContainer(for: schema, configurations: [config]) {
             context = ModelContext(container)
         } else {

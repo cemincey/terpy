@@ -63,6 +63,9 @@ struct RampCurveEditor: View {
                             .onTapGesture { selected = (selected == i ? nil : i) }
                             .accessibilityElement()
                             .accessibilityLabel("Point \(i + 1): \(Int(k.timeS)) seconds, \(ProfileFormat.temp(k.tempF, celsius: celsius))")
+                            .accessibilityAddTraits(selected == i ? .isSelected : [])
+                            .accessibilityHint("Swipe up or down to change its temperature. Double tap to select it for deleting.")
+                            .accessibilityAction { selected = (selected == i ? nil : i) }
                             .accessibilityAdjustableAction { dir in
                                 var kf = curve.keyframes[i]
                                 kf.tempF = clampF(kf.tempF + (dir == .increment ? RampCurve.snapTempF : -RampCurve.snapTempF))
@@ -117,6 +120,8 @@ struct RampCurveEditor: View {
                             .font(theme.type.callout)
                         Button { if i < curve.boosts.count { curve.boosts.remove(at: i) } } label: {
                             Image(systemName: "minus.circle.fill").foregroundStyle(p.danger)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Remove boost")

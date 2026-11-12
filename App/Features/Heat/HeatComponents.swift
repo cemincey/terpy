@@ -63,7 +63,9 @@ struct HoldToStartButton: View {
                 }
             }
             .accessibilityLabel("Start heat")
-            .accessibilityHint(enabled ? "Starts the heat cycle." : (blockedReason ?? ""))
+            .accessibilityHint(enabled
+                ? "Starts the heat cycle on your device right away. Without VoiceOver, press and hold the button to start."
+                : (blockedReason ?? "Start is unavailable right now."))
             .accessibilityAction { if enabled { onStart() } }
             .accessibilityIdentifier("action.start")
 
@@ -96,6 +98,7 @@ struct StopBoostRow: View {
         VStack(alignment: .leading, spacing: 8) {
             layout {
                 TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true, action: onStop)
+                    .accessibilityLabel("Stop heat")
                     .accessibilityIdentifier("action.stop")
                 TButton("Boost", systemImage: "bolt.fill", kind: .secondary, fullWidth: dynamicType.isAccessibilitySize, action: onBoost)
                     .disabled(boostBlockedReason != nil)
@@ -124,6 +127,7 @@ struct HeatActionArea: View {
             VStack(alignment: .leading, spacing: 8) {
                 // Stop stays reachable through cooldown too (a guard against a stuck heater state).
                 TButton("Stop", systemImage: "stop.fill", kind: .secondary, fullWidth: true) { dev.stopHeat() }
+                    .accessibilityLabel("Stop heat")
                     .accessibilityIdentifier("action.stop")
                 Label("Cooling down. Start unlocks when the cycle ends.", systemImage: "lock.fill")
                     .font(theme.type.caption)
@@ -196,7 +200,8 @@ private struct HeatToastHost: ViewModifier {
                     HeatToastBanner(toast: t) { heat.dismissToast() }
                         .padding(.horizontal, 16)
                         .padding(.top, 4)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .transition(theme.reduceMotion ? AnyTransition.opacity
+                                                       : AnyTransition.move(edge: .top).combined(with: .opacity))
                 }
             }
             .animation(theme.spring, value: heat.toast)
@@ -293,7 +298,9 @@ struct DrawMeter: View {
             Text(l > 0.3 ? "Drawing" : "Draw")
                 .font(theme.type.caption.weight(.semibold))
                 .foregroundStyle(p.textSecondary)
-                .frame(width: 58, alignment: .leading)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: 58, alignment: .leading)
             Text("\(puffs)")
                 .font(theme.type.numeralsSmall)
                 .foregroundStyle(p.textPrimary)
@@ -352,16 +359,23 @@ struct CycleRow: View {
 struct HeatTimersCard: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicType
 
     var body: some View {
         let p = theme.palette
         let heat = model.device.heat
+        let ax = dynamicType.isAccessibilitySize
+        // Stack vertically at accessibility sizes so the toggle and stepper don't clip.
+        let reloadRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                           : AnyLayout(HStackLayout(spacing: 14))
+        let sessionRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                            : AnyLayout(HStackLayout())
         TCard {
             Text("Timers").font(theme.type.headline).foregroundStyle(p.textPrimary)
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 let now = HeatStore.timerNow(ctx.date)
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 14) {
+                    reloadRow {
                         TGauge(value: heat.reload.progress(at: now), label: "Reload",
                                valueText: heat.reload.remaining(at: now).map { DurationText.clock(Double($0)) } ?? "--",
                                tint: p.accent2, size: 64)
@@ -377,14 +391,14 @@ struct HeatTimersCard: View {
                         }
                     }
                     Rectangle().fill(p.track).frame(height: 1)
-                    HStack {
+                    sessionRow {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Session").font(theme.type.caption).foregroundStyle(p.textSecondary)
                             Text(heat.multiDab.elapsed(at: now).map(DurationText.clock) ?? "--")
                                 .font(theme.type.numerals).foregroundStyle(p.textPrimary)
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
+                        if !ax { Spacer() }
+                        VStack(alignment: ax ? .leading : .trailing, spacing: 2) {
                             Text("\(heat.multiDab.cycles) cycles · \(heat.multiDab.countedDabs) counted")
                                 .font(theme.type.caption).foregroundStyle(p.textSecondary)
                             if heat.multiDab.isActive(at: now) {

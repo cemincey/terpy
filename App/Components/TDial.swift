@@ -39,24 +39,50 @@ struct TDial: View {
             onLongPress?()
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Heat dial, \(phase.label)")
+        .accessibilityLabel("Heat dial")
         .accessibilityValue(accessibilityValue)
-        .accessibilityHint("Swipe up or down to change the target by 5 degrees. Long press to edit the profile.")
+        .accessibilityHint(accessibilityHintText)
         .accessibilityAdjustableAction { direction in
+            // Always 5 °F per step (even when the dial shows °C); clamped to the safe range here
+            // and again by the setter.
             switch direction {
-            case .increment: onAdjust?(targetF + 5)
-            case .decrement: onAdjust?(targetF - 5)
+            case .increment: adjustTarget(by: 5)
+            case .decrement: adjustTarget(by: -5)
             @unknown default: break
             }
         }
+        .accessibilityAction(named: Text("Edit profile")) { onLongPress?() }
         .accessibilityIdentifier("heatDial")
     }
 
+    private func adjustTarget(by deltaF: Double) {
+        guard let onAdjust else { return }
+        let range = DeviceStore.tempRangeF
+        let next = min(max(targetF + deltaF, range.lowerBound), range.upperBound)
+        onAdjust(next)
+    }
+
+    private var unitWord: String { useCelsius ? "degrees Celsius" : "degrees Fahrenheit" }
+
     private var accessibilityValue: String {
-        var parts = ["Heater \(shown(heaterF)) degrees", "target \(shown(targetF))"]
-        if phase.isRunning { parts.append("\(timeRemaining) seconds left") }
-        if boostCount > 0 { parts.append("\(boostCount) boost\(boostCount == 1 ? "" : "s")") }
+        let phaseText = "Phase \(phase.label)"
+        let heaterText = "heater \(shown(heaterF)) \(unitWord)"
+        let targetText = "target \(shown(targetF)) \(unitWord)"
+        var parts: [String] = [phaseText, heaterText, targetText]
+        if phase.isRunning { parts.append("\(max(timeRemaining, 0)) seconds left") }
+        if boostCount > 0 {
+            let plural = boostCount == 1 ? "" : "s"
+            parts.append("\(boostCount) boost\(plural)")
+        }
         return parts.joined(separator: ", ")
+    }
+
+    private var accessibilityHintText: String {
+        let step = useCelsius ? "about 3 degrees Celsius" : "5 degrees"
+        var hint = ""
+        if onAdjust != nil { hint = "Swipe up or down to change the target by \(step). " }
+        if onLongPress != nil { hint += "Use the actions to edit the profile." }
+        return hint
     }
 
     // MARK: Layers

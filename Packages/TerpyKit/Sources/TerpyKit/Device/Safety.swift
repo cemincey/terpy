@@ -64,6 +64,39 @@ public struct SafetyPolicy: Sendable, Equatable {
         return min(max(s, minTimeS), maxTimeS)
     }
 
+    // MARK: Raw frames from outside the session (M10)
+
+    /// Opcodes a caller outside `DeviceSession` may send as a raw frame.
+    public static let externalOpcodes: Set<Opcode> = [.limits, .readShort, .writeShort, .statShort, .open, .read, .stat, .close]
+
+    /// Gate for `DeviceSession.request` (raw frames). Refuses auth, handle writes, watch/ack/prune,
+    /// offset writes, and any WriteShort whose path/value fails `validateWrite` (mode writes included).
+    public func validateRawFrame(_ op: Opcode, _ payload: [UInt8], timeUnit: TimeUnit?) throws {
+        guard Self.externalOpcodes.contains(op) else {
+            throw TerpyError.unsafeWrite("opcode \(op) can't be sent as a raw frame")
+        }
+        switch op {
+        case .readShort where payload.count > 4:
+            let path = String(decoding: payload.dropFirst(4), as: UTF8.self)
+            if Self.isHardBlocked(path) { throw TerpyError.unsafeWrite("\(path) is a factory/heater-calibration path") }
+        case .open where payload.count > 1:
+            let path = String(decoding: payload.dropFirst(1), as: UTF8.self)
+            if Self.isHardBlocked(path) { throw TerpyError.unsafeWrite("\(path) is a factory/heater-calibration path") }
+        case .statShort:
+            let path = String(decoding: payload, as: UTF8.self)
+            if Self.isHardBlocked(path) { throw TerpyError.unsafeWrite("\(path) is a factory/heater-calibration path") }
+        case .writeShort:
+            guard payload.count > 4, let nul = payload.dropFirst(3).firstIndex(of: 0) else {
+                throw TerpyError.unsafeWrite("malformed WriteShort frame")
+            }
+            guard payload[0] == 0, payload[1] == 0 else { throw TerpyError.unsafeWrite("offset writes can't be sent as a raw frame") }
+            let path = String(decoding: payload[3..<nul], as: UTF8.self)
+            try validateWrite(path: path, value: Array(payload[(nul + 1)...]), timeUnit: timeUnit)
+        default:
+            break
+        }
+    }
+
     // MARK: Final gate before the queue
 
     /// Rejects hard-blocked paths, raw mode writes, and temperature/time values outside limits.

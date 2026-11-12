@@ -56,7 +56,8 @@ final class ProfileStore {
 
     /// The limits every profile, preset and ramp is clamped to (§7.4, §12.1).
     var limits: ProfileLimits {
-        ProfileLimits.device(warnTempF: device?.heat.warnLimitF ?? HeatControlRules.defaultWarnLimitF)
+        ProfileLimits.device(warnTempF: device?.heat.warnLimitF ?? HeatControlRules.defaultWarnLimitF,
+                             neverExceedF: device?.heat.neverExceedF)
     }
 
     // MARK: Queries

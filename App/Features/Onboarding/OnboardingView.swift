@@ -370,6 +370,7 @@ private struct ConnectStep: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @State private var name = ""
+    @State private var showCalibration = false
 
     var body: some View {
         let p = theme.palette
@@ -419,6 +420,12 @@ private struct ConnectStep: View {
                     .frame(minHeight: 52)
                     .themedSurface(.control)
                     .accessibilityLabel("Device name")
+                // §7.1 step 4 (optional): calibrate the draw sensor for Faceoffs. No heat is used.
+                TButton("Calibrate draw sensor (optional)", systemImage: "waveform.path.ecg", fullWidth: true) {
+                    showCalibration = true
+                }
+                .accessibilityHint("Opens the Faceoff calibration. Takes about 30 seconds; no heat is used.")
+                .accessibilityIdentifier("onboarding.calibrate")
             }
         } actions: {
             if dev.link.isConnected {
@@ -442,6 +449,16 @@ private struct ConnectStep: View {
             if connected, name.isEmpty { name = dev.deviceName }
         }
         .onAppear { if dev.link.isConnected, name.isEmpty { name = dev.deviceName } }
+        .sheet(isPresented: $showCalibration) {
+            NavigationStack {
+                FaceoffCalibrationView(store: FaceoffHub.store(for: model))
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showCalibration = false }
+                        }
+                    }
+            }
+        }
     }
 
     private func fact(_ k: String, _ v: String) -> some View {

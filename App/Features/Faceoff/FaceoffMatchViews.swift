@@ -282,9 +282,14 @@ struct FaceoffLiveView: View {
                     .font(theme.type.numeralsHero)
                     .foregroundStyle(p.textPrimary)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .accessibilityLabel(chamberSpoken(live))
                 Text("/ \(Int(live.targetF)) °F")
                     .font(theme.type.callout)
                     .foregroundStyle(p.textSecondary)
+                    .lineLimit(1)
+                    .accessibilityHidden(true)
                 Spacer()
                 Text(Self.clock(live.roundClock))
                     .font(theme.type.numerals)
@@ -322,6 +327,7 @@ struct FaceoffLiveView: View {
             if dev.phase.isRunning {
                 // Stop is always one tap away (§12.1).
                 TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat() }
+                    .accessibilityLabel("Stop heat")
                     .accessibilityIdentifier("faceoff.stop")
             } else if live.phase == .waitingForHeat {
                 TButton("Start heat", systemImage: "flame.fill", kind: .primary, fullWidth: true) { dev.startHeat() }
@@ -341,6 +347,13 @@ struct FaceoffLiveView: View {
                 TButton("Quit", systemImage: "xmark") { store.quit() }
             }
         }
+    }
+
+    private func chamberSpoken(_ live: FaceoffStore.LiveState) -> String {
+        let target = Int(live.targetF)
+        guard live.tempF > 0 else { return "Chamber temperature not available, target \(target) degrees Fahrenheit" }
+        let now = Int(live.tempF.rounded())
+        return "Chamber \(now) degrees, target \(target) degrees Fahrenheit"
     }
 
     private func phaseLabel(_ live: FaceoffStore.LiveState) -> String {
@@ -479,6 +492,8 @@ struct FaceoffRoundResultView: View {
                 .font(theme.type.celebration)
                 .foregroundStyle(theme.palette.accentText)
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
         }
         .accessibilityElement(children: .combine)
     }
@@ -518,6 +533,8 @@ struct FaceoffMatchResultView: View {
                                 .font(theme.type.celebration)
                                 .foregroundStyle(p.accentText)
                                 .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.4)
                             Text(result.rated ? String(format: "%+.0f", result.delta) : "unrated")
                                 .font(theme.type.numerals)
                                 .foregroundStyle(result.delta >= 0 ? p.success : p.danger)

@@ -5,6 +5,7 @@ import SwiftUI
 enum TButtonKind: Sendable { case primary, secondary, destructive, chip }
 
 struct TButton: View {
+    @Environment(\.dynamicTypeSize) private var dynamicType
     var title: String
     var systemImage: String?
     var kind: TButtonKind = .secondary
@@ -25,9 +26,14 @@ struct TButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                if let systemImage { Image(systemName: systemImage) }
-                Text(title).lineLimit(1).minimumScaleFactor(0.8)
+                if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
+                // Wraps at accessibility sizes instead of truncating.
+                Text(title)
+                    .lineLimit(dynamicType.isAccessibilitySize ? 3 : 1)
+                    .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center)
             }
+            .padding(.vertical, dynamicType.isAccessibilitySize ? 8 : 0)
             .frame(maxWidth: fullWidth ? .infinity : nil)
         }
         .buttonStyle(TButtonStyle(kind: kind, isSelected: isSelected))
@@ -62,7 +68,7 @@ struct TButtonStyle: ButtonStyle {
                            stickerShadow: kind == .primary ? p.accent2 : nil,
                            fill: fill)
             .opacity(isEnabled ? 1 : 0.45)
-            .scaleEffect(configuration.isPressed && theme.surface == .glass ? 0.97 : 1)
+            .scaleEffect(configuration.isPressed && theme.surface == .glass && !theme.reduceMotion ? 0.97 : 1)
             .animation(theme.spring, value: configuration.isPressed)
     }
 }
@@ -96,9 +102,11 @@ struct TToggleStyle: ToggleStyle {
                         .frame(width: 26, height: 26)
                         .overlay(
                             Image(systemName: on ? "checkmark" : "xmark")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(.system(size: 11, weight: .bold))   // fixed: sits in a fixed-size knob
                                 .foregroundStyle(on ? p.onAccent : Color(hex: 0x5E5750))
+                                .accessibilityHidden(true)
                         )
+                        .accessibilityHidden(true)
                         .padding(3)
                 }
                 .animation(theme.spring, value: on)
@@ -217,6 +225,7 @@ struct TSegmented<Option: Hashable>: View {
     var options: [Option]
     @Binding var selection: Option
     var label: (Option) -> String
+    @Environment(\.dynamicTypeSize) private var dynamicType
     @Namespace private var ns
 
     init(_ options: [Option], selection: Binding<Option>, label: @escaping (Option) -> String) {
@@ -236,8 +245,10 @@ struct TSegmented<Option: Hashable>: View {
                 } label: {
                     Text(label(option))
                         .font(theme.type.callout.weight(selected ? .bold : .medium))
-                        .lineLimit(1)
+                        .lineLimit(dynamicType.isAccessibilitySize ? 3 : 1)
                         .minimumScaleFactor(0.75)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 2)
                         .foregroundStyle(selected && theme.surface != .clay ? p.onAccent
                                          : (selected ? p.accentText : p.textSecondary))
                         .frame(maxWidth: .infinity, minHeight: 44)

@@ -103,14 +103,16 @@ struct ProfileNoticeBanner: View {
                 Spacer(minLength: 0)
                 if n.canUndo { TButton("Undo", systemImage: "arrow.uturn.backward", kind: .primary) { store.undoDelete() } }
                 Button { store.dismissNotice() } label: {
-                    Image(systemName: "xmark").foregroundStyle(theme.palette.textSecondary).frame(width: 32, height: 32)
+                    Image(systemName: "xmark").foregroundStyle(theme.palette.textSecondary).frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss")
             }
             .padding(14)
             .themedSurface(.card)
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .transition(theme.reduceMotion ? AnyTransition.opacity
+                                           : AnyTransition.move(edge: .top).combined(with: .opacity))
         }
     }
 }

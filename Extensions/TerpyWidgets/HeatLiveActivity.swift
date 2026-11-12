@@ -27,13 +27,15 @@ struct HeatLiveActivity: Widget {
                         Text("\(s.tempF)°").font(.title2.weight(.bold)).monospacedDigit()
                         Text("of \(s.targetF)°F").font(.caption2).foregroundStyle(.secondary)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(s.spokenTemperature)
                     .padding(.trailing, 4)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 2) {
                         Text(s.phaseLabel).font(.headline)
                         HStack(spacing: 4) {
-                            Circle().fill(tint).frame(width: 7, height: 7)
+                            Circle().fill(tint).frame(width: 7, height: 7).accessibilityHidden(true)
                             Text(s.profileName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             if let endsAt = s.endsAt, endsAt > Date() {
                                 Text(timerInterval: Date()...endsAt, countsDown: true)
@@ -56,6 +58,7 @@ struct HeatLiveActivity: Widget {
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(s.isRunning ? WidgetStyle.phaseColor(s.phase) : .white)
+                    .accessibilityLabel(s.spokenHeadline)
             } minimal: {
                 HeatRing(progress: s.progress, color: tint, phase: s.phase, lineWidth: 3)
                     .frame(width: 20, height: 20)
@@ -86,7 +89,7 @@ struct HeatLockScreenView: View {
                         }
                     }
                     HStack(spacing: 5) {
-                        Circle().fill(tint).frame(width: 8, height: 8)
+                        Circle().fill(tint).frame(width: 8, height: 8).accessibilityHidden(true)
                         Text(state.profileName).font(.subheadline).lineLimit(1)
                         Text("· \(attributes.deviceName)").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -97,12 +100,17 @@ struct HeatLockScreenView: View {
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 2) {
+                    // Fixed size: Live Activities have a fixed height; the number shrinks rather than clips.
                     Text(verbatim: state.headline)
                         .font(.system(size: 30, weight: .bold, design: .rounded))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     Text(state.isRunning ? "of \(state.targetF)°F" : "battery")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(state.isRunning ? state.spokenTemperature : state.spokenHeadline)
             }
             if state.isRunning {
                 HeatButtons(state: state)
@@ -126,6 +134,7 @@ struct HeatButtons: View {
                         .frame(maxWidth: .infinity)
                 }
                 .tint(WidgetStyle.low)
+                .accessibilityLabel("Stop heat")
                 if state.phase == "active" || state.phase == "ready" {
                     Button(intent: BoostHeatIntent()) {
                         Label(state.boosts > 0 ? "Boost ×\(state.boosts)" : "Boost", systemImage: "bolt.fill")
@@ -133,6 +142,8 @@ struct HeatButtons: View {
                             .frame(maxWidth: .infinity)
                     }
                     .tint(WidgetStyle.ember)
+                    .accessibilityLabel(state.boosts > 0 ? "Boost, \(state.boosts) used" : "Boost")
+                    .accessibilityHint("Adds the profile's boost temperature and time")
                 }
             }
             .buttonStyle(.borderedProminent)
@@ -164,6 +175,9 @@ struct HeatRing: View {
                     .foregroundStyle(WidgetStyle.phaseColor(phase))
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Cycle progress")
+        .accessibilityValue("\(Int((min(max(progress, 0), 1) * 100).rounded())) percent")
     }
 }
 
@@ -173,5 +187,17 @@ extension TerpyActivityAttributes.ContentState {
         if isRunning { return "\(tempF)°" }
         if let b = batteryPct { return "\(b)%" }
         return "—"
+    }
+
+    /// VoiceOver text for the temperature readout.
+    var spokenTemperature: String {
+        "\(tempF) degrees, target \(targetF) degrees Fahrenheit"
+    }
+
+    /// VoiceOver text for `headline` (temperature while running, battery when idle).
+    var spokenHeadline: String {
+        if isRunning { return "\(tempF) degrees Fahrenheit" }
+        if let b = batteryPct { return "Battery \(b) percent" }
+        return "No reading"
     }
 }

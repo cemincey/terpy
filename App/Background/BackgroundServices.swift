@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import SwiftUI
 import UIKit
+import TerpyKit
 
 /// M9 coordinator (§4, §7.11): watches `DeviceStore` (read-only) and drives the widget snapshot,
 /// Live Activities, cycle logging, the persistent background log, signing-expiry reminders and the
@@ -56,6 +57,11 @@ final class BackgroundServices: TerpyIntentHandler {
     @ObservationIgnored private var pendingPreheatAt: Date?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var reminderScheduledOn: Date?
+    @ObservationIgnored private var heatToken: UUID?
+    /// One-shot flags from M4's heat events, consumed by the next `deviceChanged()`.
+    @ObservationIgnored private var heatStartedPending: HeatCycleSnapshot?
+    @ObservationIgnored private var heatEndedPending = false
+    @ObservationIgnored private var cycleStartedInForeground = true
 
     private init(model: AppModel) {
         self.model = model
@@ -105,8 +111,44 @@ final class BackgroundServices: TerpyIntentHandler {
 
         if foreground { scheduleReminderIfNeeded() }
         if state == .background { beginBackgroundTask("background launch") }
+        // M10: cycles come from M4's HeatStore events (source-aware), not phase-stream inference.
+        heatToken = model.device.heat.subscribe { [weak self] event in self?.heatEvent(event) }
+        model.device.sessions.onRipScore = { [weak self] cycle in self?.ripScoreAttached(cycle) }
         observe()
         deviceChanged()
+    }
+
+    // MARK: M4 heat events
+
+    private func heatEvent(_ event: HeatCycleEvent) {
+        switch event {
+        case .started(let snap):
+            heatStartedPending = snap
+            cycleStartedInForeground = foreground
+            let target = snap.targetF.map { "\(Int($0.rounded()))°F" } ?? "?"
+            let source = snap.source?.rawValue ?? "unknown"
+            note("cycle started (\(source),\(foreground ? "foreground" : "background")) · \(snap.profileName) → \(target)")
+            if !foreground { beginBackgroundTask("cycle") }
+            deviceChanged()
+        case .ended(let r):
+            let rec = recorder.append(r, startedInForeground: cycleStartedInForeground)
+            if rec.counted { lastCycle = rec }
+            heatEndedPending = true
+            note("cycle ended · \(rec.durationS) s · peak \(rec.peakF)°F · boosts \(rec.boosts) · \(r.endReason.rawValue) · \(rec.counted ? "logged" : "too short, not counted")")
+            deviceChanged()
+        case .emergencyStop(let reason):
+            note("EMERGENCY STOP · \(reason.rawValue)")
+        case .ready, .updated:
+            break   // DeviceStore observation already pushes the live values
+        }
+    }
+
+    private func ripScoreAttached(_ cycle: RecordedCycle) {
+        guard let score = cycle.ripScore else { return }
+        let faceoff = FaceoffHub.existing
+        recorder.attachRipScore(Int(score.rounded()), cycleID: cycle.id)
+        noteRipScore(Int(score.rounded()), rankName: faceoff?.rating.rank.displayName,
+                     rating: faceoff.map { Int($0.rating.rating.rounded()) }, attached: true)
     }
 
     // MARK: Observation of DeviceStore (read-only; DeviceStore is not modified by M9)
@@ -152,30 +194,23 @@ final class BackgroundServices: TerpyIntentHandler {
             lastLink = d.link
         }
 
-        let result = recorder.observe(BackgroundCycleLog.Sample(
-            phase: d.phase, connected: connected, tempF: d.heaterF, targetF: d.targetF,
-            profile: d.activeProfile, boosts: d.boostCount, foreground: foreground,
-            demo: d.isDemo, now: now))
-        if result.started {
-            note("cycle started (\(foreground ? "foreground" : "background / device button")) · \(d.activeProfile.name) → \(Int(d.targetF))°F")
-            if !foreground { beginBackgroundTask("cycle") }
-        }
-        if let rec = result.finished {
-            lastCycle = rec.counted ? rec : lastCycle
-            note("cycle ended · \(rec.durationS) s (active \(rec.activeS) s) · peak \(rec.peakF)°F · boosts \(rec.boosts) · \(rec.counted ? "logged" : "too short, not counted")")
-        }
+        // App-started cycles (and device-button cycles while Terpy is open) get a Heat Cycle activity.
+        let started = heatStartedPending.map { $0.source == .terpy || foreground } ?? false
+        let ended = heatEndedPending
+        heatStartedPending = nil
+        heatEndedPending = false
         if connected, d.phase != lastPhase {
             note("phase: \(lastPhase.rawValue) → \(d.phase.rawValue) · \(Int(d.heaterF))°F")
             lastPhase = d.phase
         }
 
         activities.deviceChanged(activityState(d, now: now), deviceName: d.deviceName, available: available,
-                                 foreground: foreground, cycleStarted: result.started,
-                                 cycleEnded: result.finished != nil)
+                                 foreground: foreground, cycleStarted: started,
+                                 cycleEnded: ended)
         snapshots.update(snapshot(d, now: now, available: available))
 
         // Release the background assertion once the cycle is logged and the link has settled.
-        if bgTask != .invalid, !foreground, !recorder.isCycleOpen, connected || d.link == .waitingForDevice {
+        if bgTask != .invalid, !foreground, d.heat.cycle == nil, connected || d.link == .waitingForDevice {
             endBackgroundTask("settled")
         }
     }
@@ -213,7 +248,7 @@ final class BackgroundServices: TerpyIntentHandler {
     private func enteredBackground() {
         foreground = false
         note("entered background · link \(model.device.link.label) · phase \(model.device.phase.rawValue)")
-        if recorder.isCycleOpen { beginBackgroundTask("cycle in progress") }
+        if model.device.heat.cycle != nil { beginBackgroundTask("cycle in progress") }
         deviceChanged()
         log.flush()
     }
@@ -272,9 +307,10 @@ final class BackgroundServices: TerpyIntentHandler {
 
     // MARK: Hook points for later integrations (see docs/handoff/M9.md)
 
-    /// M7: attach the Rip Score of the cycle that just ended and the current rank.
-    func noteRipScore(_ score: Int, rankName: String?, rating: Int?) {
-        recorder.attachRipScore(score)
+    /// M7: attach the Rip Score of the cycle that just ended and the current rank. Called by
+    /// `SessionStore.onRipScore` once the score is on the stored cycle (`attached: true`).
+    func noteRipScore(_ score: Int, rankName: String?, rating: Int?, attached: Bool = false) {
+        if !attached { recorder.attachRipScore(score) }
         lastCycle = recorder.last
         snapshots.ripScoreOverride = score
         snapshots.rankName = rankName

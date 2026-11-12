@@ -18,7 +18,7 @@ final class SnapshotWriter {
     /// their "App Group missing" placeholder and the app carries on.
     var groupAvailable: Bool { AppGroup.isAvailable }
 
-    // M7 hooks: set these when Faceoff scoring/rating is wired; nil = keep the stand-in values.
+    // Set by BackgroundServices.noteRipScore (M7 → M9 wiring); nil = use the snapshot values.
     var ripScoreOverride: Int?
     var rankName: String?
     var rating: Int?

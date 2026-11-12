@@ -63,12 +63,15 @@ public struct RecordedCycle: Codable, Sendable, Equatable, Identifiable {
     public var isDemo: Bool
     /// `TelemetryBlob` v1 bytes.
     public var telemetry: Data
+    /// Faceoff Rip Score for this cycle (M7), nil when the cycle wasn't a scored round.
+    /// Optional, so records saved before M10 still decode.
+    public var ripScore: Double?
 
     public init(id: String = UUID().uuidString, startedAt: Date, durationS: Double, source: Source,
                 endReason: EndReason, emergencyReason: EmergencyReason? = nil, profile: ProfileSnapshot,
                 targetTempF: Double?, peakTempF: Double, averageTempF: Double?, boostOffsetsS: [Double],
                 drawCount: Int, batteryStartPct: Double?, batteryEndPct: Double?, isDemo: Bool,
-                telemetry: Data, gate: SessionQualityGate = SessionQualityGate()) {
+                telemetry: Data, ripScore: Double? = nil, gate: SessionQualityGate = SessionQualityGate()) {
         self.id = id
         self.startedAt = startedAt
         self.durationS = durationS.isFinite ? Swift.max(0, durationS) : 0
@@ -85,6 +88,7 @@ public struct RecordedCycle: Codable, Sendable, Equatable, Identifiable {
         self.batteryEndPct = batteryEndPct
         self.isDemo = isDemo
         self.telemetry = telemetry
+        self.ripScore = ripScore.flatMap { $0.isFinite ? $0 : nil }
         let verdict = gate.evaluate(durationSeconds: self.durationS, peakTempF: self.peakTempF)
         self.counted = verdict.counted
         self.notCountedReasons = verdict.reasons
