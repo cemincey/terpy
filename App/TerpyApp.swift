@@ -93,6 +93,7 @@ struct TScreen<Content: View>: View {
             .padding(.bottom, 28)
         }
         .scrollIndicators(.hidden)
+        .clearsTabBar()
         .background { ThemedBackdrop(animated: !model.screenshotMode).ignoresSafeArea() }
         .toolbar(showsNavBar ? .visible : .hidden, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)
