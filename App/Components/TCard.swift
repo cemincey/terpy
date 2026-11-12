@@ -99,6 +99,7 @@ struct TSheet<SheetContent: View>: ViewModifier {
             }
             .padding(20)
             .environment(\.theme, theme)
+            .environment(\.tabBarClearance, 0)   // sheets cover the tab bar
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
             .presentationBackground {
