@@ -40,7 +40,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app
         MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "2"
+        CURRENT_PROJECT_VERSION: "3"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon   # App/Resources/Assets.xcassets (Tagged "T", §8.4)
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/Terpy-Info.plist   # UIBackgroundModes bluetooth-central + TerpyAccessKeyHex
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
