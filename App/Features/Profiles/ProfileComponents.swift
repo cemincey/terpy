@@ -7,6 +7,18 @@ enum ProfileFormat {
         celsius ? "\(Int(((f - 32) * 5 / 9).rounded())) °C" : "\(Int(f.rounded())) °F"
     }
 
+    /// Second line for °C temperature sliders: the device stores °F in 5 °F steps, so °C values
+    /// move by 2–3 degrees per step; showing the °F makes the step size make sense.
+    static func fahrenheitDetail(_ celsius: Bool) -> ((Double) -> String)? {
+        guard celsius else { return nil }
+        return { (f: Double) -> String in "\(Int(f.rounded())) °F on the device" }
+    }
+
+    /// A temperature difference (boost), not an absolute temperature.
+    static func delta(_ f: Double, celsius: Bool) -> String {
+        celsius ? "+\(Int((f * 5 / 9).rounded())) °C" : "+\(Int(f.rounded())) °F"
+    }
+
     static func summary(_ p: Profile, celsius: Bool) -> String {
         var s = "\(temp(p.tempF, celsius: celsius)) · \(Int(p.timeS.rounded())) s"
         if p.boostTempF > 0 { s += " · boost +\(Int(p.boostTempF.rounded()))°" }
@@ -270,12 +282,12 @@ struct SlotQuickEditView: View {
         let limits = store.limits
         let celsius = model.units == .celsius
         VStack(alignment: .leading, spacing: 18) {
-            TSlider("Temperature", value: $tempF, in: limits.minTempF...limits.maxTempF, step: 5) {
+            // TSlider plays the selection haptic itself; a second one here doubled every tick.
+            TSlider("Temperature", value: $tempF, in: limits.minTempF...limits.maxTempF, step: 5,
+                    showsRange: true, detail: ProfileFormat.fahrenheitDetail(celsius)) {
                 ProfileFormat.temp($0, celsius: celsius)
             }
-            .onChange(of: tempF) { _, _ in if model.haptics != .off { Haptics.selection() } }
-            TSlider("Time", value: $timeS, in: limits.minTimeS...limits.maxTimeS, step: 5) { "\(Int($0)) s" }
-                .onChange(of: timeS) { _, _ in if model.haptics != .off { Haptics.selection() } }
+            TSlider("Time", value: $timeS, in: limits.minTimeS...limits.maxTimeS, step: 5, showsRange: true) { "\(Int($0)) s" }
             if tempF > limits.warnTempF {
                 Text("Above your \(ProfileFormat.temp(limits.warnTempF, celsius: celsius)) warn limit.")
                     .font(theme.type.caption).foregroundStyle(theme.palette.warning)
@@ -305,8 +317,10 @@ struct SlotQuickEditView: View {
         .onAppear {
             guard !loaded else { return }
             loaded = true
-            tempF = min(max(Double(dev.activeProfile.tempF), limits.minTempF), limits.maxTempF)
-            timeS = min(max(Double(dev.activeProfile.seconds), limits.minTimeS), limits.maxTimeS)
+            // Start on the slider's 5-step grid so the first drag doesn't jump (a device slot can
+            // hold e.g. 512 °F or 43 s).
+            tempF = min(max((Double(dev.activeProfile.tempF) / 5).rounded() * 5, limits.minTempF), limits.maxTempF)
+            timeS = min(max((Double(dev.activeProfile.seconds) / 5).rounded() * 5, limits.minTimeS), limits.maxTimeS)
         }
     }
 }

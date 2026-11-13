@@ -112,6 +112,9 @@ public struct DrawCalibration: Sendable, Equatable {
         public var endFractionOfPeak: Double = 0.35
         /// Pulls shorter than this are blips.
         public var minPullSeconds: Double = 0.5
+        /// A "pull" that never ends (sensor stuck high, or a held demo control that missed its
+        /// release) fails with `.pullNeverEnded` instead of waiting out the whole timeout.
+        public var maxPullSeconds: Double = 10
         public init() {}
     }
 
@@ -124,8 +127,20 @@ public struct DrawCalibration: Sendable, Equatable {
         public var span: Double
     }
 
+    /// Why calibration failed (plain-language text for the result card).
+    public enum Failure: String, Sendable, Equatable {
+        case timedOut, pullNeverEnded
+        public var message: String {
+            switch self {
+            case .timedOut: return "Didn't catch three pulls in time. Take steady pulls of a second or more, and let go fully between them."
+            case .pullNeverEnded: return "A pull never ended. Let go fully between pulls (the meter should drop back to empty)."
+            }
+        }
+    }
+
     public let config: Config
     public private(set) var stage: Stage = .rest
+    public private(set) var failure: Failure?
     public private(set) var peaks: [Double] = []
     public private(set) var baseline: Double?
     public private(set) var noise: Double = 0
@@ -135,6 +150,7 @@ public struct DrawCalibration: Sendable, Equatable {
     private var restValues: [Double] = []
     private var pullStart: Double?
     private var pullPeak = 0.0
+    private var lastTime: Double?
 
     public init(config: Config = Config()) { self.config = config }
 
@@ -144,6 +160,40 @@ public struct DrawCalibration: Sendable, Equatable {
         guard stage == .done, let baseline else { return nil }
         let normalizer = DrawNormalizer(peaks: peaks)
         return Result(baseline: baseline, noise: noise, peaks: peaks, span: normalizer.span)
+    }
+
+    /// Overall progress 0–1: the rest stage is the first quarter, each pull an equal share after it.
+    public var progress: Double {
+        switch stage {
+        case .done: return 1
+        case .failed: return 0
+        case .rest:
+            guard let s = lastTime, let st = startTime else { return 0 }
+            return 0.25 * Swift.min(1, (s - st) / Swift.max(config.restSeconds, 0.001))
+        case .pulls:
+            return 0.25 + 0.75 * Double(peaks.count) / Double(Swift.max(config.pullsNeeded, 1))
+        }
+    }
+
+    /// True while a pull is in progress (for the "Pulling…" label).
+    public var isPulling: Bool { pullStart != nil }
+
+    /// Advances the clock without a sample, so a dead sensor still times out (call it on every
+    /// loop tick, sample or not).
+    @discardableResult
+    public mutating func tick(time: Double) -> Stage {
+        guard time.isFinite, stage == .rest || stage == .pulls else { return stage }
+        if startTime == nil { startTime = time }
+        lastTime = time
+        if time - startTime! > config.timeoutSeconds { fail(.timedOut) }
+        return stage
+    }
+
+    private mutating func fail(_ f: Failure) {
+        stage = .failed
+        failure = f
+        liveLevel = 0
+        pullStart = nil
     }
 
     /// Seconds left in the rest stage (for the countdown label).
@@ -156,8 +206,9 @@ public struct DrawCalibration: Sendable, Equatable {
     public mutating func ingest(time: Double, raw: Double) -> Stage {
         guard raw.isFinite, time.isFinite, stage == .rest || stage == .pulls else { return stage }
         if startTime == nil { startTime = time }
+        lastTime = time
         let elapsed = time - startTime!
-        if elapsed > config.timeoutSeconds { stage = .failed; return stage }
+        if elapsed > config.timeoutSeconds { fail(.timedOut); return stage }
 
         switch stage {
         case .rest:
@@ -177,6 +228,7 @@ public struct DrawCalibration: Sendable, Equatable {
                 if lift > startLift { pullStart = time; pullPeak = lift }
             } else {
                 pullPeak = Swift.max(pullPeak, lift)
+                if time - pullStart! > config.maxPullSeconds { fail(.pullNeverEnded); return stage }
                 if lift < config.endFractionOfPeak * pullPeak {
                     if time - pullStart! >= config.minPullSeconds { peaks.append(pullPeak) }
                     pullStart = nil
@@ -208,6 +260,12 @@ public struct DemoDrawSynth: Sendable {
     private var lastTime: Double?
 
     public init(seed: UInt64 = 0x7E2F) { rng = FaceoffRandom(seed: seed) }
+
+    /// Back to rest (call before a new calibration or round so an old pull doesn't leak in).
+    public mutating func reset() {
+        level = 0
+        lastTime = nil
+    }
 
     public mutating func sample(time: Double, holding: Bool) -> Double {
         let dt = Swift.max(0, time - (lastTime ?? time))

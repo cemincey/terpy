@@ -272,6 +272,12 @@ Open the **Lights** tab.
 102. **Reduce Motion.** Settings → Accessibility → Motion → Reduce Motion on. Use Home, run a 1v1 countdown.
      → Animations become fades or stop; everything still works. Turn it off. *If not:* screenshot.
 
+## Phase 11 — Owner-report fixes (2026-11-13: ramp presets, calibration, Home sliders)
+
+105. **Temperature ramps section.** Heat tab → scroll below "Temperature ramping" → "Temperature ramps". Every row shows a name, a one-line intent and a mini curve. Tap **Rise**: the row gets a check and "Armed: Rise"; the "Temperature ramping" card now says the next cycle on this slot runs it. **No heat starts.** Drag Intensity to 50 % and back to 150 %: the mini curves flatten / deepen, and the armed ramp follows. Hold-to-start a cycle: the ramp runs (status "Running"). While running, the ramp rows are greyed out ("Stop the cycle to change the ramp"). Stop. Tap **Remove**: the ramp is gone, the slot itself is unchanged. Repeat once with a §7.4 curve (e.g. **Session step**).
+106. **Pull calibration.** 1v1 → Calibrate (or Onboarding step 4). Start: step 1 "Rest" counts down 4 s with the progress bar filling to a quarter. Step 2: take three normal pulls (Demo: hold "Hold to draw" ~1.5 s, let go fully, three times — or tap **Do the pulls for me (Demo)**). The counter goes 0/3 → 3/3 and the result card shows **Resting level**, **Span** and **Pulls 3**. Then tap Start, hold the demo button for > 10 s: it fails with "A pull never ended…" and a **Try again** button. On the real Proxy: note the resting level and span you got.
+107. **Home temperature sliders.** Home → long-press the dial → Edit sheet. Temperature and Time sliders: value text sits right-aligned on one line, thumb is never clipped at either end, the fill lines up with the track, range ends show under each track. Every drag step is 5 °F / 5 s. Switch Settings → Units to °C: the value reads in °C with "… °F on the device" under it, and the dial reads "Target NNN °C". Check all three themes (Glassware, Soft Clay, Tagged) and one accessibility text size (title and value stack instead of overlapping). With no device connected the dial shows "--" instead of 0°.
+
 ## Wrap-up (optional, destructive, do last)
 
 103. **Reset app data.** Data & privacy → Reset → type RESET.
@@ -308,4 +314,5 @@ Open the **Lights** tab.
 | 98–99 Battery | | |
 | 100–102 Accessibility | | |
 | 103–104 Wrap-up | | |
+| 105–107 Ramp presets / calibration / sliders | | |
 | Failed step numbers | | |

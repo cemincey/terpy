@@ -143,19 +143,46 @@ struct TToggle: View {
 
 struct TSlider: View {
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @Environment(\.isEnabled) private var isEnabled
     var title: String
     @Binding var value: Double
     var range: ClosedRange<Double>
     var step: Double
     var format: (Double) -> String
+    /// Optional second line under the value (e.g. the °F the device stores while showing °C).
+    var detail: ((Double) -> String)?
+    /// Show the range ends under the track.
+    var showsRange: Bool
 
     init(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double,
+         showsRange: Bool = false, detail: ((Double) -> String)? = nil,
          format: @escaping (Double) -> String) {
         self.title = title
         self._value = value
         self.range = range
         self.step = step
+        self.showsRange = showsRange
+        self.detail = detail
         self.format = format
+    }
+
+    /// The step grid inside the range: the lowest/highest multiples of `step` that fit, so every
+    /// value the slider can produce is on-grid (e.g. 5 °F) even if a device limit is not.
+    private var gridRange: ClosedRange<Double> {
+        guard step > 0, range.upperBound > range.lowerBound else { return range }
+        let lo = (range.lowerBound / step).rounded(.up) * step
+        let hi = (range.upperBound / step).rounded(.down) * step
+        return lo <= hi ? lo...hi : range
+    }
+
+    private func snap(_ raw: Double) -> Double {
+        let g = gridRange
+        guard step > 0, raw.isFinite else { return g.lowerBound }
+        let stepped = (raw / step).rounded() * step
+        // Trim float noise from fractional steps (0.1 → 1.2000000000000002).
+        let clean = (stepped * 1_000_000).rounded() / 1_000_000
+        return min(max(clean, g.lowerBound), g.upperBound)
     }
 
     private var fraction: Double {
@@ -166,52 +193,99 @@ struct TSlider: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(title).font(theme.type.body).foregroundStyle(p.textPrimary)
-                Spacer()
-                Text(format(value)).font(theme.type.numeralsSmall).foregroundStyle(p.accentText)
+        let ax = dynamicType.isAccessibilitySize
+        let header = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        VStack(alignment: .leading, spacing: 8) {
+            header {
+                Text(title)
+                    .font(theme.type.body)
+                    .foregroundStyle(p.textPrimary)
+                    .lineLimit(ax ? 3 : 1)
+                    .minimumScaleFactor(ax ? 1 : 0.8)
+                    .layoutPriority(0)
+                if !ax { Spacer(minLength: 8) }
+                VStack(alignment: ax ? .leading : .trailing, spacing: 0) {
+                    Text(format(value))
+                        .font(theme.type.numeralsSmall)
+                        .monospacedDigit()
+                        .foregroundStyle(p.accentText)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .contentTransition(.numericText())
+                    if let detail {
+                        Text(detail(value))
+                            .font(theme.type.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(p.textSecondary)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
+                .layoutPriority(1)
             }
             GeometryReader { geo in
                 let w = geo.size.width
                 let thumb: CGFloat = 28
+                let trackH: CGFloat = 8
+                let sticker = theme.surface == .sticker
                 ZStack(alignment: .leading) {
-                    Capsule().fill(p.track).frame(height: 8)
-                        .themedSurface(.capsule, state: theme.surface == .clay ? .pressed : .raised)
+                    // Plain track + fill drawn at the same size and position. (The track used to
+                    // carry a themed surface: a glass blob on Glassware, an inset shadow wider than
+                    // the 8 pt track on Soft Clay, and an offset hard shadow on Tagged, so the fill
+                    // and thumb looked misaligned with the track.)
+                    Capsule().fill(p.track)
+                        .frame(height: trackH)
                     Capsule()
                         .fill(LinearGradient(colors: p.heatStops, startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(thumb / 2, (w - thumb) * fraction + thumb / 2), height: 8)
+                        .frame(width: max(thumb / 2, (w - thumb) * fraction + thumb / 2), height: trackH)
+                    Capsule()
+                        .stroke(sticker ? p.stroke : p.stroke.opacity(0.5), lineWidth: sticker ? 1.5 : 0.5)
+                        .frame(height: trackH)
                     Circle()
-                        .fill(theme.surface == .sticker ? p.textPrimary : Color.white)
-                        .overlay(Circle().stroke(theme.surface == .sticker ? p.accent : Color.black.opacity(0.08),
-                                                 lineWidth: theme.surface == .sticker ? 3 : 1))
-                        .shadow(color: .black.opacity(0.22), radius: 3, y: 2)
+                        .fill(sticker ? p.textPrimary : Color.white)
+                        .overlay(Circle().stroke(sticker ? p.accent : Color.black.opacity(0.12),
+                                                 lineWidth: sticker ? 3 : 1))
+                        .shadow(color: .black.opacity(sticker ? 0 : 0.22), radius: 3, y: 2)
                         .frame(width: thumb, height: thumb)
                         .offset(x: (w - thumb) * fraction)
                 }
-                .frame(height: 44)
+                .frame(width: w, height: 44)
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0).onChanged { g in
                         let f = min(max((g.location.x - thumb / 2) / max(w - thumb, 1), 0), 1)
                         let raw = range.lowerBound + Double(f) * (range.upperBound - range.lowerBound)
-                        let stepped = (raw / step).rounded() * step
-                        if stepped != value {
-                            value = min(max(stepped, range.lowerBound), range.upperBound)
+                        let next = snap(raw)
+                        if next != value {
+                            value = next
                             Haptics.selection()
                         }
                     }
                 )
             }
             .frame(height: 44)
+            .opacity(isEnabled ? 1 : 0.5)
+            if showsRange {
+                HStack {
+                    Text(format(gridRange.lowerBound))
+                    Spacer()
+                    Text(format(gridRange.upperBound))
+                }
+                .font(theme.type.caption)
+                .monospacedDigit()
+                .foregroundStyle(p.textSecondary)
+                .lineLimit(1)
+                .accessibilityHidden(true)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
-        .accessibilityValue(format(value))
+        .accessibilityValue(detail.map { format(value) + ", " + $0(value) } ?? format(value))
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: value = min(value + step, range.upperBound)
-            case .decrement: value = max(value - step, range.lowerBound)
+            case .increment: value = snap(value + step)
+            case .decrement: value = snap(value - step)
             @unknown default: break
             }
         }

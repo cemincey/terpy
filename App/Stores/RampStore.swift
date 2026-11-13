@@ -37,6 +37,8 @@ final class RampStore {
     private(set) var active: ActiveRamp?
     private(set) var history: [RunSummary] = []
     var lastRun: RunSummary? { history.first }
+    /// Bumped when a built-in ramp preset is armed or disarmed (the armed record lives in defaults).
+    var armRevision = 0
 
     /// Owner switch (Heat screen). Off = cycles run on the device's own profile only.
     var enabled: Bool {
@@ -248,5 +250,66 @@ final class RampStore {
             case .noTarget: return "No target to ramp from"
             }
         }
+    }
+}
+
+// MARK: - Built-in ramp presets (Heat tab "Temperature ramps")
+
+extension RampStore {
+    struct ArmedPreset: Codable, Equatable {
+        var presetID: String
+        var intensity: Double
+        var profileID: String
+    }
+
+    private func armedKey(_ slot: Int) -> String? {
+        guard let key = device.profileDeviceKey else { return nil }
+        return "terpy.ramp.armedPreset." + key + "." + String(slot)
+    }
+
+    /// The built-in ramp preset armed on `slot`, if its profile still carries that ramp.
+    func armedPreset(slot: Int) -> ArmedPreset? {
+        _ = armRevision
+        guard let k = armedKey(slot), let data = defaults.data(forKey: k),
+              let a = try? JSONDecoder().decode(ArmedPreset.self, from: data),
+              let bound = profiles.boundProfile(slot: slot), bound.id == a.profileID, bound.ramp != nil else { return nil }
+        return a
+    }
+
+    /// Arms a built-in ramp preset on the active slot: sets the ramp on the library profile bound to
+    /// that slot (or a new library profile mirroring the slot's own temp/time, then binds it).
+    /// Nothing is written to the device and heat is never started — the ramp runs only inside the
+    /// next cycle the owner starts (§12.1), clamped to the device limits.
+    @discardableResult
+    func arm(_ preset: RampPreset, intensity: Double) -> Profile? {
+        guard !device.phase.isRunning, device.profileDeviceKey != nil else { return nil }
+        let slot = device.activeProfileID
+        let chip = device.activeProfile
+        var p = profiles.boundProfile(slot: slot)
+            ?? Profile(name: chip.name, tempF: Double(chip.tempF), timeS: Double(chip.seconds), createdAt: Date())
+        let k = RampPreset.clampIntensity(intensity)
+        p.ramp = preset.curve(baseF: p.tempF, durationS: p.timeS, intensity: k, limits: profiles.limits)
+        let v = profiles.save(p)
+        guard v.isValid, let saved = profiles.profile(id: v.profile.id), saved.ramp != nil else { return nil }
+        profiles.bind(slot: slot, to: saved.id)
+        enabled = true
+        if let key = armedKey(slot),
+           let data = try? JSONEncoder().encode(ArmedPreset(presetID: preset.id, intensity: k, profileID: saved.id)) {
+            defaults.set(data, forKey: key)
+        }
+        armRevision += 1
+        return saved
+    }
+
+    /// Removes the ramp from the active slot's profile (the slot itself is untouched).
+    func disarm() {
+        guard !device.phase.isRunning else { return }
+        let slot = device.activeProfileID
+        if var p = profiles.boundProfile(slot: slot), p.ramp != nil {
+            p.ramp = nil
+            profiles.save(p)
+        }
+        if let key = armedKey(slot) { defaults.removeObject(forKey: key) }
+        armRevision += 1
     }
 }

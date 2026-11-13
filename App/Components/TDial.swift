@@ -12,6 +12,8 @@ struct TDial: View {
     var boostCount: Int
     var profileColor: Color
     var useCelsius = false
+    /// False while no device is connected: the heater reads "--" instead of a fake 0°.
+    var heaterKnown = true
     var animated = true
     var diameter: CGFloat = 290
     var onAdjust: ((Double) -> Void)?
@@ -66,7 +68,7 @@ struct TDial: View {
 
     private var accessibilityValue: String {
         let phaseText = "Phase \(phase.label)"
-        let heaterText = "heater \(shown(heaterF)) \(unitWord)"
+        let heaterText = heaterKnown ? "heater \(shown(heaterF)) \(unitWord)" : "heater not connected"
         let targetText = "target \(shown(targetF)) \(unitWord)"
         var parts: [String] = [phaseText, heaterText, targetText]
         if phase.isRunning { parts.append("\(max(timeRemaining, 0)) seconds left") }
@@ -182,7 +184,7 @@ struct TDial: View {
                 .tracking(1.5)
                 .foregroundStyle(phase.isRunning ? p.accentText : p.textSecondary)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
-                Text("\(shown(heaterF))")
+                Text(heaterKnown ? "\(shown(heaterF))" : "--")
                     .font(theme.type.numeralsHero)
                     .foregroundStyle(p.textPrimary)
                     .contentTransition(.numericText())
@@ -192,15 +194,21 @@ struct TDial: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            Text("Target \(shown(targetF))°")
+            Text("Target \(shown(targetF)) \(useCelsius ? "°C" : "°F")")
                 .font(theme.type.numeralsSmall)
+                .monospacedDigit()
                 .foregroundStyle(p.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             HStack(spacing: 10) {
                 Label(phase.isRunning ? timeString(timeRemaining) : "--:--", systemImage: "timer")
                 Label("\(boostCount)", systemImage: "bolt.fill")
             }
             .labelStyle(.titleAndIcon)
             .font(theme.type.numeralsSmall)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .foregroundStyle(p.textPrimary)
             .padding(.top, 6)
         }
