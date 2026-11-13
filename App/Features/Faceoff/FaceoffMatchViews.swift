@@ -386,9 +386,8 @@ private struct HoldToDraw: View {
             .frame(maxWidth: .infinity, minHeight: 56)
             .themedSurface(.control, state: holding ? .pressed : .raised, fill: holding ? p.accent : nil)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { _ in if !holding { holding = true } }
-                .onEnded { _ in holding = false })
+            .onLongPressGesture(minimumDuration: 60, maximumDistance: 40, perform: {},
+                                onPressingChanged: { holding = $0 })
             .accessibilityElement()
             .accessibilityLabel("Hold to draw, Demo")
             .accessibilityAddTraits(.isButton)

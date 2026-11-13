@@ -22,49 +22,66 @@ struct FaceoffCalibrationView: View {
                     .foregroundStyle(p.textPrimary)
             }
 
-            if let cal = store.calibration {
+            if let cal = store.calibration, cal.stage == .rest || cal.stage == .pulls {
                 TCard(sticker: true, stickerShadow: p.accent2) {
-                    switch cal.stage {
-                    case .rest:
+                    stepRow(1, "Rest", done: cal.stage != .rest, current: cal.stage == .rest)
+                    stepRow(2, "Three normal pulls (\(cal.peaks.count)/\(cal.config.pullsNeeded))",
+                            done: false, current: cal.stage == .pulls)
+                    ProgressView(value: cal.progress)
+                        .tint(p.accent)
+                        .accessibilityLabel("Calibration progress")
+                        .accessibilityValue("\(Int((cal.progress * 100).rounded())) percent")
+                    if cal.stage == .rest {
                         TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
-                            Text("Don't draw… \(Int(store.calibrationRestRemaining(at: ctx.date).rounded(.up)))")
+                            Text("Don't draw… \(Int(store.calibrationRestRemaining(at: ctx.date).rounded(.up))) s")
                                 .font(theme.type.title)
                                 .foregroundStyle(p.textPrimary)
                         }
-                    case .pulls:
-                        Text("Pull \(min(cal.peaks.count + 1, cal.config.pullsNeeded)) of \(cal.config.pullsNeeded)")
+                    } else {
+                        Text(cal.isPulling ? "Pulling…" : "Pull \(min(cal.peaks.count + 1, cal.config.pullsNeeded)) of \(cal.config.pullsNeeded)")
                             .font(theme.type.title)
                             .foregroundStyle(p.textPrimary)
                         RipMeter(level: cal.liveLevel, warnAt: 2, label: "Draw")
+                        Text("Pull for a second or more, then let go fully so the meter drops back.")
+                            .font(theme.type.caption)
+                            .foregroundStyle(p.textSecondary)
                         if dev.isDemo {
                             DemoHold(store: store)
+                            TButton(store.demoAutoPulling ? "Pulling for you…" : "Do the pulls for me (Demo)",
+                                    systemImage: "wand.and.stars", fullWidth: true) { store.demoAutoPull() }
+                                .disabled(store.demoAutoPulling)
+                                .accessibilityIdentifier("faceoff.calibrate.autoPull")
                         }
-                    case .done:
-                        Label("Calibrated", systemImage: "checkmark.seal.fill")
-                            .font(theme.type.title)
-                            .foregroundStyle(p.success)
-                    case .failed:
-                        Label("Didn't catch three pulls", systemImage: "exclamationmark.triangle.fill")
-                            .font(theme.type.headline)
-                            .foregroundStyle(p.warning)
-                        Text("Try again with steady pulls of a second or more.")
-                            .font(theme.type.callout)
-                            .foregroundStyle(p.textSecondary)
                     }
-                    if cal.stage == .rest || cal.stage == .pulls {
-                        TButton("Cancel", systemImage: "xmark") { store.stopCalibration() }
-                    }
+                    TButton("Cancel", systemImage: "xmark") { store.stopCalibration() }
                 }
             }
 
             if let r = store.calibrationResult, store.calibration?.stage == .done {
-                TCard {
-                    Text("Resting level \(String(format: "%.3f", r.baseline)) · span \(String(format: "%.3f", r.span))")
-                        .font(theme.type.numeralsSmall)
-                        .foregroundStyle(p.textPrimary)
+                TCard(sticker: true, stickerShadow: p.accent2) {
+                    Label("Calibrated", systemImage: "checkmark.seal.fill")
+                        .font(theme.type.title)
+                        .foregroundStyle(p.success)
+                    HStack(alignment: .top, spacing: 0) {
+                        resultStat(String(format: "%.3f", r.baseline), "Resting level")
+                        resultStat(String(format: "%.3f", r.span), "Span")
+                        resultStat("\(r.peaks.count)", "Pulls")
+                    }
                     Text("Saved. Faceoffs now read your pulls at this scale and keep adapting as you play.")
                         .font(theme.type.caption)
                         .foregroundStyle(p.textSecondary)
+                }
+                .accessibilityIdentifier("faceoff.calibrate.result")
+            }
+            if let cal = store.calibration, cal.stage == .failed {
+                TCard {
+                    Label("Calibration didn't finish", systemImage: "exclamationmark.triangle.fill")
+                        .font(theme.type.headline)
+                        .foregroundStyle(p.warning)
+                    Text((cal.failure ?? .timedOut).message + " Caught \(cal.peaks.count) of \(cal.config.pullsNeeded).")
+                        .font(theme.type.callout)
+                        .foregroundStyle(p.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let e = store.calibrationError {
@@ -72,8 +89,9 @@ struct FaceoffCalibrationView: View {
             }
 
             if store.calibration == nil || store.calibration?.stage == .done || store.calibration?.stage == .failed {
-                TButton(store.prefs.calibratedAt == nil ? "Start calibration" : "Calibrate again",
-                        systemImage: "dial.medium.fill", kind: .primary, fullWidth: true) {
+                let retry = store.calibration?.stage == .failed || store.calibrationError != nil
+                TButton(retry ? "Try again" : (store.prefs.calibratedAt == nil ? "Start calibration" : "Calibrate again"),
+                        systemImage: retry ? "arrow.clockwise" : "dial.medium.fill", kind: .primary, fullWidth: true) {
                     store.startCalibration()
                 }
                 .disabled(!dev.isConnected || dev.phase.isRunning)
@@ -104,6 +122,36 @@ struct FaceoffCalibrationView: View {
             if let s = store.calibration?.stage, s == .rest || s == .pulls { store.stopCalibration() }
         }
     }
+
+    private func stepRow(_ n: Int, _ text: String, done: Bool, current: Bool) -> some View {
+        let p = theme.palette
+        let symbol = done ? "checkmark.circle.fill" : (current ? "\(n).circle.fill" : "\(n).circle")
+        let tint = done ? p.success : (current ? p.accentText : p.textSecondary)
+        return Label {
+            Text(text)
+                .font(current ? theme.type.callout.weight(.semibold) : theme.type.callout)
+                .foregroundStyle(current || done ? p.textPrimary : p.textSecondary)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(tint)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(done ? "done" : (current ? "now" : "next"))
+    }
+
+    private func resultStat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(theme.type.numeralsSmall)
+                .foregroundStyle(theme.palette.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label)
+                .font(theme.type.caption)
+                .foregroundStyle(theme.palette.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
 }
 
 private struct DemoHold: View {
@@ -118,9 +166,11 @@ private struct DemoHold: View {
             .frame(maxWidth: .infinity, minHeight: 56)
             .themedSurface(.control, state: store.demoHolding ? .pressed : .raised, fill: store.demoHolding ? p.accent : nil)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { _ in if !store.demoHolding { store.demoHolding = true } }
-                .onEnded { _ in store.demoHolding = false })
+            // onPressingChanged always reports the release, including when the surrounding
+            // ScrollView takes the touch over. The old DragGesture lost its onEnded then, leaving
+            // the demo "pull" held forever, so no pull ever ended.
+            .onLongPressGesture(minimumDuration: 60, maximumDistance: 40, perform: {},
+                                onPressingChanged: { store.demoHolding = $0 })
             .accessibilityElement()
             .accessibilityLabel("Hold to draw, Demo")
             .accessibilityAddTraits(.isButton)

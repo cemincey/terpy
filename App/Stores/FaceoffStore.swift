@@ -602,6 +602,8 @@ final class FaceoffStore {
         calibrationResult = nil
         calibrationError = nil
         demoHolding = false
+        demoAutoPullTask?.cancel()
+        synth.reset()   // a pull left over from a Demo round must not leak into the rest stage
         let start = Date()
         calStart = start
         calLoop = Task { [weak self] in
@@ -609,6 +611,8 @@ final class FaceoffStore {
             while !Task.isCancelled {
                 guard let self, var cal = self.calibration else { return }
                 let t = Date().timeIntervalSince(start)
+                // Advance the clock even without a sample so a silent sensor still times out.
+                cal.tick(time: t)
                 let raw: Double?
                 if self.device.isDemo {
                     raw = self.synth.sample(time: t, holding: self.demoHolding)
@@ -634,7 +638,12 @@ final class FaceoffStore {
                     self.notify(.success)
                     return
                 }
-                if cal.stage == .failed { self.notify(.error); return }
+                if cal.stage == .failed {
+                    self.demoHolding = false
+                    self.demoAutoPullTask?.cancel()
+                    self.notify(.error)
+                    return
+                }
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
@@ -642,9 +651,34 @@ final class FaceoffStore {
 
     func stopCalibration() {
         cancelCalibrationLoop()
+        demoAutoPullTask?.cancel()
+        demoAutoPulling = false
         calibration = nil
         demoHolding = false
     }
+
+    /// Demo only: takes the remaining calibration pulls for you (1.4 s hold, 1.2 s release each),
+    /// so calibration can be checked without a press-and-hold gesture.
+    func demoAutoPull() {
+        guard device.isDemo, calibration?.stage == .pulls else { return }
+        demoAutoPullTask?.cancel()
+        demoAutoPulling = true
+        demoAutoPullTask = Task { [weak self] in
+            defer { self?.demoAutoPulling = false }
+            while !Task.isCancelled {
+                guard let self, let cal = self.calibration, cal.stage == .pulls else { return }
+                self.demoHolding = true
+                try? await Task.sleep(for: .milliseconds(1400))
+                guard !Task.isCancelled else { return }
+                self.demoHolding = false
+                try? await Task.sleep(for: .milliseconds(1200))
+            }
+        }
+    }
+
+    private(set) var demoAutoPulling = false
+
+    @ObservationIgnored private var demoAutoPullTask: Task<Void, Never>?
 
     /// Seconds left in the "don't draw" rest stage.
     func calibrationRestRemaining(at date: Date) -> Double {

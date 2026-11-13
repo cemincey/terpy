@@ -99,6 +99,8 @@ struct HeatView: View {
 
             RampStatusCard()
 
+            RampPresetsSection()
+
             TSectionLabel(text: "Recent cycles")
             TCard {
                 let recent = Array(dev.sessions.recent.prefix(6))

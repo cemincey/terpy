@@ -24,6 +24,7 @@ struct HomeView: View {
                 boostCount: dev.boostCount,
                 profileColor: dev.activeProfile.color,
                 useCelsius: model.units == .celsius,
+                heaterKnown: model.deviceAvailable,
                 animated: !model.screenshotMode,
                 diameter: 280,
                 onAdjust: { dev.setActiveProfileTemp($0) },

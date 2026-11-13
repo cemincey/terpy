@@ -58,7 +58,8 @@ struct ProfileEditorView: View {
             }
 
             TCard {
-                TSlider("Temperature", value: $draft.tempF, in: limits.minTempF...limits.maxTempF, step: 5) {
+                TSlider("Temperature", value: $draft.tempF, in: limits.minTempF...limits.maxTempF, step: 5,
+                        showsRange: true, detail: ProfileFormat.fahrenheitDetail(celsius)) {
                     ProfileFormat.temp($0, celsius: celsius)
                 }
                 if draft.tempF > limits.warnTempF {
@@ -66,7 +67,7 @@ struct ProfileEditorView: View {
                         .font(theme.type.caption).foregroundStyle(p.warning)
                 }
                 TSlider("Time", value: $draft.timeS, in: limits.minTimeS...limits.maxTimeS, step: 1) { "\(Int($0)) s" }
-                TSlider("Boost temperature", value: $draft.boostTempF, in: 0...limits.maxBoostTempF, step: 1) { "+\(Int($0))°F" }
+                TSlider("Boost temperature", value: $draft.boostTempF, in: 0...limits.maxBoostTempF, step: 1) { ProfileFormat.delta($0, celsius: celsius) }
                 TSlider("Boost time", value: $draft.boostTimeS, in: 0...limits.maxBoostTimeS, step: 1) { "+\(Int($0)) s" }
             }
 
