@@ -55,6 +55,8 @@ final class BackgroundServices: TerpyIntentHandler {
     @ObservationIgnored private var lastLink: LinkStatus = .none
     @ObservationIgnored private var lastBatteryPct: Int?
     @ObservationIgnored private var pendingPreheatAt: Date?
+    /// Slot (0-based) a "Start <flavor>" request wants selected before its confirmation shows.
+    @ObservationIgnored private var pendingPreheatSlot: Int?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var reminderScheduledOn: Date?
     @ObservationIgnored private var heatToken: UUID?
@@ -182,6 +184,7 @@ final class BackgroundServices: TerpyIntentHandler {
     }
 
     private func deviceChanged() {
+        applyPendingPreheatSlot()
         let d = model.device
         let now = Date()
         let connected = d.link.isConnected
@@ -257,8 +260,13 @@ final class BackgroundServices: TerpyIntentHandler {
         foreground = true
         endBackgroundTask("foreground")
         note("foreground · link \(model.device.link.label)")
-        if SnapshotStore.takePendingPreheat() { intentRequestPreheat() }
-        if let at = pendingPreheatAt, Date().timeIntervalSince(at) > 120 { pendingPreheat = false; pendingPreheatAt = nil }
+        if let req = SnapshotStore.takePendingLaunch() {
+            switch req.kind {
+            case .preheat: intentRequestPreheat(slot: req.slot)
+            case .faceoff: intentOpenFaceoff()
+            }
+        }
+        if let at = pendingPreheatAt, Date().timeIntervalSince(at) > 120 { cancelPreheat() }
         scheduleReminderIfNeeded()
         deviceChanged()
     }
@@ -347,16 +355,36 @@ final class BackgroundServices: TerpyIntentHandler {
         return "\(d.deviceName) battery: \(Int(pct.rounded()))%\(d.isCharging ? ", charging" : "")."
     }
 
-    func intentRequestPreheat() {
-        note("intent: Preheat in Terpy → confirmation shown")
+    func intentRequestPreheat(slot: Int?) {
+        note("intent: Preheat in Terpy\(slot.map { " (slot \($0 + 1))" } ?? "") → confirmation shown")
         pendingPreheat = true
         pendingPreheatAt = Date()
+        pendingPreheatSlot = slot
+        applyPendingPreheatSlot()
+    }
+
+    func intentOpenFaceoff() {
+        note("intent: Start a faceoff → 1v1 tab")
+        model.selectedTab = .faceoff
+    }
+
+    /// Selects the slot a "Start <flavor>" request asked for, once the device is connected and idle
+    /// (the app may still be connecting when the intent runs). Selecting a slot starts nothing; the
+    /// confirmation sheet shows the resulting profile and heat starts only from its Start tap.
+    private func applyPendingPreheatSlot() {
+        guard pendingPreheat, let slot = pendingPreheatSlot else { return }
+        let d = model.device
+        guard d.isConnected, !d.phase.isRunning else { return }
+        pendingPreheatSlot = nil
+        guard d.activeProfileID != slot, d.profiles.contains(where: { $0.id == slot }) else { return }
+        d.selectProfile(slot)
     }
 
     /// Confirmation sheet's Start button — a direct tap (§12.1), routed through DeviceStore.
     func confirmPreheat() {
         pendingPreheat = false
         pendingPreheatAt = nil
+        pendingPreheatSlot = nil
         note("preheat confirmed by tap")
         model.device.startHeat()
     }
@@ -364,6 +392,7 @@ final class BackgroundServices: TerpyIntentHandler {
     func cancelPreheat() {
         pendingPreheat = false
         pendingPreheatAt = nil
+        pendingPreheatSlot = nil
     }
 
     private func waitForConnection(seconds: Double) async {

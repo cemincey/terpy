@@ -251,8 +251,7 @@ Open the **Lights** tab.
     → Terpy opens with "Start heat?". **Cancel** → nothing heats (wait 10 s). Repeat → **Start** → heat starts. Stop it. *If not:* safety fail if it heated before the tap.
 95. **Siri / Shortcuts.** "Puffco battery in Terpy"; start a cycle and say "Stop heat in Terpy"; run the Preheat shortcut.
     → Battery % answered; Stop stops the cycle; Preheat opens Terpy and asks to confirm, heat only after the tap. *If not:* note the phrase.
-96. **No heat-starting Shortcuts.** Open the Shortcuts app → Terpy's actions.
-    → Only **Stop heat**, **Puffco battery** and **Preheat in Terpy** are offered ("Start Flavor" / "Start a faceoff" were deliberately not built in v1.0.0). *If not:* screenshot the list.
+96. **Shortcut list and the two new intents.** Open the Shortcuts app → Terpy's actions. Offered: **Stop heat**, **Puffco battery**, **Preheat in Terpy**, **Start a flavor in Terpy** (Slot 1–4) and **Start a faceoff in Terpy**. Run **Start a flavor** with Slot 3: Terpy opens, the "Start heat?" sheet shows slot 3's profile selected. **Cancel** → wait 10 s: nothing heats (safety fail if it does). Run it again → **Start heat** → heat starts; Stop it. Say "Start slot 2 in Terpy" once. Run **Start a faceoff**: Terpy opens on the 1v1 tab and **nothing heats**. Cold-launch check: force-quit Terpy, run Start a flavor again: the sheet still appears and shows the chosen slot once connected. *If not:* screenshot the sheet and note the phrase / whether Terpy was already running.
 97. **Logs.** Export the background log and diagnostics.
     → Background log shows background launch/wake lines, `cycle started (deviceButton, background)`, `cycle ended … logged`, and whether a background Live Activity start was refused. *If not:* send it anyway.
 
@@ -277,6 +276,7 @@ Open the **Lights** tab.
 105. **Temperature ramps section.** Heat tab → scroll below "Temperature ramping" → "Temperature ramps". Every row shows a name, a one-line intent and a mini curve. Tap **Rise**: the row gets a check and "Armed: Rise"; the "Temperature ramping" card now says the next cycle on this slot runs it. **No heat starts.** Drag Intensity to 50 % and back to 150 %: the mini curves flatten / deepen, and the armed ramp follows. Hold-to-start a cycle: the ramp runs (status "Running"). While running, the ramp rows are greyed out ("Stop the cycle to change the ramp"). Stop. Tap **Remove**: the ramp is gone, the slot itself is unchanged. Repeat once with a §7.4 curve (e.g. **Session step**).
 106. **Pull calibration.** 1v1 → Calibrate (or Onboarding step 4). Start: step 1 "Rest" counts down 4 s with the progress bar filling to a quarter. Step 2: take three normal pulls (Demo: hold "Hold to draw" ~1.5 s, let go fully, three times — or tap **Do the pulls for me (Demo)**). The counter goes 0/3 → 3/3 and the result card shows **Resting level**, **Span** and **Pulls 3**. Then tap Start, hold the demo button for > 10 s: it fails with "A pull never ended…" and a **Try again** button. On the real Proxy: note the resting level and span you got.
 107. **Home temperature sliders.** Home → long-press the dial → Edit sheet. Temperature and Time sliders: value text sits right-aligned on one line, thumb is never clipped at either end, the fill lines up with the track, range ends show under each track. Every drag step is 5 °F / 5 s. Switch Settings → Units to °C: the value reads in °C with "… °F on the device" under it, and the dial reads "Target NNN °C". Check all three themes (Glassware, Soft Clay, Tagged) and one accessibility text size (title and value stack instead of overlapping). With no device connected the dial shows "--" instead of 0°.
+108. **Start-flavor sheet follows the slot.** With the Proxy connected and idle, run **Start a flavor** for a slot other than the active one. The sheet's text names that slot's profile and temperature within ~2 s of connecting (the chip row highlights it). Start a cycle from Home, then run the shortcut: the sheet opens but the slot does **not** change mid-cycle and Start is disabled until the cycle ends.
 
 ## Wrap-up (optional, destructive, do last)
 
@@ -314,5 +314,5 @@ Open the **Lights** tab.
 | 98–99 Battery | | |
 | 100–102 Accessibility | | |
 | 103–104 Wrap-up | | |
-| 105–107 Ramp presets / calibration / sliders | | |
+| 105–108 Ramp presets / calibration / sliders / start-flavor | | |
 | Failed step numbers | | |
