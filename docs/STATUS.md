@@ -1,6 +1,12 @@
 # Terpy — Status
 
-_Updated 2026-11-11. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md)._
+_Updated 2026-11-14. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md)._
+
+## 2026-11-14 — post-M10 additions
+- **Since the 11-11 record (already on `main`):** Tagged "T" app icon, credited Wikimedia Commons bot photos with a "Bot photos" off switch, tab-bar clearance fix, the 11-13 Demo fixes (ramp presets, pull calibration, sliders). See DECISIONS 2026-11-12 / 11-13.
+- **New Shortcuts:** "Start a flavor in Terpy" (Slot 1–4) and "Start a faceoff in Terpy". Neither starts heat: the first selects the slot and shows the "Start heat?" confirmation, the second opens the 1v1 tab (DECISIONS 2026-11-14). Device steps 96 and 108 in `ON_DEVICE_TESTS.md`.
+- **CI note:** the two `CI` manual runs on 11-13 (43481022427, 43483589922) show the macOS `App build` job *cancelled* at ~15 min with no log; the `kit` job was green. The unsigned-IPA archive job (same compile) is green on `860f1a0` (run 43491817050), so it is treated as the compile gate.
+- **Windows `swift test`:** 372 tests, 0 failures (before the intents change, which is app-side only).
 
 ## Milestone: M10 — Hardening + release ✅ BUILT (2026-11-11) · v1.0.0 IPA ready · awaiting the owner's single live test
 
