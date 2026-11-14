@@ -107,3 +107,8 @@ Slot/ramp adapters live in TerpyKit so the write → read-back → verify path i
 - **Cold launch:** when the intent runs before `TerpyRuntime.handler` exists, a `PendingLaunch` (kind, slot, time) is written to the App Group (`pending-launch.json`, replaces `pending-preheat.json`) and read on the next activation if newer than 120 s.
 - Verification is compile + device steps 96 and 108 only (App Intents can't run on Windows or in the simulator CI).
 
+## 2026-11-14 — Home dial rings (owner report: odd start/stop points, no motion)
+- **Cause.** The thick ring filled by heater/target from 0 °F, so at room temperature it already showed a slice. The thin outer ring was four equal quarters (Preheat/Ready/Active/Cooldown) that had nothing to do with the real cycle (`DashboardState.progress`: preheat = first 25 %, the rest by time), and `progress` was not used. Round caps stuck out past the arc ends, and neither ring was animated by data (only the thick one on `heaterF`, and the idle device barely changes).
+- **Fix.** One custom `DialArc` shape draws both rings on the same 270° sweep, with caps pulled in so ends sit exactly on the angles; it is animatable. Thick ring = temperature from room temperature (72 °F) to target, empty at idle. Thin ring = cycle progress: preheat segment, a dot at Ready, then the timed segment; dim and full in cooldown. A pulsing head (`DialHead`) rides the thick ring while a cycle runs (off with Reduce Motion or in screenshot mode). Rings use the same radii in all three themes.
+- On-device step 109. Compile-checked in CI only (SwiftUI drawing doesn't run on Windows).
+

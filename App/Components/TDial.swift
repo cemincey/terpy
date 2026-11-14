@@ -24,8 +24,8 @@ struct TDial: View {
     var body: some View {
         ZStack {
             base
-            progressRing
-            phaseRing
+            temperatureRing
+            cycleRing
             center
             if theme.id == .glassware && phase.isRunning && animated && !theme.reduceMotion {
                 VaporWisps(color: profileColor)
@@ -133,46 +133,82 @@ struct TDial: View {
             .accessibilityHidden(true)
     }
 
-    private var progressRing: some View {
-        let p = theme.palette
-        let inset = theme.surface == .clay ? 8.0 : ringWidth / 2 + 6
-        return ZStack {
-            Circle()
-                .trim(from: 0, to: 0.75)
-                .stroke(p.track, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
-                .rotationEffect(.degrees(135))
-            Circle()
-                .trim(from: 0, to: 0.75 * max(min(heaterF / max(targetF, 1), 1), 0))
-                .stroke(
-                    AngularGradient(colors: p.heatStops, center: .center,
-                                    startAngle: .degrees(0), endAngle: .degrees(270)),
-                    style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
-                )
-                .rotationEffect(.degrees(135))
-                .shadow(color: theme.id == .glassware ? profileColor.opacity(0.6) : .clear, radius: 10)
-                .animation(theme.spring, value: heaterF)
-        }
-        .padding(inset)
+    // MARK: Rings
+    //
+    // Both rings share one 270-degree sweep that starts at the lower left (7:30) and ends at the
+    // lower right (4:30), drawn by `DialArc` so every start/stop sits on the same angle and the round
+    // caps never poke past it. Both are animatable, so they glide as the heater/progress change.
+
+    /// Radius (from the dial's centre) of the thick temperature ring and the thin cycle ring.
+    private var temperatureRadius: CGFloat { diameter / 2 - 15 }
+    private var cycleRadius: CGFloat { diameter / 2 - 2 }
+    private var cycleWidth: CGFloat { 3 }
+    /// Where the cycle ring switches from preheat to the timed part (`DashboardState.progress`).
+    private var preheatShare: Double { 0.25 }
+
+    private var ringAnimation: Animation? { animated ? theme.spring : nil }
+
+    /// 0...1: how far the heater has climbed from room temperature to the target.
+    private var temperatureFraction: Double {
+        let ambientF = 72.0
+        guard heaterKnown else { return 0 }
+        return min(max((heaterF - ambientF) / max(targetF - ambientF, 1), 0), 1)
     }
 
-    /// Thin outer ring split into preheat / ready / active / cooldown; the current one is bold.
-    private var phaseRing: some View {
+    private var cycleFraction: Double { phase.isRunning ? min(max(progress, 0), 1) : 0 }
+
+    private var capDegrees: Double { Double(ringWidth / 2 / temperatureRadius) * 180 / .pi }
+    private var thinCapDegrees: Double { Double(cycleWidth / 2 / cycleRadius) * 180 / .pi }
+
+    /// Thick ring: track plus the heat-gradient fill and a pulsing head while a cycle runs.
+    private var temperatureRing: some View {
         let p = theme.palette
-        let gap = 0.012
-        let segment = 0.75 / Double(DialPhase.ring.count)
+        let f = temperatureFraction
+        let ring = StrokeStyle(lineWidth: ringWidth, lineCap: .round)
         return ZStack {
-            ForEach(Array(DialPhase.ring.enumerated()), id: \.offset) { index, ph in
-                let start = Double(index) * segment + gap
-                let current = ph == phase
-                let done = phase.isRunning && (DialPhase.ring.firstIndex(of: phase) ?? 0) > index
-                Circle()
-                    .trim(from: start, to: start + segment - gap * 2)
-                    .stroke(current ? p.accentText : (done ? p.textSecondary : p.track),
-                            style: StrokeStyle(lineWidth: current ? 5 : 3, lineCap: .round))
-                    .rotationEffect(.degrees(135))
+            DialArc(from: 0, to: 1, capDegrees: capDegrees)
+                .stroke(p.track, style: ring)
+            DialArc(from: 0, to: f, capDegrees: capDegrees)
+                .stroke(
+                    AngularGradient(colors: p.heatStops, center: .center,
+                                    startAngle: .degrees(DialArc.startDegrees),
+                                    endAngle: .degrees(DialArc.startDegrees + DialArc.sweepDegrees)),
+                    style: ring
+                )
+                .shadow(color: theme.id == .glassware ? profileColor.opacity(0.6) : .clear, radius: 10)
+            if phase.isRunning && heaterKnown && f > 0.01 {
+                DialHead(color: profileColor, pulsing: animated && !theme.reduceMotion) {
+                    DialDot(fraction: f, size: ringWidth * 0.55)
+                }
             }
         }
-        .padding(theme.surface == .clay ? -2 : 0)
+        .animation(ringAnimation, value: f)
+        .padding(diameter / 2 - temperatureRadius)
+        .accessibilityHidden(true)
+    }
+
+    /// Thin outer ring: where the cycle is. Preheat is the first quarter (filled by temperature),
+    /// the timed part is the rest (filled by time), with a dot at the Ready point between them.
+    private var cycleRing: some View {
+        let p = theme.palette
+        let gap = 0.012
+        let style = StrokeStyle(lineWidth: cycleWidth, lineCap: .round)
+        let preheatEnd = preheatShare - gap
+        let timedStart = preheatShare + gap
+        let fill = phase == .cooldown ? p.textSecondary : p.accentText
+        let f = cycleFraction
+        let reachedReady = phase.isRunning && phase != .preheat
+        return ZStack {
+            DialArc(from: 0, to: preheatEnd, capDegrees: thinCapDegrees).stroke(p.track, style: style)
+            DialArc(from: timedStart, to: 1, capDegrees: thinCapDegrees).stroke(p.track, style: style)
+            DialArc(from: 0, to: min(f, preheatEnd), capDegrees: thinCapDegrees).stroke(fill, style: style)
+            DialArc(from: timedStart, to: max(f, timedStart), capDegrees: thinCapDegrees).stroke(fill, style: style)
+            DialDot(fraction: preheatShare, size: reachedReady ? 8 : 5)
+                .fill(reachedReady ? fill : p.track)
+        }
+        .animation(ringAnimation, value: f)
+        .animation(ringAnimation, value: phase)
+        .padding(diameter / 2 - cycleRadius)
         .accessibilityHidden(true)
     }
 
@@ -221,6 +257,86 @@ struct TDial: View {
 
     private func timeString(_ s: Int) -> String {
         String(format: "%d:%02d", max(s, 0) / 60, max(s, 0) % 60)
+    }
+}
+
+/// A piece of the dial's 270-degree sweep (gap at the bottom). `from`/`to` are fractions of the sweep
+/// (0 = lower left, 1 = lower right). `capDegrees` pulls each end in so a round line cap ends exactly
+/// on the requested angle instead of sticking out past it. Animatable in `from` and `to`.
+struct DialArc: Shape {
+    static let startDegrees = 135.0
+    static let sweepDegrees = 270.0
+
+    var from: Double
+    var to: Double
+    var capDegrees: Double = 0
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(from, to) }
+        set { from = newValue.first; to = newValue.second }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let side = min(rect.width, rect.height)
+        let square = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
+        let f0 = min(max(from, 0), 1) * Self.sweepDegrees + capDegrees
+        let f1 = min(max(to, 0), 1) * Self.sweepDegrees - capDegrees
+        guard f1 - f0 > 0.01 else { return Path() }
+        // Circle's path starts at 3 o'clock and runs clockwise on screen; rotate to the sweep start.
+        let arc = Circle().path(in: square).trimmedPath(from: f0 / 360, to: f1 / 360)
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        let turn = CGAffineTransform(translationX: c.x, y: c.y)
+            .rotated(by: Self.startDegrees * .pi / 180)
+            .translatedBy(x: -c.x, y: -c.y)
+        return arc.applying(turn)
+    }
+}
+
+/// A dot on the sweep at `fraction` (sits on the same circle as the `DialArc` it rides).
+struct DialDot: Shape {
+    var fraction: Double
+    var size: CGFloat
+
+    var animatableData: Double {
+        get { fraction }
+        set { fraction = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let radius = min(rect.width, rect.height) / 2
+        let clamped: Double = min(max(fraction, 0), 1)
+        let degrees: Double = DialArc.startDegrees + clamped * DialArc.sweepDegrees
+        let a: Double = degrees * Double.pi / 180
+        let x: CGFloat = rect.midX + radius * CGFloat(cos(a))
+        let y: CGFloat = rect.midY + radius * CGFloat(sin(a))
+        return Path(ellipseIn: CGRect(x: x - size / 2, y: y - size / 2, width: size, height: size))
+    }
+}
+
+/// The glowing head at the end of the temperature fill. Pulses while a cycle runs.
+struct DialHead<Dot: Shape>: View {
+    var color: Color
+    var pulsing: Bool
+    @ViewBuilder var dot: () -> Dot
+
+    var body: some View {
+        if pulsing {
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate
+                let wave: Double = 0.5 + 0.5 * sin(t * 4)
+                head(glow: 0.35 + 0.35 * wave)
+            }
+        } else {
+            head(glow: 0.4)
+        }
+    }
+
+    private func head(glow: Double) -> some View {
+        ZStack {
+            dot().fill(color.opacity(glow)).blur(radius: 6)
+            dot().fill(Color.white.opacity(0.9))
+        }
+        .allowsHitTesting(false)
     }
 }
 
