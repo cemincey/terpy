@@ -44,7 +44,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
 /// Reads and writes the snapshot file. Missing group container → reads return nil, writes no-op.
 enum SnapshotStore {
     static let fileName = "widget-snapshot.json"
-    static let pendingPreheatFile = "pending-preheat.json"
+    static let pendingLaunchFile = "pending-launch.json"
 
     static var url: URL? { AppGroup.containerURL?.appendingPathComponent(fileName) }
 
@@ -64,23 +64,35 @@ enum SnapshotStore {
         return (try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil
     }
 
-    // MARK: Pending "Preheat in Terpy" request (Control / Shortcut → app confirmation, §12.1)
+    // MARK: Pending launch request (Control / Shortcut running outside the app → app, §12.1)
 
-    /// Written when the Control's intent runs outside the app process; the app shows its
-    /// confirmation the next time it becomes active (within 2 minutes). It never starts heat itself.
-    static func markPendingPreheat(now: Date = Date()) {
-        guard let url = AppGroup.containerURL?.appendingPathComponent(pendingPreheatFile) else { return }
-        try? Data(ISO8601DateFormatter().string(from: now).utf8).write(to: url, options: .atomic)
+    /// What a Shortcut or Control asked for while it ran outside the app process.
+    /// Nothing here starts heat: `.preheat` only makes the app show its confirmation sheet.
+    struct PendingLaunch: Codable, Equatable, Sendable {
+        enum Kind: String, Codable, Sendable { case preheat, faceoff }
+        var kind: Kind
+        /// Slot to select before the confirmation shows (0-based, like `ProfileChip.id`); preheat only.
+        var slot: Int?
+        var at: Date
     }
 
-    /// Returns true (and clears the flag) when a request newer than `maxAge` is waiting.
-    static func takePendingPreheat(now: Date = Date(), maxAge: TimeInterval = 120) -> Bool {
-        guard let url = AppGroup.containerURL?.appendingPathComponent(pendingPreheatFile),
-              let data = try? Data(contentsOf: url) else { return false }
+    static func markPendingLaunch(_ kind: PendingLaunch.Kind, slot: Int? = nil, now: Date = Date()) {
+        guard let url = AppGroup.containerURL?.appendingPathComponent(pendingLaunchFile) else { return }
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .iso8601
+        guard let data = try? enc.encode(PendingLaunch(kind: kind, slot: slot, at: now)) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    /// Returns (and clears) a request newer than `maxAge`, else nil.
+    static func takePendingLaunch(now: Date = Date(), maxAge: TimeInterval = 120) -> PendingLaunch? {
+        guard let url = AppGroup.containerURL?.appendingPathComponent(pendingLaunchFile),
+              let data = try? Data(contentsOf: url) else { return nil }
         try? FileManager.default.removeItem(at: url)
-        guard let s = String(data: data, encoding: .utf8),
-              let at = ISO8601DateFormatter().date(from: s) else { return false }
-        return now.timeIntervalSince(at) <= maxAge && now >= at.addingTimeInterval(-5)
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        guard let req = try? dec.decode(PendingLaunch.self, from: data) else { return nil }
+        return now.timeIntervalSince(req.at) <= maxAge && now >= req.at.addingTimeInterval(-5) ? req : nil
     }
 }
 
