@@ -277,6 +277,7 @@ Open the **Lights** tab.
 106. **Pull calibration.** 1v1 → Calibrate (or Onboarding step 4). Start: step 1 "Rest" counts down 4 s with the progress bar filling to a quarter. Step 2: take three normal pulls (Demo: hold "Hold to draw" ~1.5 s, let go fully, three times — or tap **Do the pulls for me (Demo)**). The counter goes 0/3 → 3/3 and the result card shows **Resting level**, **Span** and **Pulls 3**. Then tap Start, hold the demo button for > 10 s: it fails with "A pull never ended…" and a **Try again** button. On the real Proxy: note the resting level and span you got.
 107. **Home temperature sliders.** Home → long-press the dial → Edit sheet. Temperature and Time sliders: value text sits right-aligned on one line, thumb is never clipped at either end, the fill lines up with the track, range ends show under each track. Every drag step is 5 °F / 5 s. Switch Settings → Units to °C: the value reads in °C with "… °F on the device" under it, and the dial reads "Target NNN °C". Check all three themes (Glassware, Soft Clay, Tagged) and one accessibility text size (title and value stack instead of overlapping). With no device connected the dial shows "--" instead of 0°.
 108. **Start-flavor sheet follows the slot.** With the Proxy connected and idle, run **Start a flavor** for a slot other than the active one. The sheet's text names that slot's profile and temperature within ~2 s of connecting (the chip row highlights it). Start a cycle from Home, then run the shortcut: the sheet opens but the slot does **not** change mid-cycle and Start is disabled until the cycle ends.
+109. **Home dial rings.** Idle: the thick ring is empty (a tiny dot at most) and the thin outer ring is all grey with a small grey dot at the 1 o'clock-ish quarter mark. Both rings start and stop on the same two angles (lower left, lower right). Start a cycle: the thick heat ring grows smoothly with the temperature and a glowing head at its end pulses; the thin ring fills through Preheat (first quarter), the dot lights at Ready, then it fills with time through Active; in Cooldown it is full and dim while the thick ring shrinks as the heater cools. Boost / Stop: no jumps. Turn Reduce Motion on: the head stops pulsing but the rings still move. Check all three themes.
 
 ## Wrap-up (optional, destructive, do last)
 
@@ -314,5 +315,5 @@ Open the **Lights** tab.
 | 98–99 Battery | | |
 | 100–102 Accessibility | | |
 | 103–104 Wrap-up | | |
-| 105–108 Ramp presets / calibration / sliders / start-flavor | | |
+| 105–109 Ramp presets / calibration / sliders / start-flavor / dial rings | | |
 | Failed step numbers | | |
