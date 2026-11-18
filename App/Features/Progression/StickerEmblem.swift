@@ -158,13 +158,19 @@ struct StickerEmblem: View {
     }
 
     private var clayBase: some View {
+        // Split up: one chained expression timed out the Swift type-checker in CI.
         let p = theme.palette
-        return EmblemShape(group: group)
-            .fill(p.surfaceRaised)
-            .overlay(EmblemShape(group: group).stroke(p.accentText.opacity(0.55), lineWidth: 1))
-            .shadow(color: p.shadowDepth, radius: size * 0.06, x: size * 0.04, y: size * 0.05)
-            .shadow(color: p.shadowHighlight, radius: size * 0.05, x: -size * 0.03, y: -size * 0.03)
-            .padding(size * 0.06)
+        let s: CGFloat = size
+        let depthR: CGFloat = s * 0.06, depthX: CGFloat = s * 0.04, depthY: CGFloat = s * 0.05
+        let liteR: CGFloat = s * 0.05, liteXY: CGFloat = -s * 0.03
+        let pad: CGFloat = s * 0.06
+        let rim: Color = p.accentText.opacity(0.55)
+        let base = EmblemShape(group: group).fill(p.surfaceRaised)
+        let outlined = base.overlay(EmblemShape(group: group).stroke(rim, lineWidth: 1))
+        let deep = outlined.shadow(color: p.shadowDepth, radius: depthR, x: depthX, y: depthY)
+        return deep
+            .shadow(color: p.shadowHighlight, radius: liteR, x: liteXY, y: liteXY)
+            .padding(pad)
     }
 
     private var stickerBase: some View {
