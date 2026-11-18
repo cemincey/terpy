@@ -57,6 +57,8 @@ final class FaceoffArchive {
         case rating, progress, peaks, ghost, prefs, history
         /// N3 `PersonalBests`.
         case personalBests
+        /// Real counted round scores (the over/under line).
+        case countedScores
     }
 
     private let context: ModelContext?

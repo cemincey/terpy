@@ -642,7 +642,13 @@ struct FaceoffMatchResultView: View {
             }
             .sheet(isPresented: $showRoster) {
                 NavigationStack {
-                    FaceoffRosterView(store: store, mode: .ladder)
+                    VStack(spacing: 0) {
+                        // Stop must stay reachable while the device may still be heating (§12.1).
+                        FaceoffRunningStop()
+                            .padding(.horizontal, 16)
+                            .padding(.top, 8)
+                        FaceoffRosterView(store: store, mode: .ladder)
+                    }
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button("Done") { showRoster = false }

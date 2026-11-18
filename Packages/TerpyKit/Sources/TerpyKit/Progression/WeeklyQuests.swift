@@ -103,9 +103,9 @@ public enum WeeklyQuests {
             guard case .care(let ev, let out) = e, ev.kind == .clean, out.paid else { return 0 }
             return 1
         },
-        QuestTemplate(id: "inspect-device", title: "Log an inspection of your device",
+        QuestTemplate(id: "swap-on-schedule", title: "Log a part swap on schedule",
                       category: .care, target: 1) { e in
-            guard case .care(let ev, _) = e, ev.kind == .inspection else { return 0 }
+            guard case .care(let ev, let out) = e, ev.kind == .partSwap, out.paid else { return 0 }
             return 1
         }
     ]

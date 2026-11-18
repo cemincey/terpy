@@ -222,8 +222,8 @@ enum StickerDefaults {
             if case .care = ctx.event { return ctx.stats.cleansPaid >= 8 }
             return false
         },
-        s("eagle-eye", "Eagle Eye", .care, "Log an inspection.", hidden: true) { ctx in
-            if case .care = ctx.event { return ctx.stats.inspectionsLogged >= 1 }
+        s("fresh-part", "Fresh Part", .care, "Swap a tracked part on schedule.") { ctx in
+            if case .care = ctx.event { return ctx.stats.partsSwappedPaid.count >= 1 }
             return false
         }
     ]

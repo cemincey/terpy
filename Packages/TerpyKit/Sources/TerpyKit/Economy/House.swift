@@ -296,10 +296,12 @@ public struct House: Sendable {
         return CapsulePullResult(drawNumber: n, payment: payment, outcome: outcome, balanceAfter: balance)
     }
 
+    /// `owned` is the Progression collection alone: the machine's own `ownedCosmeticIDs` is only a record of
+    /// what it handed out, so an item lost in a restore can be won again.
     private mutating func resolveCapsule(catalog: [CapsuleCatalogItem], owned: Set<String>, reference: String,
                                          rng: inout FaceoffRandom, at now: Date) -> CapsuleOutcome {
         var pity = archive.capsulePity
-        let outcome = CapsuleMachine.pull(catalog: catalog, owned: owned.union(archive.ownedCosmeticIDs),
+        let outcome = CapsuleMachine.pull(catalog: catalog, owned: owned,
                                           config: config.capsule, pity: &pity, rng: &rng)
         archive.capsulePity = pity
         if outcome.isDuplicate {

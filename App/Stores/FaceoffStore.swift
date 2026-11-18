@@ -90,6 +90,10 @@ final class FaceoffStore {
     private(set) var history: [FaceoffMatchSummary]
     /// N3 personal bests (TerpyKit `PersonalBests`), persisted in the faceoff archive.
     private(set) var personalBests: PersonalBests
+    /// Real counted round scores, oldest first (last 20): the over/under line is their median.
+    private(set) var countedRoundScores: [Double]
+    /// Demo rounds' bests (memory only; never saved, never mixed with the real ones).
+    @ObservationIgnored private var demoPersonalBests = PersonalBests()
     private var storedPrefs: FaceoffPrefs
     /// Saved on every change.
     var prefs: FaceoffPrefs {
@@ -109,12 +113,16 @@ final class FaceoffStore {
     private(set) var matchID = UUID().uuidString
     /// Each finished round's target temperature, for the Flavor-band quests (N4).
     @ObservationIgnored private var roundTargetsF: [Int: Double] = [:]
+    /// The match id `finishMatch` already booked (a second call for it does nothing).
+    @ObservationIgnored private var finishedMatchID: String?
     private(set) var opponent: OpponentRound?
     private(set) var introLine: String?
     private(set) var lastRecord: FaceoffRoundRecord?
     private(set) var lastReport: RipReport?
     private(set) var lastBanter: String?
     private(set) var result: MatchResult?
+    /// Plain note for the lobby after the app ended a wagered match on a lost connection.
+    private(set) var abandonNote: String?
     private(set) var live = LiveState()
 
     // MARK: N3 moments
@@ -186,6 +194,7 @@ final class FaceoffStore {
         ghost = archive.load(GhostRecord.self, .ghost)
         history = archive.load([FaceoffMatchSummary].self, .history) ?? []
         personalBests = archive.load(PersonalBests.self, .personalBests) ?? PersonalBests()
+        countedRoundScores = archive.load([Double].self, .countedScores) ?? []
         var prefs = archive.load(FaceoffPrefs.self, .prefs) ?? FaceoffPrefs()
         if model.screenshotMode { prefs.disclaimerSeen = true }
         storedPrefs = prefs
@@ -201,6 +210,7 @@ final class FaceoffStore {
         ghost = archive.load(GhostRecord.self, .ghost)
         history = archive.load([FaceoffMatchSummary].self, .history) ?? []
         personalBests = archive.load(PersonalBests.self, .personalBests) ?? PersonalBests()
+        countedRoundScores = archive.load([Double].self, .countedScores) ?? []
     }
 
     // MARK: Resources
@@ -471,11 +481,14 @@ final class FaceoffStore {
             // Link down: skip samples; resolve the round after a grace period if it was under way.
             if disconnectedSince == nil { disconnectedSince = t }
             live.linkNote = "Waiting for the device…"
-            if let since = disconnectedSince, t - since > Self.disconnectGraceSeconds,
-               let phase = engine?.phase, phase != .waitingForHeat {
-                engine?.finish(at: t)
-                finishRound()
-                return false
+            if let since = disconnectedSince, t - since > Self.disconnectGraceSeconds {
+                // A wagered match the app can't continue is abandoned: the stake comes back, no rating change.
+                if abandonForLinkLoss() { return false }
+                if let phase = engine?.phase, phase != .waitingForHeat {
+                    engine?.finish(at: t)
+                    finishRound()
+                    return false
+                }
             }
             return true
         }
@@ -578,6 +591,10 @@ final class FaceoffStore {
         roundTargetsF[record.round] = live.targetF
         lastBanter = match.reactionBanter()
         trackPersonalBests(record, match: match)
+        if record.playerCounted, !device.isDemo {
+            countedRoundScores = Array((countedRoundScores + [record.playerScore]).suffix(20))
+            archive.save(countedRoundScores, .countedScores)
+        }
         revealPending = true
         roundScored(record, roundStartedAt: liveStart, heatRan: live.heatStartedAt != nil)
         notify(record.winner == .player ? .success : .warning)
@@ -586,7 +603,7 @@ final class FaceoffStore {
 
     /// From the round result: next round, or the match result.
     func continueAfterRound() {
-        guard var match = self.match else { return }
+        guard stage == .roundResult, var match = self.match else { return }
         if match.isFinished {
             finishMatch()
         } else {
@@ -598,7 +615,8 @@ final class FaceoffStore {
     }
 
     private func finishMatch() {
-        guard let match = self.match, let outcome = match.outcome else { return }
+        guard let match = self.match, let outcome = match.outcome, finishedMatchID != matchID else { return }
+        finishedMatchID = matchID
         let before = rating.rating
         let rankBefore = rating.rank
         var delta = 0.0
@@ -664,6 +682,19 @@ final class FaceoffStore {
         case .ghost: begin(mode: .ghost)
         }
     }
+
+    /// The link stayed down past the grace period during a match with an open wager (§6.3): the app ends the
+    /// match, the stake is returned and the rating is untouched. False when there is no open wager.
+    private func abandonForLinkLoss() -> Bool {
+        guard match != nil, stage != .matchResult,
+              EconomyHub.store(for: model).openWager(matchID: matchID) != nil else { return false }
+        RewardsHub.coordinator(for: model).matchAbandoned(matchID: matchID, reason: .linkLoss)
+        abandonNote = "The connection to your device dropped, so the match ended. Your stake was returned and your rating didn't change."
+        quit()
+        return true
+    }
+
+    func dismissAbandonNote() { abandonNote = nil }
 
     /// Leave the match (no rating change). Bot's Rules keeps its restore offer in the lobby.
     func quit() {
@@ -788,10 +819,14 @@ final class FaceoffStore {
     private func trackPersonalBests(_ record: FaceoffRoundRecord, match: FaceoffMatch) {
         var botID: String?
         if case .bot(let id) = match.config.opponent { botID = id }
-        let events = personalBests.update(round: record, mode: match.config.mode, botID: botID)
+        // A Demo round never touches the saved bests: it folds into a throwaway in-memory copy.
+        let demo = device.isDemo
+        var bests = demo ? demoPersonalBests : personalBests
+        let events = bests.update(round: record, mode: match.config.mode, botID: botID)
+        if demo { demoPersonalBests = bests } else { personalBests = bests }
         lastRoundBests = events
         // Saved for every counted round: the clean-streak counter moves even without a new best.
-        if record.playerCounted { archive.save(personalBests, .personalBests) }
+        if record.playerCounted, !demo { archive.save(personalBests, .personalBests) }
         guard !events.isEmpty else { return }
         matchBestEvents += events
         matchBests = PersonalBests.collapse(matchBestEvents)

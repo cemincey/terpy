@@ -83,7 +83,7 @@ enum StickerGlyphs {
         "dead-heat": "equal.circle.fill", "ghost-buster": "figure.walk.motion", "roster-run": "person.3.fill",
         "full-roster": "person.3.sequence.fill",
         "fresh-glass": "sparkle", "on-schedule": "calendar.badge.checkmark",
-        "spare-parts": "wrench.and.screwdriver.fill", "long-haul": "hourglass", "eagle-eye": "eye.fill",
+        "spare-parts": "wrench.and.screwdriver.fill", "long-haul": "hourglass", "fresh-part": "gearshape.fill",
         "daily-first": "sun.max.fill", "daily-7": "7.circle.fill", "daily-30": "30.circle.fill",
         "quest-first": "checklist", "quest-board-cleared": "checkmark.seal.fill",
         "quest-weeks-4": "square.grid.2x2.fill", "frost-saver": "snowflake", "level-10": "10.circle.fill",

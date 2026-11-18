@@ -158,6 +158,18 @@ final class EconomyGamesTests: XCTestCase {
         XCTAssertEqual([10, 25, 60, 150], CapsuleRarity.allCases.map { cfg.capsule.duplicateValue($0) })
     }
 
+    func testCapsuleOwnershipFollowsProgressionNotTheMachinesOwnRecord() throws {
+        let items = catalog().filter(\.capsuleEligible)
+        var archive = EconomyArchive(seed: 7)
+        archive.ownedCosmeticIDs = Set(items.map(\.id))   // the machine "remembers" every item
+        let (t, _) = makeEconomyTime()
+        var h = House(archive: archive, seed: 7, config: cfg, time: t)
+        // Progression owns nothing (e.g. after a restore): the pull is a new item, not a duplicate.
+        let r = try h.pullCapsule(catalog: items, owned: [], payment: .dailyFree)
+        XCTAssertFalse(r.outcome.isDuplicate)
+        XCTAssertNotNil(r.outcome.itemID)
+    }
+
     func testHouseCapsulePaymentsFreeDailyAndOwnership() throws {
         var (h, clock) = makeHouse()
         let items = catalog()

@@ -191,10 +191,10 @@
     },
     {
       "group" : "care",
-      "hidden" : true,
-      "howTo" : "Log an inspection.",
-      "id" : "eagle-eye",
-      "name" : "Eagle Eye"
+      "hidden" : false,
+      "howTo" : "Swap a tracked part on schedule.",
+      "id" : "fresh-part",
+      "name" : "Fresh Part"
     },
     {
       "group" : "cadence",

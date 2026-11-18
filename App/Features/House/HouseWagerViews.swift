@@ -117,10 +117,8 @@ private struct HouseWagerPicker: View {
 
     // MARK: Prop maths (fixed odds from Economy.json)
 
-    private var recentBestRounds: [Double] {
-        let window = EconomyHub.store(for: model).config.wager.overUnderWindow
-        return Array(store.history.filter(\.rated).prefix(window).reversed().map(\.bestRoundScore))
-    }
+    /// Counted round scores, oldest first. The line shown here and the line `placeWager` stores both come from this.
+    private var recentBestRounds: [Double] { store.countedRoundScores }
 
     private func propHundredths(_ kind: PropBetKind, _ economy: EconomyStore) -> Int {
         let w = economy.config.wager

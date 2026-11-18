@@ -71,6 +71,17 @@ struct FaceoffLobbyView: View {
             if !store.prefs.disclaimerSeen {
                 disclaimerCard
             } else {
+                if let note = store.abandonNote {
+                    TCard {
+                        Label("Match ended", systemImage: "antenna.radiowaves.left.and.right.slash")
+                            .font(theme.type.headline)
+                            .foregroundStyle(p.textPrimary)
+                        Text(note)
+                            .font(theme.type.callout)
+                            .foregroundStyle(p.textSecondary)
+                        TButton("OK") { store.dismissAbandonNote() }
+                    }
+                }
                 ratingCard
                 ProgressionLevelCard()
                 ProgressionStreakCard()

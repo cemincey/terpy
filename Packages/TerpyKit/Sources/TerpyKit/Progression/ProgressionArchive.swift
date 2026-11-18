@@ -94,6 +94,10 @@ public struct ProgressionArchive: Codable, Sendable, Equatable {
     public var stickers: [EarnedSticker]
     public var owned: [OwnedCosmetic]
     public var equipped: EquippedCosmetics
+    /// The last `Self.appliedMatchIDLimit` match ids `applyMatch` handled, oldest first. A repeat of one
+    /// of them pays nothing (a result screen must not be able to book a match twice).
+    public var appliedMatchIDs: [String] = []
+    public static let appliedMatchIDLimit = 50
 
     public init(catalog: CosmeticCatalog = .builtIn) {
         version = Self.currentVersion
@@ -112,7 +116,7 @@ public struct ProgressionArchive: Codable, Sendable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, xp, level, dayLedger, personalBest, care, daily, streak, quests, stats, stickers, owned, equipped
+        case version, xp, level, dayLedger, personalBest, care, daily, streak, quests, stats, stickers, owned, equipped, appliedMatchIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -133,6 +137,7 @@ public struct ProgressionArchive: Codable, Sendable, Equatable {
         stickers = try c.decodeIfPresent([EarnedSticker].self, forKey: .stickers) ?? []
         owned = try c.decodeIfPresent([OwnedCosmetic].self, forKey: .owned) ?? []
         equipped = try c.decodeIfPresent(EquippedCosmetics.self, forKey: .equipped) ?? EquippedCosmetics()
+        appliedMatchIDs = try c.decodeIfPresent([String].self, forKey: .appliedMatchIDs) ?? []
     }
 
     public static func decode(from data: Data) throws -> ProgressionArchive {
@@ -247,6 +252,12 @@ public struct ProgressionArchive: Codable, Sendable, Equatable {
     @discardableResult
     public mutating func applyMatch(_ m: MatchSummary, context: ProgressionContext) -> ProgressionResult {
         var result = ProgressionResult()
+        // Already booked (a repeated finish): nothing changes and nothing is paid.
+        guard !appliedMatchIDs.contains(m.id) else { return result }
+        appliedMatchIDs.append(m.id)
+        if appliedMatchIDs.count > Self.appliedMatchIDLimit {
+            appliedMatchIDs.removeFirst(appliedMatchIDs.count - Self.appliedMatchIDLimit)
+        }
         let cal = context.calendar
         let day = DayKey.key(m.endedAt, calendar: cal)
         var events = prepare(date: m.endedAt, context: context, result: &result)
