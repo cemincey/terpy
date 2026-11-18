@@ -112,7 +112,14 @@ final class RewardsCoordinator {
         let entry = economy.appOpened()
         var active: String?
         if let f = FaceoffHub.existing, f.match != nil { active = f.matchID }
-        for w in economy.openWagers where w.matchID != active { economy.refundWager(matchID: w.matchID) }
+        for w in economy.openWagers where w.matchID != active {
+            // Killed mid-match counts as leaving (stake forfeit), unless the app had already ended it on a link loss.
+            if economy.wasLinkLossAbandoned(matchID: w.matchID) {
+                economy.refundWager(matchID: w.matchID)
+            } else {
+                economy.forfeitWager(matchID: w.matchID)
+            }
+        }
         var s = summary(from: pr, source: .appOpen, matchID: nil)
         s.stipend = Swift.max(0, entry?.amount ?? 0)
         publish(s, onlyIfContent: true)
@@ -150,7 +157,8 @@ final class RewardsCoordinator {
             posted += entry.amount
         }
         let order = TerpRank.allCases
-        if let a = order.firstIndex(of: rankBefore), let b = order.firstIndex(of: rankAfter), b > a {
+        // Rank-up Terps are for real matches into the real wallet, never a Demo match.
+        if !model.device.isDemo, let a = order.firstIndex(of: rankBefore), let b = order.firstIndex(of: rankAfter), b > a {
             s.rankUp = rankAfter
             posted += post([EconomyEarn.rankUp(to: rankAfter.rawValue, config: earn)])
         }
@@ -168,7 +176,10 @@ final class RewardsCoordinator {
     func matchAbandoned(matchID: String, reason: AbandonReason) {
         switch reason {
         case .quit: economy.forfeitWager(matchID: matchID)
-        case .linkLoss: economy.refundWager(matchID: matchID)
+        case .linkLoss:
+            guard economy.openWager(matchID: matchID) != nil else { return }
+            economy.markLinkLossAbandoned(matchID: matchID)
+            economy.refundWager(matchID: matchID)
         }
     }
 

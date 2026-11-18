@@ -175,7 +175,7 @@ private struct WagerOddsCard: View {
             HouseValueRow(label: "Over / under your best round", value: "\(String(format: "%.2f", wager.overUnderPayout))×")
             HouseValueRow(label: "Clean sheet (no ease-off warning)", value: "\(String(format: "%.2f", wager.cleanSheetPayout))×")
             HouseValueRow(label: "Sweep (win every round)", value: "\(String(format: "%.1f", wager.sweepMin))–\(String(format: "%.0f", wager.sweepMax))×")
-            OddsNote(text: "The over/under line is the median of your last \(wager.overUnderWindow) rated matches' best rounds (\(Int(wager.overUnderDefaultLine)) until there are \(wager.overUnderWindow)).")
+            OddsNote(text: "The over/under line is the median of your last \(wager.overUnderWindow) counted round scores (\(Int(wager.overUnderDefaultLine)) until there are \(wager.overUnderWindow)).")
         }
     }
 }

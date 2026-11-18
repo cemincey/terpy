@@ -160,20 +160,53 @@ final class ProgressionStreakQuestTests: XCTestCase {
         var a = ProgressionArchive()
         let ctx = PG.context()
         a.refresh(context: ctx, now: PG.d(2026, 11, 18))
-        a.quests = board(["new-bot", "round-85", "inspect-device"])
+        a.quests = board(["new-bot", "round-85", "swap-on-schedule"])
         // Beat a never-beaten bot with an 88 round.
         let r1 = a.applyMatch(PG.match(PG.d(2026, 11, 18), scores: [88]), context: ctx)
         XCTAssertEqual(Set(r1.completedQuests), ["new-bot", "round-85"])
         XCTAssertEqual(PG.amount(r1, .weeklyQuest), 240)
         XCTAssertFalse(r1.boardCleared)
-        let r2 = a.applyCare(CareEvent(date: PG.d(2026, 11, 18), kind: .inspection), context: ctx)
-        XCTAssertEqual(r2.completedQuests, ["inspect-device"])
+        let r2 = a.applyCare(CareEvent(date: PG.d(2026, 11, 18), kind: .partSwap, partID: "atomizer"), context: ctx)
+        XCTAssertEqual(r2.completedQuests, ["swap-on-schedule"])
         XCTAssertTrue(r2.boardCleared)
         XCTAssertEqual(a.stats.boardsCleared, 1)
         XCTAssertTrue(a.earnedStickerIDs.contains("quest-board-cleared"))
         // Completed quests do not pay twice.
         let r3 = a.applyMatch(PG.match(PG.d(2026, 11, 18), scores: [90]), context: ctx)
         XCTAssertEqual(PG.amount(r3, .weeklyQuest), 0)
+    }
+
+    func testRepeatedMatchIDPaysNothingTwice() throws {
+        var a = ProgressionArchive()
+        let ctx = PG.context()
+        a.refresh(context: ctx, now: PG.d(2026, 11, 18))
+        let m = PG.match(PG.d(2026, 11, 18), scores: [88])
+        let first = a.applyMatch(m, context: ctx)
+        XCTAssertGreaterThan(first.xpGained, 0)
+        let xp = a.xp
+        let counted = a.dayLedger.matchesCounted
+        let again = a.applyMatch(m, context: ctx)
+        XCTAssertEqual(again, ProgressionResult())
+        XCTAssertEqual(a.xp, xp)
+        XCTAssertEqual(a.dayLedger.matchesCounted, counted)
+        // Survives a save and load, and old archives without the field decode empty.
+        let back = try ProgressionArchive.decode(from: a.encoded())
+        XCTAssertEqual(back.appliedMatchIDs, [m.id])
+        let old = try ProgressionArchive.decode(from: Data("{\"xp\":5}".utf8))
+        XCTAssertEqual(old.appliedMatchIDs, [])
+    }
+
+    func testAppliedMatchIDsAreBounded() {
+        var a = ProgressionArchive()
+        let ctx = PG.context()
+        a.refresh(context: ctx, now: PG.d(2026, 11, 18))
+        var m = PG.match(PG.d(2026, 11, 18), scores: [80])
+        for i in 0..<(ProgressionArchive.appliedMatchIDLimit + 10) {
+            m.id = "m\(i)"
+            a.applyMatch(m, context: ctx)
+        }
+        XCTAssertEqual(a.appliedMatchIDs.count, ProgressionArchive.appliedMatchIDLimit)
+        XCTAssertEqual(a.appliedMatchIDs.last, "m\(ProgressionArchive.appliedMatchIDLimit + 9)")
     }
 
     func testNeverBeatenBotUsesThePreMatchBeatenSet() {

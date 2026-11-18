@@ -31,7 +31,9 @@ final class BackupV3Tests: XCTestCase {
     private func progression() -> ProgressionArchive {
         var a = PG.fresh()
         let ctx = PG.context()
-        a.applyMatch(PG.match(PG.d(2026, 11, 18), scores: [88]), context: ctx)
+        var m = PG.match(PG.d(2026, 11, 18), scores: [88])
+        m.id = "backup-fixture-match"   // fixed so two builds of this fixture compare equal
+        a.applyMatch(m, context: ctx)
         a.grantCosmetics(["dial.dashed"], context: ctx)
         return a
     }

@@ -208,7 +208,22 @@ final class EconomyStore {
         return try? settleWager(matchID: matchID, WagerSettlementInput(end: .quit))
     }
 
-    /// The app abandoned the match after a link loss (or it can't resume after a relaunch): stakes return.
+    private static let linkLossKey = "terpy.house.linkLossMatchIDs"
+
+    /// Remember that the app itself ended this match after a link loss (the last 20 are kept).
+    func markLinkLossAbandoned(matchID: String) {
+        var ids = defaults.stringArray(forKey: Self.linkLossKey) ?? []
+        guard !ids.contains(matchID) else { return }
+        ids.append(matchID)
+        defaults.set(Array(ids.suffix(20)), forKey: Self.linkLossKey)
+    }
+
+    func wasLinkLossAbandoned(matchID: String) -> Bool {
+        (defaults.stringArray(forKey: Self.linkLossKey) ?? []).contains(matchID)
+    }
+
+    /// The app abandoned the match after a link loss: stakes return. (A match the app lost to a relaunch is a
+    /// quit, not this: it settles through `forfeitWager` unless the link-loss marker was written.)
     @discardableResult
     func refundWager(matchID: String) -> WagerSettlement? {
         guard openWager(matchID: matchID) != nil else { return nil }
@@ -272,6 +287,8 @@ final class EconomyStore {
         real = House(archive: archive, seed: archive.rng.seed, config: config, time: EconomyTime.system())
         persistBlocked = false
         persist()
+        // Cosmetics the machine handed out join the Progression collection so nothing won is lost.
+        if !archive.ownedCosmeticIDs.isEmpty { progression.grantCosmetics(Array(archive.ownedCosmeticIDs)) }
     }
 
     /// Re-read the file after something else wrote it.

@@ -171,6 +171,9 @@ final class ProgressionStore {
     /// A restore wrote this archive: it becomes the real state (saved), and the screens follow it.
     func replaceReal(with archive: ProgressionArchive) {
         var a = archive
+        // Anything the capsule machine already handed out (kept in the wallet backup) must not be lost.
+        let won = EconomyHub.existing?.realArchive.ownedCosmeticIDs ?? []
+        if !won.isEmpty { a.grantCosmetics(Array(won), context: context) }
         a.repairEquipped()
         real = a
         persistBlocked = false
