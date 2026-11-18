@@ -1,0 +1,251 @@
+{
+  "capsule" : {
+    "commonWeight" : 60,
+    "duplicateCommon" : 10,
+    "duplicateEpic" : 60,
+    "duplicateLegendary" : 150,
+    "duplicateRare" : 25,
+    "epicPity" : 10,
+    "epicWeight" : 10,
+    "freePullsPerDay" : 1,
+    "legendaryPity" : 40,
+    "legendaryWeight" : 2,
+    "price" : 100,
+    "rareWeight" : 28
+  },
+  "earn" : {
+    "careTask" : 10,
+    "dailyChallenge" : 25,
+    "dailyStreakMax" : 25,
+    "dailyStreakStep" : 5,
+    "draw" : 5,
+    "ghostResultFactor" : 0.5,
+    "levelCapsuleEvery" : 5,
+    "levelUp" : 50,
+    "loss" : 0,
+    "paidMatchesPerDay" : 3,
+    "rankUp" : 100,
+    "techniqueDivisor" : 4,
+    "techniqueMax" : 25,
+    "weeklyQuest" : 40,
+    "win" : 15
+  },
+  "schemaVersion" : 1,
+  "scratch" : {
+    "loseWeight" : 745,
+    "price" : 20,
+    "prizes" : [
+      {
+        "prize" : 500,
+        "symbol" : "diamond",
+        "weight" : 7
+      },
+      {
+        "prize" : 200,
+        "symbol" : "jar",
+        "weight" : 17
+      },
+      {
+        "prize" : 100,
+        "symbol" : "banger",
+        "weight" : 31
+      },
+      {
+        "prize" : 50,
+        "symbol" : "dabber",
+        "weight" : 80
+      },
+      {
+        "prize" : 40,
+        "symbol" : "flame",
+        "weight" : 80
+      },
+      {
+        "prize" : 20,
+        "symbol" : "drop",
+        "weight" : 40
+      }
+    ],
+    "targetReturn" : 0.9
+  },
+  "slots" : {
+    "bets" : [
+      5,
+      10,
+      25
+    ],
+    "reels" : [
+      [
+        "drop",
+        "banger",
+        "swab",
+        "drop",
+        "flame",
+        "banger",
+        "drop",
+        "swab",
+        "diamond",
+        "drop",
+        "banger",
+        "flame",
+        "drop",
+        "swab",
+        "banger",
+        "drop",
+        "flame",
+        "swab",
+        "banger",
+        "drop"
+      ],
+      [
+        "drop",
+        "banger",
+        "swab",
+        "drop",
+        "flame",
+        "banger",
+        "drop",
+        "swab",
+        "diamond",
+        "drop",
+        "banger",
+        "flame",
+        "drop",
+        "swab",
+        "banger",
+        "drop",
+        "flame",
+        "swab",
+        "banger",
+        "drop"
+      ],
+      [
+        "drop",
+        "banger",
+        "swab",
+        "drop",
+        "flame",
+        "banger",
+        "drop",
+        "swab",
+        "diamond",
+        "drop",
+        "banger",
+        "flame",
+        "drop",
+        "swab",
+        "banger",
+        "drop",
+        "flame",
+        "swab",
+        "banger",
+        "drop"
+      ]
+    ],
+    "scatterPays" : [
+      {
+        "count" : 2,
+        "multiplier" : 10
+      },
+      {
+        "count" : 1,
+        "multiplier" : 2
+      }
+    ],
+    "scatterSymbol" : "diamond",
+    "targetReturn" : 0.92,
+    "threeOfAKind" : [
+      {
+        "multiplier" : 5,
+        "symbol" : "drop"
+      },
+      {
+        "multiplier" : 10,
+        "symbol" : "banger"
+      },
+      {
+        "multiplier" : 15,
+        "symbol" : "swab"
+      },
+      {
+        "multiplier" : 22,
+        "symbol" : "flame"
+      },
+      {
+        "multiplier" : 100,
+        "symbol" : "diamond"
+      }
+    ]
+  },
+  "wager" : {
+    "chillShift" : -200,
+    "cleanSheetPayout" : 2.5,
+    "legendaryShift" : 200,
+    "margin" : 0.95,
+    "maxPayout" : 6,
+    "maxStakeFraction" : 0.25,
+    "minPayout" : 1.05,
+    "overUnderDefaultLine" : 60,
+    "overUnderPayout" : 1.9,
+    "overUnderWindow" : 10,
+    "priorWeight" : 8,
+    "realShift" : 0,
+    "stakeTiers" : [
+      10,
+      25,
+      50,
+      100
+    ],
+    "sweepMax" : 10,
+    "sweepMin" : 1.5,
+    "wagersPerDay" : 3
+  },
+  "wallet" : {
+    "startBalance" : 200,
+    "stipendFloor" : 50
+  },
+  "wheel" : {
+    "segments" : [
+      {
+        "capsule" : false,
+        "terps" : 10,
+        "weight" : 1
+      },
+      {
+        "capsule" : false,
+        "terps" : 25,
+        "weight" : 1
+      },
+      {
+        "capsule" : false,
+        "terps" : 15,
+        "weight" : 1
+      },
+      {
+        "capsule" : false,
+        "terps" : 50,
+        "weight" : 1
+      },
+      {
+        "capsule" : false,
+        "terps" : 20,
+        "weight" : 1
+      },
+      {
+        "capsule" : true,
+        "terps" : 0,
+        "weight" : 1
+      },
+      {
+        "capsule" : false,
+        "terps" : 30,
+        "weight" : 1
+      },
+      {
+        "capsule" : false,
+        "terps" : 100,
+        "weight" : 1
+      }
+    ]
+  }
+}
