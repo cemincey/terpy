@@ -74,11 +74,17 @@ public struct RestorePreview: Sendable, Equatable {
     public var reminderRuleChanged: Bool
     public var batterySamplesFrom: Int
     public var batterySamplesTo: Int
+    /// Progression XP and The House balance before and after (schema 3; 0 when absent).
+    public var xpFrom: Int = 0
+    public var xpTo: Int = 0
+    public var terpsFrom: Int = 0
+    public var terpsTo: Int = 0
 
     public var hasChanges: Bool {
         let diffs = [profiles, presets, lightingPresets, slotSets, sessions, deviceSlotBackups, maintenanceLog, parts, toleranceBreaks]
         return diffs.contains { !$0.isEmpty } || !settings.isEmpty || ratingFrom != ratingTo
             || trophiesFrom != trophiesTo || reminderRuleChanged || batterySamplesFrom != batterySamplesTo
+            || xpFrom != xpTo || terpsFrom != terpsTo
     }
 
     /// Plain lines for the confirm sheet, e.g. "Sessions: 12 added, 3 removed".
@@ -98,6 +104,8 @@ public struct RestorePreview: Sendable, Equatable {
         if ratingFrom != ratingTo { out.append("Terp Rating: \(Int(ratingFrom.rounded())) → \(Int(ratingTo.rounded()))") }
         if trophiesFrom != trophiesTo { out.append("Trophies: \(trophiesFrom) → \(trophiesTo)") }
         if reminderRuleChanged { out.append("Cleaning reminder rule changed") }
+        if xpFrom != xpTo { out.append("XP: \(xpFrom) → \(xpTo)") }
+        if terpsFrom != terpsTo { out.append("Terps: \(terpsFrom) → \(terpsTo)") }
         if out.isEmpty { out.append("Nothing would change.") }
         return out
     }
@@ -127,7 +135,9 @@ public enum RestorePlanner {
             trophiesFrom: current.faceoff.progress.trophies.count, trophiesTo: result.faceoff.progress.trophies.count,
             reminderRuleChanged: current.care.reminderRule != result.care.reminderRule
                 || current.care.cleaningBaseline != result.care.cleaningBaseline,
-            batterySamplesFrom: current.care.battery.samples.count, batterySamplesTo: result.care.battery.samples.count)
+            batterySamplesFrom: current.care.battery.samples.count, batterySamplesTo: result.care.battery.samples.count,
+            xpFrom: current.progression?.xp ?? 0, xpTo: result.progression?.xp ?? 0,
+            terpsFrom: current.economy?.ledger.balance ?? 0, terpsTo: result.economy?.ledger.balance ?? 0)
     }
 
     /// The data the phone should hold after the restore. Pure; the app writes it through the repositories.
@@ -137,6 +147,9 @@ public enum RestorePlanner {
         out.schemaVersion = TerpyBackup.currentSchemaVersion
         switch mode {
         case .replace:
+            // A backup from before schema 3 has no XP or wallet: keep the phone's rather than wiping them.
+            out.progression = incoming.progression ?? current.progression
+            out.economy = incoming.economy ?? current.economy
             out.deviceSlotBackups = merged(incoming.deviceSlotBackups,
                                            keeping: current.deviceSlotBackups.filter { $0.kind == .firstConnect }, \.id)
         case .merge:
@@ -161,6 +174,20 @@ public enum RestorePlanner {
             battery.minInterval = incoming.care.battery.minInterval
             out.care.battery = battery
             out.faceoff.drawPeaks = incoming.faceoff.drawPeaks.isEmpty ? current.faceoff.drawPeaks : incoming.faceoff.drawPeaks
+            // XP, stickers and a wallet can't be blended without inventing or losing Terps, so merge keeps
+            // whichever archive has progressed further (XP; ledger entries), never a mix. Ties take the backup.
+            switch (incoming.progression, current.progression) {
+            case let (i?, c?): out.progression = i.xp >= c.xp ? i : c
+            case let (i?, nil): out.progression = i
+            case let (nil, c?): out.progression = c
+            case (nil, nil): break
+            }
+            switch (incoming.economy, current.economy) {
+            case let (i?, c?): out.economy = i.ledger.entries.count >= c.ledger.entries.count ? i : c
+            case let (i?, nil): out.economy = i
+            case let (nil, c?): out.economy = c
+            case (nil, nil): break
+            }
         }
         return out
     }

@@ -47,7 +47,8 @@ public struct FaceoffBackup: Codable, Sendable, Equatable {
 public struct TerpyBackup: Codable, Sendable, Equatable {
     public static let kindMarker = "terpy.backup"
     /// 2 (v1.0.1): device slot backups carry the exact `DeviceBackup`.
-    public static let currentSchemaVersion = 2
+    /// 3 (v1.1): optional `progression` and `economy` sections (N4 Progression, N5 The House).
+    public static let currentSchemaVersion = 3
 
     public var kind: String
     public var schemaVersion: Int
@@ -64,11 +65,16 @@ public struct TerpyBackup: Codable, Sendable, Equatable {
     public var care: CareState
     public var deviceSlotBackups: [DeviceSlotBackup]
     public var toleranceBreaks: [ToleranceBreak]
+    /// XP, level, Daily/streak, quests, stickers and cosmetics (schema 3). nil in older files.
+    public var progression: ProgressionArchive?
+    /// The House wallet: ledger, RNG state, capsule pity, owned cosmetics, wagers (schema 3). nil in older files.
+    public var economy: EconomyArchive?
 
     public init(createdAt: Date, appVersion: String = TerpyKit.version, profiles: [Profile] = [], presets: [Preset] = [],
                 lightingPresets: [LightingPreset] = [], slotSets: [SlotSet] = [], sessions: [SessionHistoryRecord] = [],
                 faceoff: FaceoffBackup = FaceoffBackup(), settings: TerpySettingsSnapshot = TerpySettingsSnapshot(),
-                care: CareState = CareState(), deviceSlotBackups: [DeviceSlotBackup] = [], toleranceBreaks: [ToleranceBreak] = []) {
+                care: CareState = CareState(), deviceSlotBackups: [DeviceSlotBackup] = [], toleranceBreaks: [ToleranceBreak] = [],
+                progression: ProgressionArchive? = nil, economy: EconomyArchive? = nil) {
         self.kind = Self.kindMarker
         self.schemaVersion = Self.currentSchemaVersion
         self.createdAt = createdAt
@@ -83,11 +89,13 @@ public struct TerpyBackup: Codable, Sendable, Equatable {
         self.care = care
         self.deviceSlotBackups = deviceSlotBackups
         self.toleranceBreaks = toleranceBreaks
+        self.progression = progression
+        self.economy = economy
     }
 
     private enum CodingKeys: String, CodingKey {
         case kind, schemaVersion, createdAt, appVersion, profiles, presets, lightingPresets, slotSets, sessions,
-             faceoff, settings, care, deviceSlotBackups, toleranceBreaks
+             faceoff, settings, care, deviceSlotBackups, toleranceBreaks, progression, economy
     }
 
     /// Every collection is optional on decode, so a section added in a later version is simply empty
@@ -108,13 +116,16 @@ public struct TerpyBackup: Codable, Sendable, Equatable {
         care = try c.decodeIfPresent(CareState.self, forKey: .care) ?? CareState()
         deviceSlotBackups = try c.decodeIfPresent([DeviceSlotBackup].self, forKey: .deviceSlotBackups) ?? []
         toleranceBreaks = try c.decodeIfPresent([ToleranceBreak].self, forKey: .toleranceBreaks) ?? []
+        progression = try c.decodeIfPresent(ProgressionArchive.self, forKey: .progression)
+        economy = try c.decodeIfPresent(EconomyArchive.self, forKey: .economy)
     }
 
     /// Item counts for a "this backup contains…" line.
     public var summary: [String: Int] {
         ["profiles": profiles.count, "presets": presets.count, "lightingPresets": lightingPresets.count,
          "slotSets": slotSets.count, "sessions": sessions.count, "deviceSlotBackups": deviceSlotBackups.count,
-         "maintenanceEntries": care.log.count, "trophies": faceoff.progress.trophies.count]
+         "maintenanceEntries": care.log.count, "trophies": faceoff.progress.trophies.count,
+         "stickers": progression?.stickers.count ?? 0, "ledgerEntries": economy?.ledger.entries.count ?? 0]
     }
 
     /// `Terpy-Backup-2026-11-11.json` (local date).
@@ -170,6 +181,12 @@ extension BackupMigration {
     }
 }
 
+extension BackupMigration {
+    /// 2 -> 3: `progression` and `economy` sections are added and optional, so a v2 file has none and
+    /// restoring it leaves the phone's XP and wallet alone. Nothing to rewrite.
+    public static let v2ToV3 = BackupMigration(fromVersion: 2, note: "optional progression and economy sections") { _ in }
+}
+
 /// Encodes and decodes `TerpyBackup`, running migrations on older files.
 ///
 /// Dates are written as seconds since the Apple reference date (2001-01-01, a plain JSON number)
@@ -182,7 +199,7 @@ public struct BackupCodec: Sendable {
 
     /// The app's codec, with every migration step to the current format.
     public static let standard = BackupCodec(currentVersion: TerpyBackup.currentSchemaVersion, minimumVersion: 1,
-                                             migrations: [.v1ToV2])
+                                             migrations: [.v1ToV2, .v2ToV3])
 
     public init(currentVersion: Int, minimumVersion: Int = 1, migrations: [BackupMigration]) {
         self.currentVersion = currentVersion
