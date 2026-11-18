@@ -51,6 +51,21 @@ final class FaceoffStore {
         var unlocks: [FaceoffUnlockItem]
         var newGhost: Bool
         var note: String?
+        /// N3: the bot whose first win earned a trophy this match (nil = none).
+        var trophyBotID: String? = nil
+        /// N3: personal bests set across this match (one per kind; baselines included, the
+        /// callout skips them).
+        var personalBests: [PersonalBestEvent] = []
+
+        var isRankUp: Bool { rankAfter.ladderIndex > rankBefore.ladderIndex }
+
+        /// Opponents this match opened (the Ladder tier callout).
+        var openedOpponentIDs: [String] {
+            unlocks.compactMap { (item: FaceoffUnlockItem) -> String? in
+                if case .opponent(let id) = item { return id }
+                return nil
+            }
+        }
     }
 
     struct PresetLoad: Equatable {
@@ -73,6 +88,8 @@ final class FaceoffStore {
     private(set) var peaks: [Double]
     private(set) var ghost: GhostRecord?
     private(set) var history: [FaceoffMatchSummary]
+    /// N3 personal bests (TerpyKit `PersonalBests`), persisted in the faceoff archive.
+    private(set) var personalBests: PersonalBests
     private var storedPrefs: FaceoffPrefs
     /// Saved on every change.
     var prefs: FaceoffPrefs {
@@ -99,6 +116,21 @@ final class FaceoffStore {
     private(set) var lastBanter: String?
     private(set) var result: MatchResult?
     private(set) var live = LiveState()
+
+    // MARK: N3 moments
+
+    /// Bests the last round set (the round result's callout).
+    private(set) var lastRoundBests: [PersonalBestEvent] = []
+    /// Bests set so far in this match, one per kind.
+    private(set) var matchBests: [PersonalBestEvent] = []
+    /// The last round's score reveal hasn't played yet (it plays once per round).
+    private(set) var revealPending = false
+    /// The match result's rank-up takeover hasn't been dismissed yet.
+    private(set) var rankUpPending = false
+    @ObservationIgnored private var matchBestEvents: [PersonalBestEvent] = []
+
+    func markRevealDone() { revealPending = false }
+    func acknowledgeRankUp() { rankUpPending = false }
     /// Demo mode only: the "Hold to draw" control.
     var demoHolding = false
 
@@ -153,6 +185,7 @@ final class FaceoffStore {
         peaks = archive.load([Double].self, .peaks) ?? []
         ghost = archive.load(GhostRecord.self, .ghost)
         history = archive.load([FaceoffMatchSummary].self, .history) ?? []
+        personalBests = archive.load(PersonalBests.self, .personalBests) ?? PersonalBests()
         var prefs = archive.load(FaceoffPrefs.self, .prefs) ?? FaceoffPrefs()
         if model.screenshotMode { prefs.disclaimerSeen = true }
         storedPrefs = prefs
@@ -167,6 +200,7 @@ final class FaceoffStore {
         peaks = archive.load([Double].self, .peaks) ?? []
         ghost = archive.load(GhostRecord.self, .ghost)
         history = archive.load([FaceoffMatchSummary].self, .history) ?? []
+        personalBests = archive.load(PersonalBests.self, .personalBests) ?? PersonalBests()
     }
 
     // MARK: Resources
@@ -279,6 +313,11 @@ final class FaceoffStore {
         lastRecord = nil
         lastReport = nil
         lastBanter = nil
+        lastRoundBests = []
+        matchBests = []
+        matchBestEvents = []
+        revealPending = false
+        rankUpPending = false
         stage = .preRound
         activityMatchStarted()
     }
@@ -538,6 +577,8 @@ final class FaceoffStore {
         lastRecord = record
         roundTargetsF[record.round] = live.targetF
         lastBanter = match.reactionBanter()
+        trackPersonalBests(record, match: match)
+        revealPending = true
         roundScored(record, roundStartedAt: liveStart, heatRan: live.heatStartedAt != nil)
         notify(record.winner == .player ? .success : .warning)
         stage = .roundResult
@@ -564,7 +605,9 @@ final class FaceoffStore {
         if match.config.mode.isRated {
             delta = rating.apply(match: match, dayKey: Self.dayKey())
         }
+        let trophiesBefore = progress.trophies.count
         let unlocks = progress.record(match, roster: roster)
+        let trophyBotID: String? = progress.trophies.count > trophiesBefore ? progress.trophies.last : nil
         var note: String?
         if !match.isRatedEligible, match.config.mode.isRated {
             note = "Unrated: every round has to be a full cycle (at least 20 s and 450 °F)."
@@ -600,7 +643,9 @@ final class FaceoffStore {
 
         result = MatchResult(outcome: outcome, rated: summary.rated, ratingBefore: before,
                              ratingAfter: rating.rating, delta: delta, rankBefore: rankBefore,
-                             rankAfter: rating.rank, unlocks: unlocks, newGhost: newGhost, note: note)
+                             rankAfter: rating.rank, unlocks: unlocks, newGhost: newGhost, note: note,
+                             trophyBotID: trophyBotID, personalBests: matchBests)
+        rankUpPending = result?.isRankUp ?? false
         lastBanter = match.reactionBanter()
         // N4/N5: XP, Terps and any wager are decided and booked before the result screen shows.
         RewardsHub.coordinator(for: model).matchFinished(match, matchID: matchID, endedAt: Date(), ratingBefore: before,
@@ -736,6 +781,21 @@ final class FaceoffStore {
     @ObservationIgnored private var calStart = Date()
     @ObservationIgnored private var calLoop: Task<Void, Never>?
     private func cancelCalibrationLoop() { calLoop?.cancel(); calLoop = nil }
+
+    // MARK: Personal bests (N3 §4.1)
+
+    /// Fold one scored round into the persisted bests (quality-gated rounds only, in TerpyKit).
+    private func trackPersonalBests(_ record: FaceoffRoundRecord, match: FaceoffMatch) {
+        var botID: String?
+        if case .bot(let id) = match.config.opponent { botID = id }
+        let events = personalBests.update(round: record, mode: match.config.mode, botID: botID)
+        lastRoundBests = events
+        // Saved for every counted round: the clean-streak counter moves even without a new best.
+        if record.playerCounted { archive.save(personalBests, .personalBests) }
+        guard !events.isEmpty else { return }
+        matchBestEvents += events
+        matchBests = PersonalBests.collapse(matchBestEvents)
+    }
 
     // MARK: Haptics
 

@@ -30,6 +30,12 @@ final class HeatStore {
         let message: String
     }
 
+    /// N3 "Ready" moment: the Home dial blooms once per moment (`ReadyBloom`).
+    struct ReadyMoment: Equatable {
+        let id = UUID()
+        let at: Date
+    }
+
     // MARK: Published state
 
     /// The running cycle (nil when idle). Read this from a Live Activity / widget writer.
@@ -50,6 +56,11 @@ final class HeatStore {
     private(set) var pendingIntent: OptimisticHeat.Intent?
     private(set) var lastFinished: RecordedCycle?
     private(set) var appActive = true
+
+    /// N3 §4.1 moments. `readyMoment` is set each time the chamber reaches temperature while the
+    /// app is active; `recap` is the cycle-complete card (auto-dismissed after `recapSeconds`).
+    private(set) var readyMoment: ReadyMoment?
+    private(set) var recap: CycleRecap?
 
     /// Timers beyond the device cycle. Times are `Self.timerNow()`; views tick with a TimelineView.
     private(set) var reload = ReloadCountdown()
@@ -93,9 +104,20 @@ final class HeatStore {
     @ObservationIgnored private var lastContext: CycleContext?
     /// Closes a parked cycle record if no reconnect resumes it in time (N1 B6).
     @ObservationIgnored private var parkTask: Task<Void, Never>?
+    @ObservationIgnored private var recapTask: Task<Void, Never>?
+    /// Bests from earlier real cycles, for the recap's "new best" line. Demo cycles keep their own
+    /// in-memory bests so they never touch the owner's real records.
+    @ObservationIgnored private var recapBests = CycleRecapBests()
+    @ObservationIgnored private var demoRecapBests = CycleRecapBests()
+
+    /// The recap card's life on screen.
+    static let recapSeconds: Double = 8
+    /// Shorter cycles (a mis-press) get no recap.
+    static let recapMinDurationS: Double = 5
 
     private enum Key {
         static let reloadOn = "terpy.heat.reloadOn", reloadS = "terpy.heat.reloadS"
+        static let recapBests = "terpy.heat.recapBests"
     }
 
     init(sessions: SessionStore, defaults: UserDefaults = .standard) {
@@ -105,6 +127,10 @@ final class HeatStore {
         let s = defaults.double(forKey: Key.reloadS)
         reloadDurationS = s > 0 ? ReloadCountdown.clamp(s) : 60
         reload = ReloadCountdown(durationS: reloadDurationS)
+        if let data = defaults.data(forKey: Key.recapBests),
+           let bests = try? JSONDecoder().decode(CycleRecapBests.self, from: data) {
+            recapBests = bests
+        }
     }
 
     /// Clock for the reload/session timers (wall time survives backgrounding).
@@ -201,13 +227,18 @@ final class HeatStore {
                 lastFinished = nil
                 reload.cancel()
                 multiDab.noteCycleStarted(at: Self.timerNow(context.now))
+                dismissRecap()
                 if recorder.liveSource == .deviceButton {
                     showToast(.info, "Cycle started on the device", "Terpy is recording it. Stop is right here.")
                 }
                 haptic(nil)
             case .reachedTemperature:
-                if appActive { showToast(.success, "Ready", "\(context.profile.name) is up to temperature.") }
-                haptic(.success)
+                if appActive {
+                    showToast(.success, "Ready", "\(context.profile.name) is up to temperature.")
+                    readyMoment = ReadyMoment(at: Date())
+                    SoundService.shared.play(.readyChime)
+                }
+                readyHaptic()
             case .emergencyStop(let reason):
                 showToast(.emergency, "Heater stopped",
                           "Terpy stopped the heater: \(HeatNoticePlanner.describe(reason)). Check the device.")
@@ -275,7 +306,47 @@ final class HeatStore {
         if r.endReason != .emergencyStop, let why = r.notCountedText, appActive {
             showToast(.info, "Cycle logged", "\(why).")
         }
+        showRecap(for: r)
         broadcast(.ended(r))
+    }
+
+    // MARK: Cycle recap (N3 §4.1)
+
+    /// Information only: a solo cycle never pays XP or Terps. Neutral wording, no daily totals.
+    /// Only while the app is active, and only for a cycle that ran its course or was stopped from
+    /// Terpy (not an emergency stop, a lost link or a source change).
+    private func showRecap(for r: RecordedCycle) {
+        guard appActive, r.endReason == .completed || r.endReason == .stoppedFromTerpy,
+              r.durationS >= Self.recapMinDurationS else { return }
+        var bests = r.isDemo ? demoRecapBests : recapBests
+        // Only steadiness (technique) can be a "new best". "Highest peak" and "Longest time at
+        // temperature" are never called out: a hotter or longer cycle is not a better one (v1.1 §7).
+        var input = bests
+        input.peakTempF = nil
+        input.timeAtTempS = nil
+        let made = CycleRecap.make(from: r, bests: input)
+        bests.absorb(made)
+        if r.isDemo {
+            demoRecapBests = bests
+        } else {
+            recapBests = bests
+            if let data = try? JSONEncoder().encode(bests) { defaults.set(data, forKey: Key.recapBests) }
+        }
+        recap = made
+        SoundService.shared.play(.cycleDone)
+        recapTask?.cancel()
+        recapTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(HeatStore.recapSeconds))
+            guard !Task.isCancelled, let self else { return }
+            self.recap = nil
+        }
+    }
+
+    /// One tap on the recap card, or a new cycle starting.
+    func dismissRecap() {
+        recapTask?.cancel()
+        recapTask = nil
+        recap = nil
     }
 
     // MARK: Commands (DeviceStore calls these around each send)
@@ -351,6 +422,12 @@ final class HeatStore {
     func dismissToast() {
         toastTask?.cancel()
         toast = nil
+    }
+
+    /// Ready: the Full-level Core Haptics pattern, otherwise today's success tap (Subtle).
+    private func readyHaptic() {
+        guard hapticsOn, appActive else { return }
+        if Haptics.level == .full { Haptics.play(.ready) } else { Haptics.notify(.success) }
     }
 
     /// nil = a light impact (commands); otherwise a notification pattern.

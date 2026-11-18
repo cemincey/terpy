@@ -60,6 +60,13 @@ struct HeatView: View {
 
             HeatActionArea()
 
+            // N3 cycle recap: inline under the controls, so it never covers Stop or the readout.
+            if let recap = heat.recap, !dev.phase.isRunning {
+                CycleRecapCard(recap: recap, useCelsius: celsius) { heat.dismissRecap() }
+                    .transition(theme.reduceMotion ? AnyTransition.opacity
+                                                   : AnyTransition.move(edge: .top).combined(with: .opacity))
+            }
+
             if dev.isDemo && !model.screenshotMode && model.deviceAvailable {
                 TCard {
                     Text("Demo device").font(theme.type.headline).foregroundStyle(p.textPrimary)
@@ -116,6 +123,7 @@ struct HeatView: View {
             }
 
         }
+        .animation(theme.spring, value: heat.recap)
         .heatToasts(model)
         .tSheet(isPresented: $editSlot, title: "Edit \(dev.activeProfile.name)") {
             SlotQuickEditView { editSlot = false }

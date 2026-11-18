@@ -55,6 +55,8 @@ struct FaceoffMatchSummary: Codable, Equatable, Identifiable {
 final class FaceoffArchive {
     enum Key: String {
         case rating, progress, peaks, ghost, prefs, history
+        /// N3 `PersonalBests`.
+        case personalBests
     }
 
     private let context: ModelContext?
