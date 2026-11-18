@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<radialGradient id="bg" gradientUnits="userSpaceOnUse" cx="512" cy="560" r="720"><stop offset="0" stop-color="#2A1458"/><stop offset="1" stop-color="#07050D"/></radialGradient>
+<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B58BFF"/><stop offset="1" stop-color="#6A2FE0"/></linearGradient>
+<clipPath id="drop"><path d="M512,150 C512,150 770,420 770,610 C770,752 655,868 512,868 C369,868 254,752 254,610 C254,420 512,150 512,150 Z"/></clipPath>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="35"/></filter>
+<filter id="soft"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<path d="M512,150 C512,150 770,420 770,610 C770,752 655,868 512,868 C369,868 254,752 254,610 C254,420 512,150 512,150 Z" fill="#8A46FF" fill-opacity="0.75" stroke="#8A46FF" stroke-opacity="0.75" stroke-width="52" filter="url(#glow)"/>
+<path d="M512,150 C512,150 770,420 770,610 C770,752 655,868 512,868 C369,868 254,752 254,610 C254,420 512,150 512,150 Z" fill="url(#body)" fill-opacity="0.92"/>
+<g clip-path="url(#drop)">
+<ellipse cx="512" cy="760" rx="220" ry="120" fill="#FFFFFF" fill-opacity="0.10" filter="url(#soft)"/>
+</g>
+<ellipse cx="408" cy="590" rx="36" ry="140" fill="#D6C4FF" fill-opacity="0.85" transform="rotate(-10 408 590)" filter="url(#soft)"/>
+<path d="M512,150 C512,150 770,420 770,610 C770,752 655,868 512,868 C369,868 254,752 254,610 C254,420 512,150 512,150 Z" fill="none" stroke="#D6C4FF" stroke-opacity="0.9" stroke-width="9"/>
+</svg>
