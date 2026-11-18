@@ -18,7 +18,7 @@ _Updated 2026-11-18. Re-read this at the start of every session (with TERPY_MAST
 - Windows `swift test`: 398 tests, 0 failures (N1 adds `N1StabilityTests`, `N1RecorderResumeTests`, `N1BackupTests`, `N1ReminderTests`).
 - `scripts/check-haptics.ps1`: passes.
 - App code: reviewed (Claude Opus, high): no compile errors found; 5 logic bugs fixed (DECISIONS).
-- CI on `a2e384b`: `kit` green (run 44365829049). Screenshots ran automatically on the push (App/ paths on `main`, run 44365828976, green, ~11 macOS min, unplanned for N1). Unsigned IPA green (run 44373675385, artifact `Terpy-unsigned-ipa`, 3.7 MB). The IPA was not downloaded or inspected this session.
+- CI on `a2e384b`: `kit` green (run 44365829049). Screenshots on the push ran only its free Linux gate (run 44365828976; the macOS job was skipped — it runs only when `.github/screenshots.trigger` changes). Unsigned IPA green (run 44373675385, artifact `Terpy-unsigned-ipa`, 3.7 MB). The IPA was not downloaded or inspected this session.
 - Not on hardware. The owner runs `docs/SMOKE_TEST.md`; the draw meter must move on the real Proxy before N1 is done.
 
 ### Open for N1 (needs the owner)
