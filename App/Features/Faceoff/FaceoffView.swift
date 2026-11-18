@@ -25,7 +25,15 @@ struct FaceoffView: View {
 /// The active match, full screen (the tab bar is hidden; Stop stays on the live screen).
 struct FaceoffMatchFlow: View {
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
     var store: FaceoffStore
+
+    /// N3 rank-up takeover: on the match result, and only while no heat cycle runs, so it can
+    /// never sit over Stop. If a cycle is still running it waits (the result screen keeps Stop
+    /// and the rank badge) and appears once the device is idle.
+    private var showRankUp: Bool {
+        store.stage == .matchResult && store.rankUpPending && !model.device.phase.isRunning
+    }
 
     var body: some View {
         ZStack {
@@ -38,8 +46,14 @@ struct FaceoffMatchFlow: View {
             case .roundResult: FaceoffRoundResultView(store: store)
             case .matchResult: FaceoffMatchResultView(store: store)
             }
+            if showRankUp, let result = store.result {
+                RankUpTakeover(from: result.rankBefore, to: result.rankAfter) { store.acknowledgeRankUp() }
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
         }
         .animation(theme.motion.crossfade, value: store.stage)
+        .animation(theme.motion.crossfade, value: showRankUp)
     }
 }
 

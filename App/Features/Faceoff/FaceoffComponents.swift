@@ -279,6 +279,28 @@ struct SprayBurst: View {
     }
 }
 
+/// Stop on the round and match results while the device cycle is still running (a scored
+/// window can close before the cycle does). Keeps Stop one tap away under every N3 moment
+/// (§12.1, v1.1 §7). Shows nothing while the device is idle.
+struct FaceoffRunningStop: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let dev = model.device
+        if dev.phase.isRunning {
+            VStack(alignment: .leading, spacing: 6) {
+                TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat() }
+                    .accessibilityLabel("Stop heat")
+                    .accessibilityIdentifier("faceoff.result.stop")
+                Text("Your device is still heating.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(theme.palette.textSecondary)
+            }
+        }
+    }
+}
+
 /// A full-width themed row that navigates or acts (≥ 54 pt).
 struct FaceoffRow<Trailing: View>: View {
     @Environment(\.theme) private var theme

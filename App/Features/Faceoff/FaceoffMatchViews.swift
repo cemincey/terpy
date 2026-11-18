@@ -193,6 +193,9 @@ struct FaceoffCountdownView: View {
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
+        // N3 §4.3: one tick per number.
+        .onAppear { MomentFeedback.countdownTick() }
+        .onChange(of: value) { _, _ in MomentFeedback.countdownTick() }
     }
 }
 
@@ -406,16 +409,21 @@ struct FaceoffRoundResultView: View {
     var body: some View {
         let p = theme.palette
         if let rec = store.lastRecord, let match = store.match {
-            TScreen(id: "faceoff.roundresult", title: headline(rec), subtitle: "Round \(rec.round) · You \(match.playerWins) – \(match.opponentWins) \(store.opponentName)") {
-                TCard(sticker: true, stickerShadow: p.accent2) {
-                    HStack {
-                        score("You", rec.playerScore)
-                        Spacer()
-                        score(store.opponentName, rec.opponentScore)
-                    }
-                }
-                .overlay {
-                    if rec.winner == .player { CelebrationBurst().frame(height: 160) }
+            // While the reveal plays, the header doesn't give the result away.
+            let revealing = store.revealPending
+            TScreen(id: "faceoff.roundresult", title: revealing ? "Round \(rec.round)" : headline(rec),
+                    subtitle: revealing ? "\(match.config.mode.title) vs \(store.opponentName)"
+                        : "Round \(rec.round) · You \(match.playerWins) – \(match.opponentWins) \(store.opponentName)") {
+                // Stop stays one tap away while the device cycle is still running (§12.1).
+                FaceoffRunningStop()
+
+                // N3: count-up, component bars, the bot's score, then the winner stamp (and the
+                // theme's round-sized celebration on a win). Tap to skip.
+                ScoreReveal(record: rec, weights: store.scoring.weights, opponentName: store.opponentName,
+                            animate: store.revealPending) { store.markRevealDone() }
+
+                if !store.revealPending {
+                    PersonalBestCallout(events: store.lastRoundBests, opponentName: store.opponentName)
                 }
 
                 if let line = store.lastBanter {
@@ -482,21 +490,6 @@ struct FaceoffRoundResultView: View {
         }
     }
 
-    private func score(_ who: String, _ value: Double) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(who)
-                .font(theme.type.caption.weight(.semibold))
-                .foregroundStyle(theme.palette.textSecondary)
-                .lineLimit(1)
-            Text(BreakdownTable.fmt(value))
-                .font(theme.type.celebration)
-                .foregroundStyle(theme.palette.accentText)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
-        }
-        .accessibilityElement(children: .combine)
-    }
 }
 
 /// Wrapping row of small badges.
@@ -515,40 +508,66 @@ struct FlowBadges: View {
 
 struct FaceoffMatchResultView: View {
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
     var store: FaceoffStore
+    @State private var showRoster = false
+    @State private var celebrated = false
+
+    /// The rank-up takeover is on screen (it waits while a cycle runs; see `FaceoffMatchFlow`).
+    private var takeoverShowing: Bool { store.rankUpPending && !model.device.phase.isRunning }
 
     var body: some View {
         let p = theme.palette
         if let result = store.result, let match = store.match {
             TScreen(id: "faceoff.matchresult", title: title(result.outcome),
                     subtitle: "\(match.config.mode.title) vs \(store.opponentName) · \(match.playerWins)–\(match.opponentWins)") {
-                ZStack {
-                    if result.outcome == .win { CelebrationBurst().frame(height: 200) }
-                    TCard(sticker: true, stickerShadow: p.accent2) {
-                        Text("Terp Rating")
-                            .font(theme.type.caption.weight(.semibold))
-                            .foregroundStyle(p.textSecondary)
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("\(Int(result.ratingAfter.rounded()))")
-                                .font(theme.type.celebration)
-                                .foregroundStyle(p.accentText)
-                                .monospacedDigit()
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.4)
-                            Text(result.rated ? String(format: "%+.0f", result.delta) : "unrated")
-                                .font(theme.type.numerals)
-                                .foregroundStyle(result.delta >= 0 ? p.success : p.danger)
-                        }
-                        if result.rankAfter != result.rankBefore {
-                            TBadge("\(result.rankBefore.displayName) → \(result.rankAfter.displayName)", systemImage: "rosette", tone: .accent)
-                        } else {
-                            TBadge(result.rankAfter.displayName, systemImage: "rosette", tone: .accent)
-                        }
-                        if let note = result.note {
-                            Text(note).font(theme.type.caption).foregroundStyle(p.textSecondary)
-                        }
+                FaceoffRunningStop()
+
+                TCard(sticker: true, stickerShadow: p.accent2) {
+                    Text("Terp Rating")
+                        .font(theme.type.caption.weight(.semibold))
+                        .foregroundStyle(p.textSecondary)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("\(Int(result.ratingAfter.rounded()))")
+                            .font(theme.type.celebration)
+                            .foregroundStyle(p.accentText)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.4)
+                        Text(result.rated ? String(format: "%+.0f", result.delta) : "unrated")
+                            .font(theme.type.numerals)
+                            .foregroundStyle(result.delta >= 0 ? p.success : p.danger)
+                    }
+                    if result.rankAfter != result.rankBefore {
+                        TBadge("\(result.rankBefore.displayName) → \(result.rankAfter.displayName)", systemImage: "rosette", tone: .accent)
+                    } else {
+                        TBadge(result.rankAfter.displayName, systemImage: "rosette", tone: .accent)
+                    }
+                    if let note = result.note {
+                        Text(note).font(theme.type.caption).foregroundStyle(p.textSecondary)
                     }
                 }
+                .overlay {
+                    // N3: the match-sized celebration, after any rank-up takeover is dismissed.
+                    // An overlay, so it never shifts the layout or takes a touch.
+                    if result.outcome == .win && !takeoverShowing {
+                        CelebrationBurst(importance: .match).frame(height: 240)
+                    }
+                }
+
+                // N3: trophy reveal on a first win over this bot.
+                if let id = result.trophyBotID, let persona = store.roster.persona(id: id) {
+                    TrophyReveal(persona: persona, botName: store.name(persona),
+                                 unlocked: trophyRows(result.unlocks))
+                }
+
+                // N3: a win that opened new opponents.
+                let opened: [BotPersona] = result.openedOpponentIDs.compactMap { store.roster.persona(id: $0) }
+                if !opened.isEmpty {
+                    LadderTierCallout(opened: opened, names: opened.map { store.name($0) }) { showRoster = true }
+                }
+
+                PersonalBestCallout(events: result.personalBests, opponentName: store.opponentName)
 
                 if let line = store.lastBanter {
                     TCard {
@@ -561,14 +580,13 @@ struct FaceoffMatchResultView: View {
                     TSectionLabel(text: "Unlocked")
                     TCard {
                         ForEach(Array(result.unlocks.enumerated()), id: \.offset) { _, item in
-                            Label(unlockLabel(item), systemImage: item.symbol)
-                                .font(theme.type.callout)
-                                .foregroundStyle(p.textPrimary)
+                            unlockRow(item)
                         }
                         if result.newGhost {
                             Label("New ghost: your best session to race", systemImage: "figure.walk.motion")
                                 .font(theme.type.callout)
                                 .foregroundStyle(p.textPrimary)
+                                .frame(minHeight: 44, alignment: .leading)
                         }
                     }
                 }
@@ -606,6 +624,72 @@ struct FaceoffMatchResultView: View {
                 TButton("Done", systemImage: "checkmark", fullWidth: true) { store.quit() }
                     .accessibilityIdentifier("faceoff.done")
             }
+            .task(id: takeoverShowing) {
+                // Match win sound + Full haptic once, after any rank-up takeover.
+                guard !takeoverShowing, !celebrated, result.outcome == .win else { return }
+                celebrated = true
+                MomentFeedback.matchWin()
+            }
+            .sheet(isPresented: $showRoster) {
+                NavigationStack {
+                    FaceoffRosterView(store: store, mode: .ladder)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Done") { showRoster = false }
+                                    .foregroundStyle(theme.palette.accentText)
+                                    .accessibilityIdentifier("faceoff.roster.done")
+                            }
+                        }
+                }
+                .environment(\.theme, theme)
+                .environment(model)
+                .preferredColorScheme(theme.colorScheme)
+            }
+        }
+    }
+
+    private static func isOpponent(_ item: FaceoffUnlockItem) -> Bool {
+        if case .opponent = item { return true }
+        return false
+    }
+
+    /// The trophy card's unlock lines (new opponents get their own callout).
+    private func trophyRows(_ unlocks: [FaceoffUnlockItem]) -> [(label: String, symbol: String)] {
+        var rows: [(label: String, symbol: String)] = []
+        for item in unlocks where !Self.isOpponent(item) {
+            rows.append((label: unlockLabel(item), symbol: item.symbol))
+        }
+        return rows
+    }
+
+    /// N3 §4.1: an unlock row goes to where the reward is used. New opponents open the Ladder
+    /// roster; looks, accent colours and app icons are applied in a later update, so those rows
+    /// keep their "arrives in an update" text and do nothing when tapped.
+    @ViewBuilder
+    private func unlockRow(_ item: FaceoffUnlockItem) -> some View {
+        let p = theme.palette
+        if Self.isOpponent(item) {
+            Button { showRoster = true } label: {
+                HStack(spacing: 8) {
+                    Label(unlockLabel(item), systemImage: item.symbol)
+                        .font(theme.type.callout)
+                        .foregroundStyle(p.textPrimary)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(p.textSecondary)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the Ladder roster")
+        } else {
+            Label(unlockLabel(item), systemImage: item.symbol)
+                .font(theme.type.callout)
+                .foregroundStyle(p.textPrimary)
+                .frame(minHeight: 44, alignment: .leading)
         }
     }
 

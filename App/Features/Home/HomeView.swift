@@ -1,7 +1,7 @@
 import SwiftUI
 import TerpyKit
 
-/// Home dashboard (§7.2): status rail, hero heat dial, primary action, quick presets, Today strip.
+/// Home dashboard (§7.2): status rail, hero heat dial, primary action, quick presets, Today card.
 struct HomeView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
@@ -30,11 +30,24 @@ struct HomeView: View {
                 onAdjust: { dev.setActiveProfileTemp($0) },
                 onLongPress: { editProfile = true }
             )
+            // N3 Ready moment: the ring blooms once. Ring only (the readout stays clear), no touches.
+            .overlay {
+                ReadyBloom(moment: model.deviceAvailable ? dev.heat.readyMoment : nil, diameter: 280,
+                           fraction: Self.heatFraction(heaterF: dev.heaterF, targetF: dev.targetF),
+                           tint: dev.activeProfile.color)
+            }
             .environment(\.theme, theme.cappingDynamicType(at: .xLarge))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
 
             primaryActions
+
+            // N3 cycle recap: inline under the controls (never over the dial or Stop).
+            if let recap = dev.heat.recap, !dev.phase.isRunning {
+                CycleRecapCard(recap: recap, useCelsius: model.units == .celsius) { dev.heat.dismissRecap() }
+                    .transition(theme.reduceMotion ? AnyTransition.opacity
+                                                   : AnyTransition.move(edge: .top).combined(with: .opacity))
+            }
 
             VStack(alignment: .leading, spacing: 8) {
                 TSectionLabel(text: "Quick presets")
@@ -77,15 +90,16 @@ struct HomeView: View {
                 .accessibilityIdentifier("careDue")
             }
 
-            // N1 U1: the strip opens the real Stats screen.
+            // N3 §4.4: the Today card opens the real Stats screen.
             NavigationLink {
                 StatsView()
             } label: {
-                TodayStrip()
+                TodayCard()
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("todayStrip")
+            .accessibilityIdentifier("todayCard")
         }
+        .animation(theme.spring, value: dev.heat.recap)
         .heatToasts(model)
         .tSheet(isPresented: $showProfiles, title: "Profiles") {
             ProfilePicker(onPick: { showProfiles = false },
@@ -97,6 +111,12 @@ struct HomeView: View {
         .navigationDestination(isPresented: $showLibrary) { ProfilesView() }
         .slotReviewSheet(ProfilesHub.flow(for: model))
         .task { ProfilesHub.start(model) }
+    }
+
+    /// Same heat fraction TDial draws (room temperature → target), for the bloom's head.
+    static func heatFraction(heaterF: Double, targetF: Double) -> Double {
+        let ambientF = 72.0
+        return Swift.min(Swift.max((heaterF - ambientF) / Swift.max(targetF - ambientF, 1), 0), 1)
     }
 
     @ViewBuilder private var primaryActions: some View {
@@ -247,17 +267,29 @@ struct BatteryPill: View {
     }
 }
 
-/// "Today" strip: dabs, best Rip Score, faceoff record. Opens Stats.
-struct TodayStrip: View {
+/// Today card (N3 §4.4): today's counted sessions, the Daily Challenge state and one "next up"
+/// line (a due care item now; the next weekly quest once Progression lands). Opens Stats.
+/// No totals beyond today's counted sessions, and nothing here asks for more use.
+struct TodayCard: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    /// N4 hooks: nil until the Progression store lands (then: the Daily streak, the next quest).
+    var dailyStreak: Int? = nil
+    var nextQuest: String? = nil
 
     var body: some View {
         let p = theme.palette
         let dev = model.device
+        let ax = dynamicType.isAccessibilitySize
+        let faceoff = FaceoffHub.store(for: model)
+        let daily = faceoff.todayChallenge
+        let dailyDone = faceoff.history.contains { $0.mode == .daily && Calendar.current.isDateInToday($0.date) }
+        let botName: String = faceoff.roster.persona(id: daily.botID).map { faceoff.name($0) } ?? "Today's bot"
+        let next: String? = M8Hub.care(model).dueSummary ?? nextQuest
         TCard(padding: 14) {
             HStack(spacing: 0) {
-                Text("Stats")
+                Text("Today")
                     .font(theme.type.headline)
                     .foregroundStyle(p.textPrimary)
                 Spacer()
@@ -265,36 +297,46 @@ struct TodayStrip: View {
                     .font(.footnote.weight(.bold))
                     .foregroundStyle(p.textSecondary)
             }
-            HStack(alignment: .top, spacing: 0) {
-                // N1 U2: label what each number is (only the first is today's).
-                stat("\(dev.todayDabs)", "Dabs today")
-                divider
-                stat("\(dev.bestRipScore)", "Best Rip Score")
-                divider
-                stat("\(dev.faceoffWins)–\(dev.faceoffLosses)", "Faceoffs W–L")
+            row(icon: "checkmark.circle", value: "\(dev.todayDabs)", label: "Counted sessions", ax: ax)
+            row(icon: dailyDone ? "checkmark.seal.fill" : "calendar",
+                value: dailyDone ? "Done" : "Open",
+                label: dailyDone ? "Daily Challenge" + (dailyStreak.map { " · \($0)-day streak" } ?? "")
+                                 : "Daily Challenge vs \(botName)",
+                ax: ax)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: next == nil ? "sparkles" : "arrow.forward.circle.fill")
+                    .foregroundStyle(next == nil ? p.textSecondary : p.warning)
+                    .accessibilityHidden(true)
+                Text(next.map { "Next up: \($0)" } ?? "Next up: nothing due")
+                    .font(theme.type.callout)
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens stats")
     }
 
-    private var divider: some View {
-        Rectangle().fill(theme.palette.track).frame(width: 1, height: 36)
-    }
-
-    private func stat(_ value: String, _ label: String) -> some View {
-        VStack(spacing: 2) {
+    private func row(icon: String, value: String, label: String, ax: Bool) -> some View {
+        let p = theme.palette
+        let layout = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        return layout {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .foregroundStyle(p.accentText)
+                    .accessibilityHidden(true)
+                Text(label)
+                    .font(theme.type.callout)
+                    .foregroundStyle(p.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !ax { Spacer(minLength: 8) }
             Text(value)
-                .font(theme.type.numerals)
-                .foregroundStyle(theme.palette.textPrimary)
+                .font(theme.type.numeralsSmall)
+                .foregroundStyle(p.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)   // three columns: shrink big numerals rather than clip
-            Text(label)
-                .font(theme.type.caption)
-                .foregroundStyle(theme.palette.textSecondary)
-                .multilineTextAlignment(.center)
         }
-        .frame(maxWidth: .infinity)
     }
 }
 

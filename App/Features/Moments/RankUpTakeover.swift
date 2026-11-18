@@ -1,0 +1,118 @@
+import SwiftUI
+import TerpyKit
+import UIKit
+
+/// Rank up (N3 §4.1): a full-screen takeover on the match result: old rank → new rank, the
+/// theme's celebration, one line of copy and one Continue button. Shown only while no heat
+/// cycle is running (the match flow holds it back until the device is idle, so it can never sit
+/// over Stop). Reduce Motion: it fades in; the ranks don't slide.
+struct RankUpTakeover: View {
+    @Environment(\.theme) private var theme
+    var from: TerpRank
+    var to: TerpRank
+    var onContinue: () -> Void
+
+    @State private var arrived = false
+
+    var body: some View {
+        let p = theme.palette
+        ZStack {
+            ThemedBackdrop(animated: false).ignoresSafeArea()
+            CelebrationBurst(importance: .match)
+                .frame(maxWidth: .infinity)
+                .frame(height: 340)
+                .offset(y: -60)
+            VStack(spacing: 22) {
+                Spacer()
+                Text("Rank up")
+                    .font(theme.type.display)
+                    .foregroundStyle(p.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) { ranks }
+                    VStack(spacing: 10) { ranksVertical }
+                }
+                Text(Self.line(for: to))
+                    .font(theme.type.body)
+                    .foregroundStyle(p.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                TButton("Continue", systemImage: "arrow.right", kind: .primary, fullWidth: true, action: onContinue)
+                    .accessibilityIdentifier("faceoff.rankUp.continue")
+                    .padding(.bottom, 24)
+            }
+            .padding(.horizontal, 24)
+            .opacity(arrived ? 1 : 0)
+            .offset(y: arrived || theme.reduceMotion ? 0 : 24)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .onAppear {
+            withAnimation(theme.reduceMotion ? .easeIn(duration: 0.3) : theme.spring) { arrived = true }
+            MomentFeedback.rankUp()
+            UIAccessibility.post(notification: .announcement,
+                                 argument: "Rank up: \(from.displayName) to \(to.displayName)")
+        }
+    }
+
+    @ViewBuilder private var ranks: some View {
+        chip(from, current: false)
+        Image(systemName: "arrow.right")
+            .font(.title2.weight(.bold))
+            .foregroundStyle(theme.palette.textSecondary)
+            .accessibilityHidden(true)
+        chip(to, current: true)
+    }
+
+    @ViewBuilder private var ranksVertical: some View {
+        chip(from, current: false)
+        Image(systemName: "arrow.down")
+            .font(.title2.weight(.bold))
+            .foregroundStyle(theme.palette.textSecondary)
+            .accessibilityHidden(true)
+        chip(to, current: true)
+    }
+
+    private func chip(_ rank: TerpRank, current: Bool) -> some View {
+        let p = theme.palette
+        return VStack(spacing: 4) {
+            Image(systemName: current ? "rosette" : "circle.dashed")
+                .font(.title.weight(theme.symbolWeight))
+                .foregroundStyle(current ? p.accentText : p.textSecondary)
+                .accessibilityHidden(true)
+            Text(rank.displayName)
+                .font(current ? theme.type.title : theme.type.headline)
+                .foregroundStyle(current ? p.textPrimary : p.textSecondary)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+            Text(current ? "New rank" : "Was")
+                .font(theme.type.caption)
+                .foregroundStyle(p.textSecondary)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .themedSurface(.card, state: current ? .selected : .raised)
+        .themeGlow(theme, active: current)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// One original line per rank. About technique, never about using more.
+    static func line(for rank: TerpRank) -> String {
+        switch rank {
+        case .kief: "Every collection starts with the fine stuff."
+        case .hash: "Pressed together. Your timing is starting to hold."
+        case .shatter: "Clean and glassy. The steadiness shows."
+        case .budder: "Smooth and whipped. Nice control on the pull."
+        case .sauce: "Saucy technique. The bots noticed."
+        case .diamonds: "Pure and crystal clear. Precision pays off."
+        case .liveRosin: "Top shelf technique, pressed with care."
+        case .lungsOfSteel: "The top of the ladder. Calm, steady, exact."
+        }
+    }
+}
+
+extension TerpRank {
+    /// Position on the rank ladder (Kief = 0). Higher is a better rank.
+    var ladderIndex: Int { TerpRank.allCases.firstIndex(of: self) ?? 0 }
+}

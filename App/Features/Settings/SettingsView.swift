@@ -48,6 +48,12 @@ struct SettingsView: View {
                     .foregroundStyle(p.textPrimary)
                 TSegmented(HapticsLevel.allCases,
                            selection: Binding(get: { model.haptics }, set: { model.setHaptics($0) })) { $0.label }
+                TToggle("Sound effects", isOn: Binding(get: { model.soundEffects },
+                                                       set: { model.setSoundEffects($0) }),
+                        accessibilityID: "toggle.sound")
+                Text("Short, quiet sounds for Ready, results and wins. They follow the silent switch and never interrupt your music.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
                 TToggle("Reduce motion", isOn: Binding(get: { model.reduceMotionOverride },
                                                        set: { model.setReduceMotion($0) }))
                 TToggle("Reduce transparency", isOn: Binding(get: { model.reduceTransparencyOverride },

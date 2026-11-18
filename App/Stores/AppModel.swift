@@ -51,6 +51,8 @@ final class AppModel {
     private(set) var hasOnboarded: Bool
     private(set) var units: TempUnit
     private(set) var haptics: HapticsLevel
+    /// Settings → Sound effects (N3 §4.3). Default on; mirrored into `SoundService.enabled`.
+    private(set) var soundEffects: Bool
     private(set) var reduceMotionOverride: Bool
     private(set) var reduceTransparencyOverride: Bool
 
@@ -68,6 +70,7 @@ final class AppModel {
     private enum Key {
         static let theme = "terpy.theme", appearance = "terpy.appearance", demo = "terpy.demo"
         static let onboarded = "terpy.onboarded", units = "terpy.units", haptics = "terpy.haptics"
+        static let sound = "terpy.soundEffects"
         static let reduceMotion = "terpy.reduceMotion", reduceTransparency = "terpy.reduceTransparency"
     }
 
@@ -91,6 +94,9 @@ final class AppModel {
         let hapticsLevel = HapticsLevel(rawValue: shots ? "" : defaults.string(forKey: Key.haptics) ?? "") ?? .subtle
         haptics = hapticsLevel
         Haptics.level = shots ? .off : hapticsLevel
+        let sound = shots || defaults.object(forKey: Key.sound) == nil ? true : defaults.bool(forKey: Key.sound)
+        soundEffects = sound
+        SoundService.enabled = sound && !shots
         reduceMotionOverride = !shots && defaults.bool(forKey: Key.reduceMotion)
         reduceTransparencyOverride = !shots && defaults.bool(forKey: Key.reduceTransparency)
 
@@ -112,6 +118,8 @@ final class AppModel {
             device.freezeForScreenshots()
         } else {
             activateSource()
+            // Synthesize every cue once at launch (no audio files; nothing plays from this).
+            SoundService.shared.prepare()
         }
     }
 
@@ -154,6 +162,12 @@ final class AppModel {
     func setAppearance(_ a: AppearanceMode) { appearance = a; save(a.rawValue, Key.appearance) }
     func setUnits(_ u: TempUnit) { units = u; save(u.rawValue, Key.units) }
     func setHaptics(_ h: HapticsLevel) { haptics = h; Haptics.level = screenshotMode ? .off : h; save(h.rawValue, Key.haptics) }
+    func setSoundEffects(_ on: Bool) {
+        soundEffects = on
+        SoundService.enabled = on && !screenshotMode
+        if !on { SoundService.shared.stopAll() }
+        save(on, Key.sound)
+    }
     func setDemoMode(_ on: Bool) {
         guard on != demoMode else { return }
         demoMode = on
