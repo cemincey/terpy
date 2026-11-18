@@ -29,27 +29,37 @@ extension Theme {
             shadowDepth: Color.black.opacity(dark ? 0.35 : 0.08),
             track: dark ? Color.white.opacity(0.12) : Color.black.opacity(0.08)
         )
-        let numeralsHero = Font.system(size: 64, weight: .semibold, design: .rounded).monospacedDigit()
-        let type = ThemeTypography(
-            display: .system(.largeTitle, design: .default, weight: .bold),
-            celebration: .system(size: 56, weight: .heavy, design: .rounded),
-            title: .system(.title2, design: .default, weight: .semibold),
-            headline: .system(.headline),
-            body: .system(.body),
-            callout: .system(.callout),
-            caption: .system(.caption),
-            label: .system(.body, design: .default, weight: .semibold),
-            numeralsHero: numeralsHero,
-            numerals: .system(.title2, design: .rounded, weight: .semibold).monospacedDigit(),
-            numeralsSmall: .system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit()
-        )
+        let type = ThemeTypography.system()
+        // 3×3 mesh, row-major (§8.2).
+        let mesh: [Color]
+        if dark {
+            let base = Color(hex: 0x0B0E12)
+            let teal = Color(hex: 0x0F3B3F), amber = Color(hex: 0x6B3A12), violet = Color(hex: 0x2A1F4D)
+            mesh = [teal, base, violet,
+                    base, amber.opacity(0.85), base,
+                    violet, base, teal]
+        } else {
+            let base = Color(hex: 0xEEF2F5)
+            let teal = Color(hex: 0xCDE9EA), peach = Color(hex: 0xF8DCC8), lilac = Color(hex: 0xE2DAF2)
+            mesh = [teal, base, lilac,
+                    base, peach, base,
+                    lilac, base, teal]
+        }
         return Theme(
             id: .glassware, isDark: dark, palette: palette, type: type,
             shape: ThemeShape(cardRadius: 24, controlRadius: 16, hairline: 1, outline: 1,
                               hardOffset: 0, clayOffset: 0, clayBlur: 0),
             motion: ThemeMotion(response: 0.35, damping: 0.8, reduceMotion: ctx.reduceMotion),
             surface: .glass, haptic: .soft, symbolWeight: .regular, appIconName: nil,
-            decorated: false, reduceTransparency: ctx.reduceTransparency,
+            decorated: false,
+            supportsLight: true,
+            ambient: .vapor,
+            // Dial heat fill only, tinted with the profile colour (as before v1.1).
+            glow: ThemeGlow(color: nil, radius: 10, opacity: 0.6, onControls: false),
+            backdrop: .mesh(mesh, driftSeconds: 30),
+            celebration: .embers,
+            widget: WidgetPalette(background: 0x1A1420, text: 0xF2F5F7, accent: 0xFF8A3D, accent2: 0x7FE3FF),
+            reduceTransparency: ctx.reduceTransparency,
             increaseContrast: ctx.increaseContrast, reduceMotion: ctx.reduceMotion, context: ctx
         )
     }
@@ -82,26 +92,21 @@ extension Theme {
             shadowDepth: dark ? Color(hex: 0x151618) : Color(hex: 0xA39B90, opacity: 0.55),
             track: dark ? Color(hex: 0x1E2023) : Color(hex: 0xD8D2CA)
         )
-        let type = ThemeTypography(
-            display: .system(.largeTitle, design: .rounded, weight: .bold),
-            celebration: .system(size: 56, weight: .heavy, design: .rounded),
-            title: .system(.title2, design: .rounded, weight: .semibold),
-            headline: .system(.headline, design: .rounded),
-            body: .system(.body, design: .rounded),
-            callout: .system(.callout, design: .rounded),
-            caption: .system(.caption, design: .rounded),
-            label: .system(.body, design: .rounded, weight: .semibold),
-            numeralsHero: .system(size: 60, weight: .semibold, design: .rounded).monospacedDigit(),
-            numerals: .system(.title2, design: .rounded, weight: .semibold).monospacedDigit(),
-            numeralsSmall: .system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit()
-        )
+        let type = ThemeTypography.system(heading: .rounded, celebration: .rounded, text: .rounded, heroSize: 60)
         return Theme(
             id: .softClay, isDark: dark, palette: palette, type: type,
             shape: ThemeShape(cardRadius: 28, controlRadius: 20, hairline: 1, outline: 2,
                               hardOffset: 0, clayOffset: 6, clayBlur: 12),
             motion: ThemeMotion(response: 0.45, damping: 0.85, reduceMotion: ctx.reduceMotion),
             surface: .clay, haptic: .physical, symbolWeight: .medium, appIconName: nil,
-            decorated: false, reduceTransparency: ctx.reduceTransparency,
+            decorated: false,
+            supportsLight: true,
+            ambient: .none,
+            glow: nil,
+            backdrop: .flat,
+            celebration: .clayPop,
+            widget: WidgetPalette(background: 0x26282C, text: 0xECE7E1, accent: 0xFF7D45, accent2: 0xFFB08A),
+            reduceTransparency: ctx.reduceTransparency,
             increaseContrast: ctx.increaseContrast, reduceMotion: ctx.reduceMotion, context: ctx
         )
     }
@@ -151,8 +156,88 @@ extension Theme {
                               hardOffset: 6, clayOffset: 0, clayBlur: 0),
             motion: ThemeMotion(response: 0.25, damping: 0.7, reduceMotion: ctx.reduceMotion),
             surface: .sticker, haptic: .snappy, symbolWeight: .heavy, appIconName: nil,
-            decorated: true, reduceTransparency: ctx.reduceTransparency,
+            decorated: true,
+            supportsLight: false,
+            ambient: .none,
+            glow: nil,
+            backdrop: .wall,
+            celebration: .spray,
+            widget: WidgetPalette(background: 0x101010, text: 0xF4F1EA, accent: 0xB6FF3B, accent2: 0xFF3DA5),
+            reduceTransparency: ctx.reduceTransparency,
             increaseContrast: ctx.increaseContrast, reduceMotion: ctx.reduceMotion, context: ctx
         )
+    }
+
+    // MARK: Sage (dark only) — PLACEHOLDER
+    //
+    // TODO(N2-themes): build the full §3.2 palette (surfaceRaised, success/warning/danger, heat
+    // gradient, stroke, track), shape (28/18), motion (0.45/0.85), the Sage-tinted glass, and the
+    // canopy leaves. Until then this reuses Glassware's dark values with Sage's key colours and
+    // every engine token (supportsLight, ambient, glow, backdrop, celebration, serif type) set.
+    static func sage(_ ctx: ThemeContext) -> Theme {
+        var dark = ctx
+        dark.dark = true   // dark-only
+        var t = Theme.glassware(dark)
+        t.id = .sage
+        t.isDark = true
+        t.palette.background = Color(hex: 0x18211B)
+        t.palette.backgroundAlt = Color(hex: 0x1F2B23)
+        t.palette.surface = Color(hex: 0x243028)
+        t.palette.surfaceRaised = Color(hex: 0x2D3B31)
+        t.palette.textPrimary = Color(hex: 0xF1F4EC)
+        t.palette.textSecondary = Color(hex: 0xB4C2B0)
+        t.palette.accent = Color(hex: 0xB9D3A0)
+        t.palette.accentText = Color(hex: 0xB9D3A0)
+        t.palette.onAccent = Color(hex: 0x16210F)
+        t.palette.accent2 = Color(hex: 0xE6DDB8)
+        t.type = ThemeTypography.system(heading: .serif, celebration: .serif)
+        t.supportsLight = false
+        t.ambient = .leaves
+        t.glow = nil
+        let deep = Color(hex: 0x121A15), moss = Color(hex: 0x2E4034), light = Color(hex: 0x36503C)
+        let base = Color(hex: 0x18211B)
+        t.backdrop = .canopy([deep, moss, deep,
+                              base, light, moss,
+                              deep, base, deep])
+        t.celebration = .leaves
+        t.widget = WidgetPalette(background: 0x18211B, text: 0xF1F4EC, accent: 0xB9D3A0, accent2: 0xE6DDB8)
+        t.context = dark
+        return t
+    }
+
+    // MARK: Grandaddy Purp (dark only) — PLACEHOLDER
+    //
+    // TODO(N2-themes): build the full §3.3 palette (heat gradient, success/warning/danger, stroke,
+    // track), shape (26/18), motion (0.30/0.75), violet-tinted glass + bevel, pressed-sinks-2pt,
+    // and the void drift. Until then this reuses Glassware's dark values with Purp's key colours
+    // and every engine token set.
+    static func grandaddyPurp(_ ctx: ThemeContext) -> Theme {
+        var dark = ctx
+        dark.dark = true   // dark-only
+        var t = Theme.glassware(dark)
+        let purp = Color(hex: 0x8A46FF)
+        t.id = .grandaddyPurp
+        t.isDark = true
+        t.palette.background = Color(hex: 0x07050D)
+        t.palette.backgroundAlt = Color(hex: 0x0E0A18)
+        t.palette.surface = Color(hex: 0x151022)
+        t.palette.surfaceRaised = Color(hex: 0x1E1730)
+        t.palette.textPrimary = Color(hex: 0xF3EEFF)
+        t.palette.textSecondary = Color(hex: 0xB3A8CC)
+        t.palette.accent = purp
+        t.palette.accentText = Color(hex: 0xC4A1FF)
+        t.palette.onAccent = Color(hex: 0xFFFFFF)
+        t.palette.accent2 = Color(hex: 0xD6C4FF)
+        t.supportsLight = false
+        t.ambient = .neon
+        t.glow = ThemeGlow(color: purp, radius: 18, opacity: 0.55, onControls: true)
+        let base = Color(hex: 0x07050D), mid = Color(hex: 0x1A0F33), hi = Color(hex: 0x2A1458)
+        t.backdrop = .void([mid, base, hi,
+                            base, hi, base,
+                            hi, base, mid])
+        t.celebration = .neonPulse
+        t.widget = WidgetPalette(background: 0x0E0A18, text: 0xF3EEFF, accent: 0xC4A1FF, accent2: 0xD6C4FF)
+        t.context = dark
+        return t
     }
 }

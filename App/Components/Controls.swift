@@ -67,6 +67,10 @@ struct TButtonStyle: ButtonStyle {
                            state: state,
                            stickerShadow: kind == .primary ? p.accent2 : nil,
                            fill: fill)
+            // Glow (Grandaddy Purp) on the primary button and selected chips; dims while pressed.
+            // TODO(N2-themes): Purp's pressed state also sinks 2 pt.
+            .themeGlow(theme, active: isEnabled && (kind == .primary || (kind == .chip && isSelected)),
+                       dimmed: configuration.isPressed)
             .opacity(isEnabled ? 1 : 0.45)
             .scaleEffect(configuration.isPressed && theme.surface == .glass && !theme.reduceMotion ? 0.97 : 1)
             .animation(theme.spring, value: configuration.isPressed)
@@ -96,6 +100,7 @@ struct TToggleStyle: ToggleStyle {
                         .fill(on ? p.accent : p.track)
                         .overlay(Capsule().stroke(theme.surface == .sticker ? p.stroke : Color.clear, lineWidth: 2))
                         .frame(width: 56, height: 32)
+                        .themeGlow(theme, active: on)   // extra to the ✓/✕ knob and its position
                     Circle()
                         .fill(theme.surface == .sticker ? p.textPrimary : Color.white)
                         .shadow(color: .black.opacity(theme.surface == .sticker ? 0 : 0.25), radius: 2, y: 1)
@@ -247,6 +252,7 @@ struct TSlider: View {
                         .overlay(Circle().stroke(sticker ? p.accent : Color.black.opacity(0.12),
                                                  lineWidth: sticker ? 3 : 1))
                         .shadow(color: .black.opacity(sticker ? 0 : 0.22), radius: 3, y: 2)
+                        .themeGlow(theme, active: isEnabled)
                         .frame(width: thumb, height: thumb)
                         .offset(x: (w - thumb) * fraction)
                 }
@@ -329,6 +335,7 @@ struct TSegmented<Option: Hashable>: View {
                         .background {
                             if selected {
                                 selectedBackground
+                                    .themeGlow(theme, active: true)   // extra to the fill + bold label
                                     .matchedGeometryEffect(id: "seg", in: ns)
                             }
                         }

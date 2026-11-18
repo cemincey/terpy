@@ -5,7 +5,7 @@ import UIKit
 // motion only from `Theme` via `@Environment(\.theme)` — never hard-coded values.
 
 enum ThemeID: String, CaseIterable, Identifiable, Sendable {
-    case glassware, softClay, tagged
+    case glassware, softClay, tagged, sage, grandaddyPurp
 
     var id: String { rawValue }
 
@@ -14,6 +14,8 @@ enum ThemeID: String, CaseIterable, Identifiable, Sendable {
         case .glassware: "Glassware"
         case .softClay: "Soft Clay"
         case .tagged: "Tagged"
+        case .sage: "Sage"
+        case .grandaddyPurp: "Grandaddy Purp"
         }
     }
 
@@ -22,17 +24,89 @@ enum ThemeID: String, CaseIterable, Identifiable, Sendable {
         case .glassware: "Borosilicate glass in low light"
         case .softClay: "Tactile ceramic, pressed and extruded"
         case .tagged: "Night street-art wall, gallery-clean data"
+        case .sage: "A greenhouse at dusk, frosted and quiet"
+        case .grandaddyPurp: "Smoked glass lit from inside by violet"
         }
     }
 
-    /// Tagged is dark-only (§8.4).
-    var supportsLight: Bool { self != .tagged }
+    /// Whether this theme has a light variant. Read from the theme's own `supportsLight` token
+    /// (filled by its factory in Themes.swift), so no caller needs to know which themes are dark-only.
+    @MainActor
+    var supportsLight: Bool { ThemeCatalog.supportsLight(self) }
+}
+
+/// Per-theme facts callers need *before* a full `ThemeContext` exists (AppModel's forced colour
+/// scheme, the pickers' badges, the widget snapshot). Resolved once from the factories, so each
+/// factory stays the single source of truth.
+@MainActor
+enum ThemeCatalog {
+    private struct Entry {
+        var supportsLight: Bool
+        var widget: WidgetPalette
+    }
+
+    private static var cache: [ThemeID: Entry] = [:]
+
+    private static func entry(_ id: ThemeID) -> Entry {
+        if let e = cache[id] { return e }
+        let t = Theme.make(id, ThemeContext(dark: true))
+        let e = Entry(supportsLight: t.supportsLight, widget: t.widget)
+        cache[id] = e
+        return e
+    }
+
+    static func supportsLight(_ id: ThemeID) -> Bool { entry(id).supportsLight }
+
+    /// Widget / Live Activity palette for a theme. Always the dark variant: widgets draw on a dark
+    /// container background.
+    static func widgetPalette(_ id: ThemeID) -> WidgetPalette { entry(id).widget }
 }
 
 /// How surfaces are drawn.
 enum SurfaceStyle: Sendable { case glass, clay, sticker }
 
 enum HapticStyle: Sendable { case soft, physical, snappy }
+
+/// Ambient motion around the dial while a cycle runs (off under Reduce Motion and when the dial
+/// is not animated). Read only by `TDial`.
+enum AmbientEffect: Sendable {
+    case none
+    case vapor    // Glassware: vapor wisps above the dial
+    case leaves   // Sage: a few drifting leaf specks (≤ 20 particles)
+    case neon     // Grandaddy Purp: the dial glow breathes with the heater
+}
+
+/// Soft coloured glow. Never the only sign of state: every place that glows also keeps the
+/// ring / check / weight change the other themes use.
+struct ThemeGlow: Sendable {
+    /// nil = the contextual tint (the dial's profile colour, otherwise the accent).
+    var color: Color?
+    var radius: CGFloat
+    var opacity: Double
+    /// false = the dial's heat fill only (Glassware). true = also the selected tab, selected
+    /// chips/segments, the primary button, toggles that are on and the slider thumb (Grandaddy Purp).
+    var onControls: Bool
+}
+
+/// The full-screen backdrop behind every screen. Read only by `ThemedBackdrop`.
+enum BackdropStyle: Sendable {
+    /// 3×3 MeshGradient (9 colours, row-major), drifting on a `driftSeconds` loop (nil = static).
+    case mesh([Color], driftSeconds: Double?)
+    /// Solid `palette.background` (Soft Clay).
+    case flat
+    /// Tagged's concrete wall with procedural grain.
+    case wall
+    /// Sage: static 3×3 mesh (9 colours) plus procedural leaf silhouettes (leaves: TODO(N2-themes)).
+    case canopy([Color])
+    /// Grandaddy Purp: 3×3 mesh (9 colours) on a very slow 45 s drift.
+    case void([Color])
+}
+
+/// How wins are celebrated. Read only by `CelebrationBurst` (App/Components/Celebration.swift).
+/// Only `.spray` (Tagged) has a view today; the others are built in N3.
+enum CelebrationStyle: Sendable {
+    case embers, clayPop, spray, leaves, neonPulse
+}
 
 struct ThemePalette: Sendable {
     var background: Color          // base layer behind everything
@@ -102,6 +176,12 @@ struct Theme: Sendable {
     var symbolWeight: Font.Weight
     var appIconName: String?          // nil = primary icon (alternate icons land later)
     var decorated: Bool               // Tagged decoration (sprays, drips, marker underline)
+    var supportsLight: Bool           // false = dark-only (AppModel forces dark; pickers preview dark)
+    var ambient: AmbientEffect        // dial ambience while heating (TDial)
+    var glow: ThemeGlow?              // nil = no glow anywhere
+    var backdrop: BackdropStyle       // ThemedBackdrop
+    var celebration: CelebrationStyle // CelebrationBurst
+    var widget: WidgetPalette         // hex palette written into the App Group widget snapshot
     var reduceTransparency: Bool
     var increaseContrast: Bool
     var reduceMotion: Bool
@@ -126,6 +206,8 @@ extension Theme {
         case .glassware: Theme.glassware(ctx)
         case .softClay: Theme.softClay(ctx)
         case .tagged: Theme.tagged(ctx)
+        case .sage: Theme.sage(ctx)
+        case .grandaddyPurp: Theme.grandaddyPurp(ctx)
         }
     }
 
@@ -140,6 +222,52 @@ extension Theme {
         var c = context
         c.dynamicType = limit
         return Theme.make(id, c)
+    }
+}
+
+extension ThemeTypography {
+    /// System-font typography (no bundled faces) — the font design hook. `heading` is the design
+    /// for `display` and `title`, `celebration` for the big win numerals, `text` for everything
+    /// else. Sage passes `.serif` (New York) for heading + celebration. Numerals always stay
+    /// SF Pro Rounded with monospaced digits.
+    static func system(heading: Font.Design = .default, celebration: Font.Design = .rounded,
+                       text: Font.Design = .default, heroSize: CGFloat = 64) -> ThemeTypography {
+        ThemeTypography(
+            display: .system(.largeTitle, design: heading, weight: .bold),
+            celebration: .system(size: 56, weight: .heavy, design: celebration),
+            title: .system(.title2, design: heading, weight: .semibold),
+            headline: .system(.headline, design: text),
+            body: .system(.body, design: text),
+            callout: .system(.callout, design: text),
+            caption: .system(.caption, design: text),
+            label: .system(.body, design: text, weight: .semibold),
+            numeralsHero: Font.system(size: heroSize, weight: .semibold, design: .rounded).monospacedDigit(),
+            numerals: Font.system(.title2, design: .rounded, weight: .semibold).monospacedDigit(),
+            numeralsSmall: Font.system(.subheadline, design: .rounded, weight: .semibold).monospacedDigit()
+        )
+    }
+}
+
+extension Theme {
+    /// Glow colour for an element that is "on", or nil when this theme doesn't glow there.
+    /// `onControl: false` = the dial's heat fill. Halved under Increase Contrast; `dimmed`
+    /// (pressed) halves it again.
+    func glowColor(onControl: Bool, tint: Color? = nil, dimmed: Bool = false) -> Color? {
+        guard let glow, !onControl || glow.onControls else { return nil }
+        var o = glow.opacity
+        if increaseContrast { o *= 0.5 }
+        if dimmed { o *= 0.5 }
+        return (glow.color ?? tint ?? palette.accent).opacity(o)
+    }
+}
+
+extension View {
+    /// Adds the theme's control glow while `active` (Grandaddy Purp). No-op for themes without
+    /// `glow.onControls`. Callers keep their own non-glow state cue: glow is never the only sign.
+    func themeGlow(_ theme: Theme, active: Bool, tint: Color? = nil, dimmed: Bool = false) -> some View {
+        let c: Color? = active ? theme.glowColor(onControl: true, tint: tint, dimmed: dimmed) : nil
+        let r: CGFloat = c == nil ? 0 : (theme.glow?.radius ?? 0)
+        return shadow(color: c ?? Color.clear, radius: r)
     }
 }
 

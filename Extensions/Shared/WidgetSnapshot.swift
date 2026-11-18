@@ -32,6 +32,9 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var rankName: String?
     var rating: Int?
     var todayCycles: Int
+    /// The chosen theme's widget palette (v1.1 N2). Optional so snapshots written by older builds
+    /// still decode; nil → the extension uses `WidgetPalette.fallback` (the pre-v1.1 colours).
+    var palette: WidgetPalette? = nil
 
     static let placeholder = WidgetSnapshot(
         updatedAt: Date(), deviceName: "Proxy", isDemo: true, connected: true,
@@ -39,6 +42,18 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         lastSession: LastSession(endedAt: Date().addingTimeInterval(-1800), profileName: "Balanced",
                                  colorHex: 0xFFC46B, peakF: 525, durationS: 42, ripScore: 87),
         lastRipScore: 87, rankName: "Gold II", rating: 1420, todayCycles: 3)
+}
+
+/// Theme colours the widgets and Live Activities draw with, as 0xRRGGBB. The app writes the
+/// chosen theme's (dark) values into the snapshot; the extension can't compile App/Theme.
+struct WidgetPalette: Codable, Equatable, Sendable {
+    var background: UInt32
+    var text: UInt32
+    var accent: UInt32
+    var accent2: UInt32
+
+    /// Today's (pre-v1.1) fixed widget colours: dark plum/ember background, white text, Ember, Ice.
+    static let fallback = WidgetPalette(background: 0x1A1420, text: 0xFFFFFF, accent: 0xFF8A3D, accent2: 0x7FE3FF)
 }
 
 /// Reads and writes the snapshot file. Missing group container → reads return nil, writes no-op.

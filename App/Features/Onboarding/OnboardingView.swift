@@ -160,11 +160,7 @@ private struct ThemeStep: View {
     var body: some View {
         StepLayout(id: "themes") {
             TScreenHeader(title: "Pick a look", subtitle: "You can change it any time in Settings.")
-            ForEach(ThemeID.allCases) { id in
-                ThemePreviewTile(id: id, selected: id == model.themeID) {
-                    model.setTheme(id)
-                }
-            }
+            ThemePickerGrid(selection: model.themeID) { model.setTheme($0) }
         } actions: {
             TButton("Continue", kind: .primary, fullWidth: true) {
                 withAnimation(theme.spring) { model.onboardingStep = .bluetooth }
@@ -174,59 +170,8 @@ private struct ThemeStep: View {
     }
 }
 
-/// A live, self-themed miniature of Home for one theme.
-struct ThemePreviewTile: View {
-    @Environment(\.theme) private var current
-    var id: ThemeID
-    var selected: Bool
-    var action: () -> Void
-
-    var body: some View {
-        let theme = Theme.make(id, ThemeContext(dark: id == .tagged ? true : current.isDark,
-                                                reduceTransparency: current.reduceTransparency,
-                                                reduceMotion: true))
-        Button(action: action) {
-            HStack(spacing: 14) {
-                TDial(heaterF: 548, targetF: 565, phase: .active, progress: 0.7, timeRemaining: 24,
-                      boostCount: 1, profileColor: theme.palette.accent, animated: false, diameter: 290)
-                    .scaleEffect(104.0 / 290.0)
-                    .frame(width: 104, height: 104)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(id.displayName)
-                        .font(theme.type.title)
-                        .foregroundStyle(theme.palette.textPrimary)
-                    Text(id.tagline)
-                        .font(theme.type.caption)
-                        .foregroundStyle(theme.palette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    TBadge(selected ? "Selected" : (id.supportsLight ? "Light + dark" : "Dark only"),
-                           systemImage: selected ? "checkmark.circle.fill" : "circle.lefthalf.filled",
-                           tone: selected ? .accent : .neutral)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(14)
-            .background {
-                ThemedBackdrop(animated: false)
-                    .clipShape(RoundedRectangle(cornerRadius: theme.shape.cardRadius, style: .continuous))
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: theme.shape.cardRadius, style: .continuous)
-                    .stroke(selected ? current.palette.accentText : current.palette.stroke,
-                            lineWidth: selected ? 3 : 1)
-            )
-            .environment(\.theme, theme)
-            .environment(\.colorScheme, theme.colorScheme)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(id.displayName) theme. \(id.tagline)")
-        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
-        .accessibilityIdentifier("themeTile.\(id.rawValue)")
-    }
-}
+// The theme tiles (ThemePickerGrid / ThemePreviewTile) live in App/Components/ThemePicker.swift,
+// shared with Settings → Theme.
 
 private struct BluetoothStep: View {
     @Environment(\.theme) private var theme

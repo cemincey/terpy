@@ -1,59 +1,60 @@
 import SwiftUI
 
-/// Full-screen themed backdrop: drifting mesh (Glassware), flat clay (Soft Clay), or a
-/// concrete wall with procedural grain (Tagged). Static under Reduce Motion / screenshots.
+/// Full-screen themed backdrop, picked by the theme's `backdrop` token: a drifting mesh
+/// (Glassware), flat clay (Soft Clay), a concrete wall with procedural grain (Tagged), a canopy
+/// (Sage) or a void (Grandaddy Purp). Static under Reduce Motion / screenshots.
 struct ThemedBackdrop: View {
     @Environment(\.theme) private var theme
     var animated = true
 
     var body: some View {
-        switch theme.id {
-        case .glassware: GlassBackdrop(animated: animated && !theme.reduceMotion)
-        case .softClay: theme.palette.background
-        case .tagged: TaggedWall()
+        let moving = animated && !theme.reduceMotion
+        switch theme.backdrop {
+        case .mesh(let colors, let drift):
+            MeshBackdrop(colors: colors, driftSeconds: moving ? drift : nil)
+        case .flat:
+            theme.palette.background
+        case .wall:
+            TaggedWall()
+        case .canopy(let colors):
+            // TODO(N2-themes): 3–4 procedural leaf silhouettes (SwiftUI Path, blur 30–40 pt, ~25 %
+            // opacity) swaying on a 40 s loop over this mesh; static when `moving` is false.
+            MeshBackdrop(colors: colors, driftSeconds: nil)
+        case .void(let colors):
+            // TODO(N2-themes): confirm the 45 s void drift amplitude on the screenshots.
+            MeshBackdrop(colors: colors, driftSeconds: moving ? 45 : nil)
         }
     }
 }
 
-private struct GlassBackdrop: View {
+/// 3×3 MeshGradient over `palette.background`; the centre point drifts on a `driftSeconds` loop
+/// (nil = static). Reduce Transparency → the solid background.
+private struct MeshBackdrop: View {
     @Environment(\.theme) private var theme
-    var animated: Bool
+    var colors: [Color]
+    var driftSeconds: Double?
 
     var body: some View {
-        if theme.reduceTransparency {
+        if theme.reduceTransparency || colors.count != 9 {
             theme.palette.background
-        } else if animated {
+        } else if let period = driftSeconds, period > 0 {
             TimelineView(.animation(minimumInterval: 1.0 / 20)) { context in
-                mesh(phase: context.date.timeIntervalSinceReferenceDate)
+                mesh(phase: context.date.timeIntervalSinceReferenceDate, period: period)
             }
         } else {
-            mesh(phase: 0)
+            mesh(phase: 0, period: 30)
         }
     }
 
-    private func mesh(phase: TimeInterval) -> some View {
-        // 30 s loop (§8.2).
-        let t = Float((phase.truncatingRemainder(dividingBy: 30)) / 30 * 2 * .pi)
-        let dx = 0.08 * sin(t), dy = 0.07 * cos(t)
+    private func mesh(phase: TimeInterval, period: Double) -> some View {
+        let t = Float((phase.truncatingRemainder(dividingBy: period)) / period * 2 * .pi)
+        let dx: Float = 0.08 * sin(t)
+        let dy: Float = 0.07 * cos(t)
         let points: [SIMD2<Float>] = [
             [0, 0], [0.5, 0], [1, 0],
             [0, 0.5], [0.5 + dx, 0.45 + dy], [1, 0.5],
             [0, 1], [0.5, 1], [1, 1],
         ]
-        let colors: [Color]
-        if theme.isDark {
-            let base = Color(hex: 0x0B0E12)
-            let teal = Color(hex: 0x0F3B3F), amber = Color(hex: 0x6B3A12), violet = Color(hex: 0x2A1F4D)
-            colors = [teal, base, violet,
-                      base, amber.opacity(0.85), base,
-                      violet, base, teal]
-        } else {
-            let base = Color(hex: 0xEEF2F5)
-            let teal = Color(hex: 0xCDE9EA), peach = Color(hex: 0xF8DCC8), lilac = Color(hex: 0xE2DAF2)
-            colors = [teal, base, lilac,
-                      base, peach, base,
-                      lilac, base, teal]
-        }
         return MeshGradient(width: 3, height: 3, points: points, colors: colors)
             .background(theme.palette.background)
     }

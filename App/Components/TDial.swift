@@ -27,10 +27,8 @@ struct TDial: View {
             temperatureRing
             cycleRing
             center
-            if theme.id == .glassware && phase.isRunning && animated && !theme.reduceMotion {
-                VaporWisps(color: profileColor)
-                    .frame(width: diameter * 0.6, height: diameter * 0.45)
-                    .offset(y: -diameter * 0.62)
+            if phase.isRunning && animated && !theme.reduceMotion {
+                ambientLayer
             }
         }
         .frame(width: diameter, height: diameter)
@@ -88,6 +86,26 @@ struct TDial: View {
     }
 
     // MARK: Layers
+
+    /// The theme's `ambient` token, drawn above the dial while a cycle runs (caller checks
+    /// running / animated / Reduce Motion).
+    @ViewBuilder private var ambientLayer: some View {
+        switch theme.ambient {
+        case .none:
+            EmptyView()
+        case .vapor:
+            VaporWisps(color: profileColor)
+                .frame(width: diameter * 0.6, height: diameter * 0.45)
+                .offset(y: -diameter * 0.62)
+        case .leaves:
+            // TODO(N2-themes): Sage's drifting leaf specks (≤ 20 particles, Canvas + TimelineView).
+            EmptyView()
+        case .neon:
+            // TODO(N2-themes): Grandaddy Purp's glow breathing with the heater. Today the static
+            // glow on the heat fill (`theme.glow`) is drawn by `temperatureRing`.
+            EmptyView()
+        }
+    }
 
     @ViewBuilder private var base: some View {
         let p = theme.palette
@@ -160,6 +178,14 @@ struct TDial: View {
     private var capDegrees: Double { Double(ringWidth / 2 / temperatureRadius) * 180 / .pi }
     private var thinCapDegrees: Double { Double(cycleWidth / 2 / cycleRadius) * 180 / .pi }
 
+    /// The theme's glow on the heat fill (Glassware: profile colour, any phase; control-glow themes
+    /// such as Grandaddy Purp: only while a cycle runs). nil = no glow.
+    private var heatGlow: Color? {
+        guard let glow = theme.glow else { return nil }
+        if glow.onControls && !phase.isRunning { return nil }
+        return theme.glowColor(onControl: false, tint: profileColor)
+    }
+
     /// Thick ring: track plus the heat-gradient fill and a pulsing head while a cycle runs.
     private var temperatureRing: some View {
         let p = theme.palette
@@ -175,7 +201,7 @@ struct TDial: View {
                                     endAngle: .degrees(DialArc.startDegrees + DialArc.sweepDegrees)),
                     style: ring
                 )
-                .shadow(color: theme.id == .glassware ? profileColor.opacity(0.6) : .clear, radius: 10)
+                .shadow(color: heatGlow ?? Color.clear, radius: heatGlow == nil ? 0 : (theme.glow?.radius ?? 0))
             if phase.isRunning && heaterKnown && f > 0.01 {
                 DialHead(color: profileColor, pulsing: animated && !theme.reduceMotion) {
                     DialDot(fraction: f, size: ringWidth * 0.55)

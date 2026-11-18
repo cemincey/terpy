@@ -40,7 +40,7 @@ enum OnboardingStep: String, CaseIterable, Sendable {
 ///
 /// Launch arguments (used by `UITests/TerpyScreenshots`):
 /// `-demo` turns Demo mode on · `-screenshotMode` freezes demo values, disables animation and
-/// persistence · `-theme glassware|softClay|tagged` · `-appearance system|light|dark` ·
+/// persistence · `-theme glassware|softClay|tagged|sage|grandaddyPurp` · `-appearance system|light|dark` ·
 /// `-screen welcome|themes|bluetooth|scan|home|heat|lights|faceoff|settings`.
 @MainActor
 @Observable
@@ -134,9 +134,10 @@ final class AppModel {
 
     // MARK: Derived
 
-    /// nil = follow the system. Tagged is always dark.
+    /// nil = follow the system. Dark-only themes (the `supportsLight` token: Tagged, Sage,
+    /// Grandaddy Purp) are always dark.
     var forcedScheme: ColorScheme? {
-        if themeID == .tagged { return .dark }
+        if !themeID.supportsLight { return .dark }
         switch appearance {
         case .system: return nil
         case .light: return .light

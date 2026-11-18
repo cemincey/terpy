@@ -54,6 +54,8 @@ final class BackgroundServices: TerpyIntentHandler {
     @ObservationIgnored private var lastPhase: DialPhase = .idle
     @ObservationIgnored private var lastLink: LinkStatus = .none
     @ObservationIgnored private var lastBatteryPct: Int?
+    /// Last widget palette written (theme changes force a widget reload).
+    @ObservationIgnored private var lastWidgetPalette: WidgetPalette?
     @ObservationIgnored private var pendingPreheatAt: Date?
     /// Slot (0-based) a "Start <flavor>" request wants selected before its confirmation shows.
     @ObservationIgnored private var pendingPreheatSlot: Int?
@@ -181,6 +183,7 @@ final class BackgroundServices: TerpyIntentHandler {
         _ = d.deviceName
         _ = d.isDemo
         _ = d.source
+        _ = model.themeID   // widget palette (v1.1 N2)
     }
 
     private func deviceChanged() {
@@ -210,7 +213,12 @@ final class BackgroundServices: TerpyIntentHandler {
         activities.deviceChanged(activityState(d, now: now), deviceName: d.deviceName, available: available,
                                  foreground: foreground, cycleStarted: started,
                                  cycleEnded: ended)
-        snapshots.update(snapshot(d, now: now, available: available))
+        // A theme change alters only the palette, which SnapshotWriter's reload fingerprint doesn't
+        // cover, so force the write + timeline reload when it changes.
+        let snap = snapshot(d, now: now, available: available)
+        let paletteChanged = snap.palette != lastWidgetPalette
+        lastWidgetPalette = snap.palette
+        snapshots.update(snap, force: paletteChanged)
 
         // Release the background assertion once the cycle is logged and the link has settled.
         if bgTask != .invalid, !foreground, d.heat.cycle == nil, connected || d.link == .waitingForDevice {
@@ -244,7 +252,8 @@ final class BackgroundServices: TerpyIntentHandler {
                               connected: d.link.isConnected, statusText: status, phase: d.phase.rawValue,
                               batteryPct: lastBatteryPct, charging: d.isCharging, lastSession: last,
                               lastRipScore: rip, rankName: nil, rating: nil,
-                              todayCycles: recorder.todayCount(now: now, demo: d.isDemo))
+                              todayCycles: recorder.todayCount(now: now, demo: d.isDemo),
+                              palette: ThemeCatalog.widgetPalette(model.themeID))
     }
 
     // MARK: App lifecycle

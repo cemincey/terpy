@@ -13,10 +13,21 @@ struct TerpyWidgetsBundle: WidgetBundle {
     }
 }
 
-/// Widget-side palette (the app's themes aren't compiled into the extension).
+/// Widget-side palette (the app's themes aren't compiled into the extension). Theme colours come
+/// from the palette the app writes into the App Group snapshot (v1.1 N2); without one (no group,
+/// or a snapshot from an older build) they fall back to the original Ember / Ice colours.
 enum WidgetStyle {
-    static let ember = Color(terpyHex: 0xFF8A3D)
-    static let cool = Color(terpyHex: 0x7FE3FF)
+    /// The chosen theme's widget palette, read fresh each time (the file is tiny and the app may
+    /// change themes while the extension process stays alive).
+    static var palette: WidgetPalette { SnapshotStore.read()?.palette ?? .fallback }
+
+    /// Theme accent (Ember on Glassware; Acid, Sage, Purp text … on the others).
+    static var ember: Color { Color(terpyHex: palette.accent) }
+    /// Theme second accent (Ice on Glassware).
+    static var cool: Color { Color(terpyHex: palette.accent2) }
+    static var background: Color { Color(terpyHex: palette.background) }
+    static var text: Color { Color(terpyHex: palette.text) }
+
     static let good = Color(terpyHex: 0x5FD38A)
     static let warn = Color(terpyHex: 0xFFC46B)
     static let low = Color(terpyHex: 0xFF5C5C)

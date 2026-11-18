@@ -71,7 +71,12 @@ struct TTabBar: View {
             .foregroundStyle(selected ? p.accentText : p.textSecondary)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background {
-                if selected { selectionCue.matchedGeometryEffect(id: "tab", in: ns) }
+                if selected {
+                    // Glow (Grandaddy Purp) is extra; the pill / weight / accent text stay the cue.
+                    selectionCue
+                        .themeGlow(theme, active: true)
+                        .matchedGeometryEffect(id: "tab", in: ns)
+                }
             }
             .contentShape(Rectangle())
         }

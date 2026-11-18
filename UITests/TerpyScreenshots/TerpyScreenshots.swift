@@ -4,10 +4,14 @@ import XCTest
 /// Each shot relaunches the app with launch arguments (see `AppModel`), so no taps are needed
 /// and a flaky tap can't poison later shots. Attachments are exported by screenshots.yml.
 final class TerpyScreenshots: XCTestCase {
+    /// Five themes in one run. Dark-only themes (Tagged, Sage, Grandaddy Purp) shoot dark only,
+    /// halving their matrix: 7 variants × 9 screens = 63 shots.
     static let variants: [(theme: String, appearance: String)] = [
         ("glassware", "dark"), ("glassware", "light"),
         ("softClay", "light"), ("softClay", "dark"),
         ("tagged", "dark"),
+        ("sage", "dark"),
+        ("grandaddyPurp", "dark"),
     ]
 
     static let screens = ["welcome", "themes", "bluetooth", "scan",
@@ -30,7 +34,9 @@ final class TerpyScreenshots: XCTestCase {
     /// Dynamic Type at the largest accessibility size on data screens.
     @MainActor
     func testB_LargestDynamicType() {
-        for (theme, appearance) in [("glassware", "dark"), ("tagged", "dark")] {
+        // Sage added for its serif titles at the largest size.
+        let pairs: [(String, String)] = [("glassware", "dark"), ("tagged", "dark"), ("sage", "dark")]
+        for (theme, appearance) in pairs {
             for screen in ["home", "settings"] {
                 shoot(theme: theme, appearance: appearance, screen: screen,
                       extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],

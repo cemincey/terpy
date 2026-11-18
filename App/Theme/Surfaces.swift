@@ -50,6 +50,9 @@ struct ThemedSurface: ViewModifier {
                 .overlay(shape.stroke(p.stroke, lineWidth: theme.shape.hairline))
         } else {
             // iOS 26 is the deployment target (D7, 2026-11-11): Liquid Glass is the only path.
+            // TODO(N2-themes): per-theme glass tint (Sage ~10 %, Purp violet ~14 %) and Purp's bevel
+            // (1.5 pt top-left edge gradient white 35 % → 5 % + soft bottom inner shadow) plug in here
+            // as new tokens; glow is applied by the controls via `.themeGlow`.
             content
                 .glassEffect(state == .raised ? Glass.regular : Glass.regular.tint(p.accent.opacity(0.22)), in: shape)
                 .overlay(selectedRing(shape))

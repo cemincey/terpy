@@ -415,7 +415,7 @@ struct FaceoffRoundResultView: View {
                     }
                 }
                 .overlay {
-                    if theme.decorated, rec.winner == .player { SprayBurst(color: p.accent).frame(height: 160) }
+                    if rec.winner == .player { CelebrationBurst().frame(height: 160) }
                 }
 
                 if let line = store.lastBanter {
@@ -523,7 +523,7 @@ struct FaceoffMatchResultView: View {
             TScreen(id: "faceoff.matchresult", title: title(result.outcome),
                     subtitle: "\(match.config.mode.title) vs \(store.opponentName) · \(match.playerWins)–\(match.opponentWins)") {
                 ZStack {
-                    if theme.decorated, result.outcome == .win { SprayBurst(color: p.accent).frame(height: 200) }
+                    if result.outcome == .win { CelebrationBurst().frame(height: 200) }
                     TCard(sticker: true, stickerShadow: p.accent2) {
                         Text("Terp Rating")
                             .font(theme.type.caption.weight(.semibold))

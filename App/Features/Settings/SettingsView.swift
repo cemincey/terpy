@@ -21,19 +21,16 @@ struct SettingsView: View {
             }
 
             TSectionLabel(text: "Theme")
+            ThemePickerGrid(selection: model.themeID) { model.setTheme($0) }
             TCard {
-                ForEach(ThemeID.allCases) { id in
-                    ThemeRow(id: id, selected: id == model.themeID) { model.setTheme(id) }
-                }
                 Text("Appearance")
                     .font(theme.type.headline)
                     .foregroundStyle(p.textPrimary)
-                    .padding(.top, 4)
                 if model.themeID.supportsLight {
                     TSegmented(AppearanceMode.allCases,
                                selection: Binding(get: { model.appearance }, set: { model.setAppearance($0) })) { $0.label }
                 } else {
-                    Text("Tagged is dark-only; your light/system choice returns when you switch themes.")
+                    Text("\(model.themeID.displayName) is dark-only; your light/system choice returns when you switch themes.")
                         .font(theme.type.caption)
                         .foregroundStyle(p.textSecondary)
                 }
@@ -178,52 +175,6 @@ struct SettingsView: View {
         let v = info?["CFBundleShortVersionString"] as? String ?? "?"
         let b = info?["CFBundleVersion"] as? String ?? "?"
         return "\(v) (\(b))"
-    }
-}
-
-/// One selectable theme with a palette preview.
-struct ThemeRow: View {
-    @Environment(\.theme) private var theme
-    @Environment(\.dynamicTypeSize) private var dynamicType
-    var id: ThemeID
-    var selected: Bool
-    var action: () -> Void
-
-    var body: some View {
-        let p = theme.palette
-        let preview = Theme.make(id, ThemeContext(dark: id == .tagged ? true : theme.isDark))
-        let stack = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                                                    : AnyLayout(HStackLayout(spacing: 12))
-        Button(action: action) {
-            HStack(spacing: 12) {
-              stack {
-                HStack(spacing: -6) {
-                    ForEach(Array([preview.palette.background, preview.palette.accent, preview.palette.accent2]
-                        .enumerated()), id: \.offset) { _, c in
-                        Circle().fill(c).frame(width: 22, height: 22)
-                            .overlay(Circle().stroke(p.textSecondary.opacity(0.5), lineWidth: 1))
-                    }
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(id.displayName)
-                        .font(theme.type.body.weight(.semibold))
-                        .foregroundStyle(p.textPrimary)
-                    Text(id.tagline)
-                        .font(theme.type.caption)
-                        .foregroundStyle(p.textSecondary)
-                }
-              }
-                Spacer(minLength: 4)
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(selected ? p.accentText : p.textSecondary)
-            }
-            .frame(minHeight: 52)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("theme.\(id.rawValue)")
     }
 }
 
