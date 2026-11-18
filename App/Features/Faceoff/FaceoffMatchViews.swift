@@ -70,6 +70,8 @@ struct FaceoffPreRoundView: View {
                         .foregroundStyle(p.textSecondary)
                 }
 
+                HouseWagerCard(store: store)   // N5 §6.3: stake + prop bet (hidden for Ghost / Keep it close / House off)
+
                 if !dev.isConnected {
                     Label("Connect your Proxy or turn on Demo mode to play a round.", systemImage: "antenna.radiowaves.left.and.right.slash")
                         .font(theme.type.callout)
@@ -556,6 +558,8 @@ struct FaceoffMatchResultView: View {
                     }
                 }
 
+                HouseWagerSettlementLine(store: store)   // N5: the wager as settled (before this screen showed)
+
                 // N3: trophy reveal on a first win over this bot.
                 if let id = result.trophyBotID, let persona = store.roster.persona(id: id) {
                     TrophyReveal(persona: persona, botName: store.name(persona),
@@ -626,6 +630,7 @@ struct FaceoffMatchResultView: View {
 
                 TButton("Rematch", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) { store.rematch() }
                     .accessibilityIdentifier("faceoff.rematch")
+                HouseDoubleOrNothingButton(store: store)   // N5: quiet second option after a wagered win
                 TButton("Done", systemImage: "checkmark", fullWidth: true) { store.quit() }
                     .accessibilityIdentifier("faceoff.done")
             }

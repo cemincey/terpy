@@ -98,6 +98,7 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("todayCard")
+            HouseEntryLink(accessibilityID: "home.house")   // N5: one small House row under Today
         }
         .animation(theme.spring, value: dev.heat.recap)
         .heatToasts(model)

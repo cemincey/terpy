@@ -67,6 +67,7 @@ struct FaceoffLobbyView: View {
     var body: some View {
         let p = theme.palette
         TScreen(id: "faceoff", title: "1v1", subtitle: "Technique faceoffs against local parody bots") {
+            HouseEntryLink(accessibilityID: "faceoff.house")   // N5: the House (hidden while its switch is off)
             if !store.prefs.disclaimerSeen {
                 disclaimerCard
             } else {
