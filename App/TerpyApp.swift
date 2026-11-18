@@ -41,7 +41,8 @@ struct RootView: View {
             dynamicType: dynamicType,
             reduceTransparency: reduceTransparency || model.reduceTransparencyOverride,
             increaseContrast: contrast == .increased,
-            reduceMotion: reduceMotion || model.reduceMotionOverride || model.screenshotMode
+            reduceMotion: reduceMotion || model.reduceMotionOverride || model.screenshotMode,
+            cosmetics: CosmeticResolver.themeCosmetics(ProgressionHub.store(for: model))   // §5.4 equipped accent / dial skin / win effect
         )
         let theme = Theme.make(model.themeID, ctx)
         ZStack {

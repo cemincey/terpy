@@ -27,6 +27,19 @@ struct CelebrationBurst: View {
 
     var body: some View {
         Group {
+            if let effect = theme.winEffect {
+                // An equipped win effect (§5.4) replaces the theme's own celebration.
+                WinEffectBurst(effect: effect, importance: importance)
+            } else {
+                themeBurst
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var themeBurst: some View {
+        Group {
             switch theme.celebration {
             case .spray:
                 // Tagged: the existing spray burst (fade under Reduce Motion).

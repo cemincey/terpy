@@ -205,6 +205,9 @@ struct Theme: Sendable {
     var bevel: Bool = false           // Purp: 1.5 pt top-left edge gradient + soft inner shadow
     var pressedSink: CGFloat = 0      // Purp: a pressed control sinks this many points
     var primaryArrow: Bool = false    // Sage: navigating primary buttons end in an arrow glyph
+    // v1.1 N4 §5.4 equipped cosmetics (applied by `Theme.make` from `ThemeContext.cosmetics`).
+    var dialSkin: DialSkin = .solid   // TDial arc style; geometry unchanged
+    var winEffect: WinEffect? = nil   // replaces `celebration` when set (CelebrationBurst)
 
     var colorScheme: ColorScheme { isDark ? .dark : .light }
 }
@@ -216,18 +219,21 @@ struct ThemeContext: Sendable {
     var reduceTransparency = false
     var increaseContrast = false
     var reduceMotion = false
+    /// Equipped cosmetics (§5.4). Empty by default, so previews and tests get the plain theme.
+    var cosmetics = ThemeCosmetics()
 }
 
 extension Theme {
     @MainActor
     static func make(_ id: ThemeID, _ ctx: ThemeContext) -> Theme {
-        switch id {
+        let base: Theme = switch id {
         case .glassware: Theme.glassware(ctx)
         case .softClay: Theme.softClay(ctx)
         case .tagged: Theme.tagged(ctx)
         case .sage: Theme.sage(ctx)
         case .grandaddyPurp: Theme.grandaddyPurp(ctx)
         }
+        return base.applyingCosmetics(ctx.cosmetics)
     }
 
     /// Spring for this theme's interactions (honors Reduce Motion).

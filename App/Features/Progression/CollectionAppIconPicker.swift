@@ -1,0 +1,124 @@
+import SwiftUI
+import TerpyKit
+
+/// Settings → Appearance → App icon (§5.4). The Terpy T, the two theme icons and the catalog icons you own;
+/// locked ones say how to get them. An icon picked here is your explicit choice and wins over
+/// "Match icon to theme" until you choose "Follow the theme again".
+struct CollectionAppIconPicker: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @Environment(AppModel.self) private var model
+    @State private var message: String?
+
+    var body: some View {
+        let icons = AlternateIcons.shared
+        let progression = ProgressionHub.store(for: model)
+        let roster: PersonaRoster = FaceoffHub.store(for: model).roster
+        let catalog: [Cosmetic] = progression.catalog.items(ofKind: .appIcon)
+        TScreen(id: "settings.appIcon", title: "App icon", subtitle: "Pick the icon on your home screen", showsNavBar: true) {
+            if !icons.isSupported {
+                CollectionMessage(text: "Alternate icons aren't supported on this device.")
+            }
+            if let message {
+                CollectionMessage(text: message)
+            }
+            explainer(icons)
+            TSectionLabel(text: "Available")
+            TCard {
+                optionRow(name: "Terpy T", detail: "The default icon", symbol: "app.fill",
+                          isCurrent: icons.current == nil, icon: nil, cosmetic: nil)
+                optionRow(name: "Sage", detail: "Sage theme icon", symbol: "leaf",
+                          isCurrent: icons.current == .sage, icon: .sage, cosmetic: nil)
+                optionRow(name: "Grandaddy Purp", detail: "Grandaddy Purp theme icon", symbol: "drop",
+                          isCurrent: icons.current == .grandaddyPurp, icon: .grandaddyPurp, cosmetic: nil)
+                ForEach(catalog.filter { progression.isOwned($0.id) }) { item in
+                    if let icon = AlternateIcons.Icon.forCosmeticValue(item.value) {
+                        optionRow(name: item.name, detail: "\(item.rarity.rawValue) · \(CollectionInfo.source(item.obtainedBy, roster: roster))",
+                                  symbol: "app.badge", isCurrent: icons.current == icon, icon: icon, cosmetic: item)
+                    }
+                }
+            }
+            lockedSection(catalog: catalog, progression: progression, roster: roster)
+        }
+    }
+
+    private func explainer(_ icons: AlternateIcons) -> some View {
+        TCard {
+            Text("iOS shows an alert each time the icon changes. An icon you pick here wins over “Match icon to theme” in Settings.")
+                .font(theme.type.caption)
+                .foregroundStyle(theme.palette.textSecondary)
+            if icons.chosenExplicitly {
+                TButton("Follow the theme again", systemImage: "arrow.triangle.2.circlepath") {
+                    Task { await icons.clearExplicitChoice(themeIconName: ThemeCatalog.appIconName(model.themeID)) }
+                }
+                .accessibilityHint("Lets Match icon to theme decide the icon again")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func lockedSection(catalog: [Cosmetic], progression: ProgressionStore, roster: PersonaRoster) -> some View {
+        let locked: [Cosmetic] = catalog.filter { !progression.isOwned($0.id) }
+        if !locked.isEmpty {
+            TSectionLabel(text: "Locked")
+            TCard {
+                ForEach(locked) { item in
+                    lockedRow(item, roster: roster)
+                }
+            }
+        }
+    }
+
+    private func lockedRow(_ item: Cosmetic, roster: PersonaRoster) -> some View {
+        let source = CollectionInfo.source(item.obtainedBy, roster: roster)
+        return HStack(spacing: 12) {
+            Image(systemName: "lock.fill")
+                .foregroundStyle(theme.palette.textSecondary)
+                .frame(width: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
+                Text("\(item.rarity.rawValue) · \(source)")
+                    .font(theme.type.caption)
+                    .foregroundStyle(theme.palette.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(item.name), \(item.rarity.rawValue) app icon. Locked. \(source).")
+    }
+
+    private func optionRow(name: String, detail: String, symbol: String, isCurrent: Bool,
+                           icon: AlternateIcons.Icon?, cosmetic: Cosmetic?) -> some View {
+        let layout: AnyLayout = dynamicType.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            Image(systemName: symbol)
+                .font(.title3.weight(theme.symbolWeight))
+                .foregroundStyle(theme.palette.accentText)
+                .frame(width: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
+                Text(detail).font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(name). \(detail). \(isCurrent ? "In use" : "")")
+            if isCurrent {
+                TBadge("In use", systemImage: "checkmark.circle.fill", tone: .success)
+            } else {
+                TButton("Use", kind: .chip) { choose(icon, cosmetic) }
+                    .accessibilityLabel("Use the \(name) icon")
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func choose(_ icon: AlternateIcons.Icon?, _ cosmetic: Cosmetic?) {
+        Task {
+            message = await CollectionActions.chooseIcon(icon, cosmetic: cosmetic, model: model)
+        }
+    }
+}

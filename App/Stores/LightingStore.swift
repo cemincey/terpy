@@ -214,6 +214,7 @@ final class LightingStore {
         previewTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard let self, !Task.isCancelled else { return }
+            guard !self.heating else { return }   // a cycle may have started during the debounce (§5.4: looks only write when idle)
             guard let bytes = try? self.capability.encode(self.currentEffect) else { return }
             self.perform(quiet: true) { session in
                 try await session.applyLighting([LanternControl.preview(bytes)], verify: false)

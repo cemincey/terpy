@@ -209,8 +209,29 @@ struct TDial: View {
 
     /// Thick ring: track plus the heat-gradient fill and a pulsing head while a cycle runs.
     private var temperatureRing: some View {
-        let p = theme.palette
         let f = temperatureFraction
+        return ZStack {
+            if theme.dialSkin == .solid {
+                solidArcs(f)
+            } else {
+                DialSkinRing(skin: theme.dialSkin, fraction: f, radius: temperatureRadius, width: ringWidth,
+                             colors: theme.palette.heatStops, track: theme.palette.track,
+                             glow: heatGlow, glowRadius: theme.glow?.radius ?? 0)
+            }
+            if phase.isRunning && heaterKnown && f > 0.01 {
+                DialHead(color: profileColor, pulsing: animated && !theme.reduceMotion) {
+                    DialDot(fraction: f, size: ringWidth * 0.55)
+                }
+            }
+        }
+        .animation(ringAnimation, value: f)
+        .padding(diameter / 2 - temperatureRadius)
+        .accessibilityHidden(true)
+    }
+
+    /// The default solid ring (every theme's own look).
+    private func solidArcs(_ f: Double) -> some View {
+        let p = theme.palette
         let ring = StrokeStyle(lineWidth: ringWidth, lineCap: .round)
         return ZStack {
             DialArc(from: 0, to: 1, capDegrees: capDegrees)
@@ -223,15 +244,7 @@ struct TDial: View {
                     style: ring
                 )
                 .shadow(color: heatGlow ?? Color.clear, radius: heatGlow == nil ? 0 : (theme.glow?.radius ?? 0))
-            if phase.isRunning && heaterKnown && f > 0.01 {
-                DialHead(color: profileColor, pulsing: animated && !theme.reduceMotion) {
-                    DialDot(fraction: f, size: ringWidth * 0.55)
-                }
-            }
         }
-        .animation(ringAnimation, value: f)
-        .padding(diameter / 2 - temperatureRadius)
-        .accessibilityHidden(true)
     }
 
     /// Thin outer ring: where the cycle is. Preheat is the first quarter (filled by temperature),

@@ -38,9 +38,14 @@ struct SettingsView: View {
                 TToggle("Match icon to theme",
                         isOn: Binding(get: { matchIcon }, set: { setMatchIcon($0) }),
                         accessibilityID: "toggle.matchIcon")
-                Text("iOS shows an alert each time the app icon changes, so this is off by default. Sage and Grandaddy Purp have their own icons; the other themes use the Terpy T.")
+                Text("iOS shows an alert each time the app icon changes, so this is off by default. Sage and Grandaddy Purp have their own icons; the other themes use the Terpy T. An icon you choose under App icon wins over this switch.")
                     .font(theme.type.caption)
                     .foregroundStyle(p.textSecondary)
+                // §5.4: pick any icon you own, and browse the rest of the Collection.
+                SettingsLinkRow(title: "App icon", detail: AlternateIcons.shared.current?.displayName ?? "Terpy T",
+                                systemImage: "app.badge", accessibilityID: "settings.appIcon") { CollectionAppIconPicker() }
+                SettingsLinkRow(title: "Collection", detail: "Accents, dial skins, win effects, looks",
+                                systemImage: "square.grid.2x2", accessibilityID: "settings.collection") { CollectionView() }
                 if let err = AlternateIcons.shared.lastError {
                     Text(err)
                         .font(theme.type.caption)

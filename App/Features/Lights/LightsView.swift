@@ -17,6 +17,7 @@ struct LightsView: View {
             LightingStudioCard(store: store)
             TSectionLabel(text: "Looks")
             LightingLooksRow(store: store)
+            CollectionUnlockedLooks(store: store)   // §5.4: looks unlocked in the Collection
             TSectionLabel(text: "Heat phases")
             LightingPhaseCard(store: store)
             TSectionLabel(text: "Saved presets")
