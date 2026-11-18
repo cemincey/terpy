@@ -80,10 +80,17 @@ final class CareStore {
     }
 
     func log(_ action: MaintenanceAction, partID: String? = nil, note: String = "", date: Date = Date()) {
+        // N4: the reminder's due date in force is read before this entry resets it.
+        let status = reminderStatus
         var c = contents
-        c.care.record(MaintenanceLogEntry(date: date, action: action, partID: partID, note: note, dabCount: dabCount))
+        let entry = MaintenanceLogEntry(date: date, action: action, partID: partID, note: note, dabCount: dabCount)
+        c.care.record(entry)
         contents = c
         rescheduleReminders()
+        // A clean that clears a due reminder counts as on time; a dab-count reminder has no due date, so its
+        // logging day is the due date. Rewards go through the care rule only (once per 7 days, never for use).
+        let due: Date? = status.flatMap { $0.dueDateByDays ?? ($0.isDue ? date : nil) }
+        RewardsHub.coordinator(for: model).careLogged(entry, dueDate: due)
     }
 
     func deleteLogEntry(id: String) {

@@ -357,6 +357,18 @@ public struct ProgressionArchive: Codable, Sendable, Equatable {
         return result
     }
 
+    /// Add cosmetics won outside Progression (a capsule pull, N5) to the collection, then run the sticker pass
+    /// over the change (Collector-style stickers). Unknown ids and ones already owned are ignored; nothing is equipped.
+    @discardableResult
+    public mutating func grantCosmetics(_ ids: [String], context: ProgressionContext, now: Date? = nil) -> ProgressionResult {
+        var result = ProgressionResult()
+        let day = DayKey.key(now ?? context.now, calendar: context.calendar)
+        let items = ids.compactMap { context.catalog.item($0) }
+        guard grant(items, day: day, result: &result) else { return result }
+        finish(events: [.collectionChanged], day: day, context: context, result: &result)
+        return result
+    }
+
     /// Back to the theme default for a slot.
     public mutating func unequip(_ kind: CosmeticKind) { equipped.set(nil, for: kind) }
 

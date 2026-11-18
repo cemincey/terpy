@@ -367,7 +367,7 @@ final class N1BackupTests: XCTestCase {
         doc.schemaVersion = 1
         let v1 = try BackupCodec(currentVersion: 1, migrations: []).encode(doc)
         XCTAssertEqual(try BackupCodec.standard.version(of: v1), 1)
-        XCTAssertEqual(try BackupCodec.standard.migrationPath(from: 1).count, 1)
+        XCTAssertEqual(try BackupCodec.standard.migrationPath(from: 1).count, TerpyBackup.currentSchemaVersion - 1)
         let back = try BackupCodec.standard.decode(v1)
         XCTAssertEqual(back.schemaVersion, TerpyBackup.currentSchemaVersion)
         let rebuilt = try XCTUnwrap(back.deviceSlotBackups.first).deviceBackup

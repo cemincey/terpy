@@ -88,6 +88,10 @@ final class FaceoffStore {
 
     private(set) var stage: Stage = .lobby
     private(set) var match: FaceoffMatch?
+    /// N4/N5: identifies the current match for Progression, the ledger and wagers (new on every `begin`).
+    private(set) var matchID = UUID().uuidString
+    /// Each finished round's target temperature, for the Flavor-band quests (N4).
+    @ObservationIgnored private var roundTargetsF: [Int: Double] = [:]
     private(set) var opponent: OpponentRound?
     private(set) var introLine: String?
     private(set) var lastRecord: FaceoffRoundRecord?
@@ -269,6 +273,8 @@ final class FaceoffStore {
                                         seed: UInt64.random(in: 1...UInt64.max), localHour: hour)
         }
         guard makeMatch(config) else { return }
+        matchID = UUID().uuidString
+        roundTargetsF = [:]
         result = nil
         lastRecord = nil
         lastReport = nil
@@ -530,6 +536,7 @@ final class FaceoffStore {
         self.engine = nil
         lastReport = report
         lastRecord = record
+        roundTargetsF[record.round] = live.targetF
         lastBanter = match.reactionBanter()
         roundScored(record, roundStartedAt: liveStart, heatRan: live.heatStartedAt != nil)
         notify(record.winner == .player ? .success : .warning)
@@ -595,6 +602,10 @@ final class FaceoffStore {
                              ratingAfter: rating.rating, delta: delta, rankBefore: rankBefore,
                              rankAfter: rating.rank, unlocks: unlocks, newGhost: newGhost, note: note)
         lastBanter = match.reactionBanter()
+        // N4/N5: XP, Terps and any wager are decided and booked before the result screen shows.
+        RewardsHub.coordinator(for: model).matchFinished(match, matchID: matchID, endedAt: Date(), ratingBefore: before,
+                                                         rankBefore: rankBefore, rankAfter: rating.rank,
+                                                         roundTargetsF: roundTargetsF)
         if outcome == .win { notify(.success) }
         activityMatchEnded(outcome)
         stage = .matchResult
@@ -611,7 +622,11 @@ final class FaceoffStore {
 
     /// Leave the match (no rating change). Bot's Rules keeps its restore offer in the lobby.
     func quit() {
-        if match != nil, stage != .matchResult { activityMatchEnded(nil) }
+        if match != nil, stage != .matchResult {
+            activityMatchEnded(nil)
+            // N5: leaving a wagered match forfeits the stake (no-op without an open wager).
+            RewardsHub.coordinator(for: model).matchAbandoned(matchID: matchID, reason: .quit)
+        }
         cancelLoops()
         match = nil
         opponent = nil

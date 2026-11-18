@@ -53,6 +53,14 @@ public protocol CareRepository {
     func saveToleranceBreaks(_ b: [ToleranceBreak]) async throws
 }
 
+/// N4 Progression and N5 The House (backup schema 3). `load` returns nil when the phone has none yet.
+public protocol RewardsStateRepository {
+    func loadProgression() async throws -> ProgressionArchive?
+    func saveProgression(_ p: ProgressionArchive) async throws
+    func loadEconomy() async throws -> EconomyArchive?
+    func saveEconomy(_ e: EconomyArchive) async throws
+}
+
 public protocol DeviceSlotBackupRepository {
     func allDeviceSlotBackups() async throws -> [DeviceSlotBackup]
     func saveDeviceSlotBackup(_ b: DeviceSlotBackup) async throws
@@ -62,6 +70,7 @@ public protocol DeviceSlotBackupRepository {
 /// Everything a backup touches.
 public typealias TerpyDataStore = ProfileRepository & PresetRepository & LightingPresetRepository & SlotSetRepository
     & SessionRepository & FaceoffStateRepository & SettingsRepository & CareRepository & DeviceSlotBackupRepository
+    & RewardsStateRepository
 
 /// Builds backups from a store and restores them into it.
 public enum BackupService {
@@ -76,7 +85,9 @@ public enum BackupService {
                     settings: try await store.loadSettings(),
                     care: try await store.loadCare(),
                     deviceSlotBackups: try await store.allDeviceSlotBackups(),
-                    toleranceBreaks: try await store.allToleranceBreaks())
+                    toleranceBreaks: try await store.allToleranceBreaks(),
+                    progression: try await store.loadProgression(),
+                    economy: try await store.loadEconomy())
     }
 
     /// Restore `incoming` into `store`. Computes the target with `RestorePlanner.apply`, then
@@ -103,6 +114,8 @@ public enum BackupService {
         try await store.saveSettings(target.settings)
         try await store.saveCare(target.care)
         try await store.saveToleranceBreaks(target.toleranceBreaks)
+        if let p = target.progression { try await store.saveProgression(p) }
+        if let e = target.economy { try await store.saveEconomy(e) }
         return preview
     }
 }
@@ -119,6 +132,8 @@ public actor InMemoryTerpyStore: TerpyDataStore {
     private var care = CareState()
     private var breaks: [ToleranceBreak] = []
     private var slotBackups: [DeviceSlotBackup] = []
+    private var progression: ProgressionArchive?
+    private var economy: EconomyArchive?
 
     public init() {}
 
@@ -160,6 +175,11 @@ public actor InMemoryTerpyStore: TerpyDataStore {
     public func saveCare(_ c: CareState) async throws { care = c }
     public func allToleranceBreaks() async throws -> [ToleranceBreak] { breaks }
     public func saveToleranceBreaks(_ b: [ToleranceBreak]) async throws { breaks = b }
+
+    public func loadProgression() async throws -> ProgressionArchive? { progression }
+    public func saveProgression(_ p: ProgressionArchive) async throws { progression = p }
+    public func loadEconomy() async throws -> EconomyArchive? { economy }
+    public func saveEconomy(_ e: EconomyArchive) async throws { economy = e }
 
     public func allDeviceSlotBackups() async throws -> [DeviceSlotBackup] { slotBackups }
     public func saveDeviceSlotBackup(_ b: DeviceSlotBackup) async throws { Self.upsert(b, into: &slotBackups) }

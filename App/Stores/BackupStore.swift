@@ -63,6 +63,21 @@ final class AppDataStore: TerpyDataStore {
         FaceoffHub.store(for: model).reloadFromArchive()   // N1 B9: the live store follows the file
     }
 
+    // Progression and The House (N4/N5, backup schema 3). Always the real archives, never the Demo copies;
+    // a restore writes the file and the live store follows it at once.
+    func loadProgression() async throws -> ProgressionArchive? { ProgressionHub.store(for: model).realArchive }
+    func saveProgression(_ p: ProgressionArchive) async throws {
+        let store = ProgressionHub.store(for: model)
+        if store.realArchive == p { return }
+        store.replaceReal(with: p)
+    }
+    func loadEconomy() async throws -> EconomyArchive? { EconomyHub.store(for: model).realArchive }
+    func saveEconomy(_ e: EconomyArchive) async throws {
+        let store = EconomyHub.store(for: model)
+        if store.realArchive == e { return }
+        store.replaceReal(with: e)
+    }
+
     // Settings
     func loadSettings() async throws -> TerpySettingsSnapshot { M8Hub.settings(model).snapshot() }
     func saveSettings(_ s: TerpySettingsSnapshot) async throws { M8Hub.settings(model).apply(s) }
@@ -312,6 +327,8 @@ final class AppBackupStore {
         let archive = FaceoffArchive(inMemory: model.screenshotMode)
         for k in [FaceoffArchive.Key.rating, .progress, .peaks, .ghost, .history] { archive.remove(k) }
         FaceoffHub.store(for: model).reloadFromArchive()   // N1 B9
+        ProgressionHub.store(for: model).resetAll()        // N4: level 0 with the starter cosmetics
+        EconomyHub.store(for: model).resetAll()            // N5: a fresh wallet; the live stores follow at once
         let lighting = LightingPersistence(inMemory: model.screenshotMode)
         for p in lighting.presets() { try? lighting.deletePreset(id: p.id) }
         let profiles = ProfilesHub.store(for: model)
