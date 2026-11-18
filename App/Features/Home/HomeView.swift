@@ -284,9 +284,13 @@ struct TodayCard: View {
         let ax = dynamicType.isAccessibilitySize
         let faceoff = FaceoffHub.store(for: model)
         let daily = faceoff.todayChallenge
-        let dailyDone = faceoff.history.contains { $0.mode == .daily && Calendar.current.isDateInToday($0.date) }
+        let progression = ProgressionHub.store(for: model)
+        let dailyDone: Bool = progression.isDailyCompletedToday
+            || faceoff.history.contains { $0.mode == .daily && Calendar.current.isDateInToday($0.date) }
+        let streakNow: Int? = dailyStreak ?? (progression.streakStatus.current > 0 ? progression.streakStatus.current : nil)
+        let questLine: String? = nextQuest ?? progression.nextQuestTitle
         let botName: String = faceoff.roster.persona(id: daily.botID).map { faceoff.name($0) } ?? "Today's bot"
-        let next: String? = M8Hub.care(model).dueSummary ?? nextQuest
+        let next: String? = M8Hub.care(model).dueSummary ?? questLine
         TCard(padding: 14) {
             HStack(spacing: 0) {
                 Text("Today")
@@ -300,7 +304,7 @@ struct TodayCard: View {
             row(icon: "checkmark.circle", value: "\(dev.todayDabs)", label: "Counted sessions", ax: ax)
             row(icon: dailyDone ? "checkmark.seal.fill" : "calendar",
                 value: dailyDone ? "Done" : "Open",
-                label: dailyDone ? "Daily Challenge" + (dailyStreak.map { " · \($0)-day streak" } ?? "")
+                label: dailyDone ? "Daily Challenge" + (streakNow.map { " · \($0)-day streak" } ?? "")
                                  : "Daily Challenge vs \(botName)",
                 ax: ax)
             HStack(alignment: .firstTextBaseline, spacing: 8) {

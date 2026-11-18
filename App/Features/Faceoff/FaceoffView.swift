@@ -71,6 +71,8 @@ struct FaceoffLobbyView: View {
                 disclaimerCard
             } else {
                 ratingCard
+                ProgressionLevelCard()
+                ProgressionStreakCard()
 
                 if let restore = store.restoreAvailable {
                     TCard {
@@ -131,6 +133,7 @@ struct FaceoffLobbyView: View {
 
                 TSectionLabel(text: "More")
                 VStack(spacing: 12) {
+                    ProgressionLobbyEntries()
                     NavigationLink { FaceoffTrophyShelfView(store: store) } label: {
                         FaceoffRow(title: "Trophy shelf", subtitle: "\(store.progress.trophies.count) bots beaten",
                                    systemImage: "trophy.fill") { chevron }
@@ -217,11 +220,17 @@ struct FaceoffLobbyView: View {
         case .daily:
             let daily = store.todayChallenge
             let bot = store.roster.persona(id: daily.botID)
+            let done: DailyCompletion? = ProgressionHub.store(for: model).dailyCompletionToday
+            let botLabel: String = bot.map { store.name($0) } ?? daily.botID
+            let variantLabel: String = daily.variant == .bestOfThree ? "best of 3" : daily.variant.mode.title
+            let openSubtitle: String = "\(botLabel) · \(variantLabel) · \(daily.difficulty.label)"
             Button { store.begin(mode: .daily) } label: {
                 FaceoffRow(title: mode.title,
-                           subtitle: "\(bot.map { store.name($0) } ?? daily.botID) · \(daily.variant == .bestOfThree ? "best of 3" : daily.variant.mode.title) · \(daily.difficulty.label)",
+                           subtitle: done.map { DailyDoneText.subtitle($0) } ?? openSubtitle,
                            systemImage: mode.symbol) {
-                    if let bot { PersonaEmblem(persona: bot, size: 34) }
+                    if done != nil {
+                        TBadge("Done", systemImage: "checkmark.seal.fill", tone: .success)
+                    } else if let bot { PersonaEmblem(persona: bot, size: 34) }
                 }
             }
             .buttonStyle(.plain)

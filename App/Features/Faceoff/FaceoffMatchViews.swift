@@ -142,6 +142,7 @@ struct FaceoffPreRoundView: View {
                     .font(theme.type.caption)
                     .foregroundStyle(p.textSecondary)
             }
+            if match.config.mode == .daily { DailyReplayNote() }
             if let e = store.presetError {
                 Text(e).font(theme.type.caption).foregroundStyle(p.danger)
             }
@@ -605,6 +606,10 @@ struct FaceoffMatchResultView: View {
                         }
                     }
                 }
+
+                // N4: XP per source, level-ups, stickers, quests and the daily-limit line.
+                RewardsResultSection(matchID: store.matchID, outcome: result.outcome,
+                                     isGhost: match.config.mode == .ghost)
 
                 if let restore = store.restoreAvailable {
                     TCard {

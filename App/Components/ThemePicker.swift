@@ -5,6 +5,7 @@ import SwiftUI
 /// scroll view of its own; both hosts already scroll, so any number of themes fits.
 struct ThemePickerGrid: View {
     @Environment(\.dynamicTypeSize) private var dynamicType
+    @Environment(AppModel.self) private var model
     var selection: ThemeID
     var onSelect: (ThemeID) -> Void
 
@@ -19,7 +20,11 @@ struct ThemePickerGrid: View {
             ForEach(rows, id: \.first) { row in
                 GridRow {
                     ForEach(row) { id in
-                        ThemePreviewTile(id: id, selected: id == selection) { onSelect(id) }
+                        ThemePreviewTile(id: id, selected: id == selection) {
+                            onSelect(id)
+                            // N4: "every theme tried" sticker.
+                            ProgressionHub.store(for: model).markThemeTried(id.rawValue)
+                        }
                     }
                     if row.count < perRow {
                         // Keeps the odd last tile at one column's width.
@@ -28,6 +33,7 @@ struct ThemePickerGrid: View {
                 }
             }
         }
+        .onAppear { ProgressionHub.store(for: model).markThemeTried(selection.rawValue) }
     }
 }
 
