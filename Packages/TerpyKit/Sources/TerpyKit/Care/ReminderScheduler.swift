@@ -15,14 +15,19 @@ public struct LocalNotificationRequest: Sendable, Equatable, Codable {
     public var trigger: Trigger
     public var category: String
     public var threadIdentifier: String
+    /// The due episode an immediate (`.now`) reminder belongs to: the same item and the same
+    /// baseline. A new episode starts only when the item is logged (N1 B2).
+    public var episode: String?
 
-    public init(identifier: String, title: String, body: String, trigger: Trigger, category: String, threadIdentifier: String = "care") {
+    public init(identifier: String, title: String, body: String, trigger: Trigger, category: String,
+                threadIdentifier: String = "care", episode: String? = nil) {
         self.identifier = identifier
         self.title = title
         self.body = body
         self.trigger = trigger
         self.category = category
         self.threadIdentifier = threadIdentifier
+        self.episode = episode
     }
 }
 
@@ -67,9 +72,16 @@ public enum ReminderScheduler {
         /// When the sideloaded build's signing expires (7 days for a free Apple ID).
         public var signingExpiresAt: Date?
         public var preferences: ReminderPreferences
+        /// Episode → when its reminder fires or fired (persisted by the app). An episode whose time
+        /// has passed was already notified — by an immediate request or by iOS delivering a dated
+        /// one — so its `.now` reminder is not planned again: one notification per due item, not
+        /// one per app open (N1 B2).
+        public var delivered: [String: Date]
 
         public init(now: Date, calendar: Calendar, care: CareState, dabCount: Int, dabsPerDay: Double? = nil,
-                    firstUseAt: Date? = nil, signingExpiresAt: Date? = nil, preferences: ReminderPreferences = ReminderPreferences()) {
+                    firstUseAt: Date? = nil, signingExpiresAt: Date? = nil, preferences: ReminderPreferences = ReminderPreferences(),
+                    delivered: [String: Date] = [:]) {
+            self.delivered = delivered
             self.now = now
             self.calendar = calendar
             self.care = care
@@ -86,7 +98,39 @@ public enum ReminderScheduler {
         if input.preferences.cleaningDue, let r = cleaning(input) { out.append(r) }
         if input.preferences.partReplacement { out.append(contentsOf: parts(input)) }
         if input.preferences.signingExpiry, let r = signing(input) { out.append(r) }
+        return out.filter { r in
+            guard r.trigger == .now, let e = r.episode, let at = input.delivered[e] else { return true }
+            return at > input.now
+        }
+    }
+
+    /// The map to persist after scheduling `plan`: past entries of current episodes, plus every
+    /// planned request's fire time. Logging the item changes its episode, which drops the old key;
+    /// a future time that is no longer planned (its request was removed) is dropped too.
+    public static func delivered(after plan: [LocalNotificationRequest], input: Input) -> [String: Date] {
+        let current = currentEpisodes(input)
+        var out = input.delivered.filter { current.contains($0.key) && $0.value <= input.now }
+        for r in plan {
+            guard let e = r.episode else { continue }
+            switch r.trigger {
+            case .now: out[e] = input.now
+            case .at(let d): out[e] = d
+            }
+        }
         return out
+    }
+
+    static func currentEpisodes(_ input: Input) -> Set<String> {
+        Set([cleaningEpisode(input)] + input.care.parts.map(partEpisode))
+    }
+
+    static func cleaningEpisode(_ input: Input) -> String {
+        let since = input.care.cleaningBaseline?.lastCleanedAt ?? input.firstUseAt
+        return "cleaning@" + (since.map { String(Int($0.timeIntervalSinceReferenceDate)) } ?? "never")
+    }
+
+    static func partEpisode(_ p: TrackedPart) -> String {
+        "part.\(p.id)@\(Int(p.installedAt.timeIntervalSinceReferenceDate))"
     }
 
     static func cleaning(_ input: Input) -> LocalNotificationRequest? {
@@ -95,7 +139,8 @@ public enum ReminderScheduler {
         let title = "Time to clean"
         if status.isDue {
             return LocalNotificationRequest(identifier: cleaningID, title: title,
-                                            body: dueBody(status), trigger: .now, category: "cleaningDue")
+                                            body: dueBody(status), trigger: .now, category: "cleaningDue",
+                                            episode: cleaningEpisode(input))
         }
         var candidates: [Date] = []
         if let d = status.dueDateByDays {
@@ -115,7 +160,7 @@ public enum ReminderScheduler {
         }
         return LocalNotificationRequest(identifier: cleaningID, title: title,
                                         body: "Your cleaning reminder is due. A quick Warm Q-tip keeps flavor clean.",
-                                        trigger: .at(when), category: "cleaningDue")
+                                        trigger: .at(when), category: "cleaningDue", episode: cleaningEpisode(input))
     }
 
     static func dueBody(_ s: CleaningReminderStatus) -> String {
@@ -132,7 +177,7 @@ public enum ReminderScheduler {
             .map { p in
                 LocalNotificationRequest(identifier: partID(p.id), title: "\(p.label) check",
                                          body: "\(p.label) has \(p.dabsSinceInstall(currentDabCount: input.dabCount)) dabs on it — your replacement reminder.",
-                                         trigger: .now, category: "partReplacement")
+                                         trigger: .now, category: "partReplacement", episode: partEpisode(p))
             }
     }
 

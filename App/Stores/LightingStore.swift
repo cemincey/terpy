@@ -472,6 +472,12 @@ final class LightingStore {
         }
     }
 
+    /// "Try again" after an error (N1 U5): clear it and read the device's lighting state again.
+    func retry() {
+        error = nil
+        sync()
+    }
+
     /// On connect: read brightness and the lantern/stealth state so the UI starts truthful.
     private func sync() {
         perform(quiet: true) { session in

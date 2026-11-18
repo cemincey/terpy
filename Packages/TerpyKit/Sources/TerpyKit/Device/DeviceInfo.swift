@@ -229,7 +229,9 @@ extension DeviceSession {
     /// Select the active slot. Refused while heating (the device ignores or rejects it mid-cycle).
     public func selectProfile(_ slot: Int) async throws {
         guard (0..<Paths.slotCount).contains(slot) else { throw TerpyError.outOfRange("slot \(slot)") }
-        if let s = machine.lastState, s.isHeating { throw TerpyError.interlock("stop the cycle to switch profiles") }
+        if let s = machine.lastDeviceState ?? machine.lastState, s.isHeating { throw TerpyError.interlock("stop the cycle to switch profiles") }
+        beginSelect()
+        defer { endSelect() }
         try await writeShort(Paths.activeProfile, [UInt8(slot)])
     }
 

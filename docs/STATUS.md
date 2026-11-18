@@ -1,6 +1,34 @@
 # Terpy — Status
 
-_Updated 2026-11-14. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md)._
+_Updated 2026-11-18. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md and TERPY_V1_1_PROMPT.md)._
+
+## Milestone: N1 — Stability (v1.0.1) · code done · awaiting CI + the owner's smoke test
+
+### What should now work
+- **Draw meters** (Heat `DrawMeter`, faceoff Rip Meter): integer-encoded `led/dif` values decode (they never could: candidate A, confirmed by test). If the sensor gives nothing for 2 s during a cycle, both meters say **No draw reading**.
+- **Sensor check** (Settings → Advanced → Diagnostics): raw hex, decoded value, detected format, normalizer baseline/span/level, updates per second, last error, plus an optional WATCH on `led/dif` to test candidate B.
+- **Connection:** one live event consumer per transport (S1); no stale session can cancel a newer link (S2); a drop during unlock reconnects instead of "legacy firmware" (S3); Bluetooth off marks the link down at once (S8); background pending connects arm after a disconnect (B4) and the background state watch re-arms on reconnect (B5).
+- **Heat safety:** the stop guard arms only after an acknowledged Stop; a failed Stop stays one cycle and safety checks never pause (S4); Start waits for a pending slot select and reports the slot that heats (S5); Stop while reconnecting is queued (S6); Restore originals needs a known temperature (S7). No new path starts heat.
+- **Records and reminders:** a quick mid-cycle reconnect resumes the same record (B6); due care reminders notify once (B2/B3); Bot's Rules restores each slot's own values (B1); restore/reset reload the live faceoff store (B9); app backups (format 2) keep the device backup byte-exact (B10); orphaned Live Activities end at launch (B11); Demo cycles stay out of the real widgets (B12); ramp begin/cancel races fixed (B7/B8).
+- **UX:** Stats strip → real Stats, honest labels (U1/U2); Haptics Off is silent everywhere (U3, `scripts/check-haptics.ps1`); Care row on Home when due (U4); Lights Retry/Demo/Try again (U5); plain unlock rows (U6).
+- **Docs:** `docs/SMOKE_TEST.md` (15 steps, ~10 min, run after every release); `ON_DEVICE_TESTS.md` steps 110–129; Q6 updated in `PROTOCOL_NOTES.md`; DECISIONS 2026-11-18.
+- **Release:** `MARKETING_VERSION` 1.0.1, build 4. CI's duplicate macOS `App build` job removed (`ipa.yml` is the compile gate).
+
+### Verification record (N1)
+- Windows `swift test`: 398 tests, 0 failures (N1 adds `N1StabilityTests`, `N1RecorderResumeTests`, `N1BackupTests`, `N1ReminderTests`).
+- `scripts/check-haptics.ps1`: passes.
+- App code: reviewed (Claude Opus, high): no compile errors found; 5 logic bugs fixed (DECISIONS). Not yet compiled: CI `kit` and the IPA build need a push to GitHub (owner OK).
+- Not on hardware. The owner runs `docs/SMOKE_TEST.md`; the draw meter must move on the real Proxy before N1 is done.
+
+### Open for N1 (needs the owner)
+- Diagnostics export + Sensor check screenshots during a pull (smoke steps 6, 7, 15) → decide §2.1 candidate B, answer Q6, retune `DrawNormalizer.Config` if needed.
+- Anything else that misbehaved on the Proxy ("mostly works").
+- Tag `v1.0.1` (owner approves the push).
+- Vault: no Terpy note in the MASTER vault index; offer `/vault-update new Terpy`.
+
+## Next: N2 — Themes (Sage, Grandaddy Purp) — after the owner's v1.0.1 smoke test.
+
+---
 
 ## 2026-11-14 — post-M10 additions
 - **Since the 11-11 record (already on `main`):** Tagged "T" app icon, credited Wikimedia Commons bot photos with a "Bot photos" off switch, tab-bar clearance fix, the 11-13 Demo fixes (ramp presets, pull calibration, sliders). See DECISIONS 2026-11-12 / 11-13.

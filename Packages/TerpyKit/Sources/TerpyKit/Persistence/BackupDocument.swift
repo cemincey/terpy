@@ -11,15 +11,20 @@ public struct DeviceSlotBackup: Codable, Sendable, Equatable, Identifiable {
     public var kind: Kind
     public var capturedAt: Date
     public var slots: [SlotSnapshot]
+    /// The device backup exactly as captured (every value, `missing`, `possiblyTruncated`, the
+    /// device info incl. serial). Backup format 2+ (N1 B10); nil in format-1 files, which only
+    /// carried the slot values.
+    public var device: DeviceBackup?
 
     public init(id: String = UUID().uuidString, deviceID: String, deviceName: String? = nil, kind: Kind,
-                capturedAt: Date, slots: [SlotSnapshot]) {
+                capturedAt: Date, slots: [SlotSnapshot], device: DeviceBackup? = nil) {
         self.id = id
         self.deviceID = deviceID
         self.deviceName = deviceName
         self.kind = kind
         self.capturedAt = capturedAt
         self.slots = slots
+        self.device = device
     }
 }
 
@@ -41,7 +46,8 @@ public struct FaceoffBackup: Codable, Sendable, Equatable {
 /// by `BackupCodec` before decoding.
 public struct TerpyBackup: Codable, Sendable, Equatable {
     public static let kindMarker = "terpy.backup"
-    public static let currentSchemaVersion = 1
+    /// 2 (v1.0.1): device slot backups carry the exact `DeviceBackup`.
+    public static let currentSchemaVersion = 2
 
     public var kind: String
     public var schemaVersion: Int
@@ -153,6 +159,17 @@ public struct BackupMigration: Sendable {
     }
 }
 
+extension BackupMigration {
+    /// 1 → 2: device slot backups gain `device` (the exact first-connect backup). A format-1 file
+    /// has none, so it is left absent: restoring it brings back the slot values, and "Restore
+    /// originals" skips anything it can't prove complete (no truncated colour blobs).
+    public static let v1ToV2 = BackupMigration(fromVersion: 1, note: "device slot backups carry the exact device backup") { tree in
+        guard var list = tree["deviceSlotBackups"] as? [[String: Any]] else { return }
+        for i in list.indices { list[i].removeValue(forKey: "device") }
+        tree["deviceSlotBackups"] = list
+    }
+}
+
 /// Encodes and decodes `TerpyBackup`, running migrations on older files.
 ///
 /// Dates are written as seconds since the Apple reference date (2001-01-01, a plain JSON number)
@@ -163,8 +180,9 @@ public struct BackupCodec: Sendable {
     public var minimumVersion: Int
     public var migrations: [BackupMigration]
 
-    /// The app's codec. Add a `BackupMigration(fromVersion: 1, …)` here when v2 ships.
-    public static let standard = BackupCodec(currentVersion: TerpyBackup.currentSchemaVersion, minimumVersion: 1, migrations: [])
+    /// The app's codec, with every migration step to the current format.
+    public static let standard = BackupCodec(currentVersion: TerpyBackup.currentSchemaVersion, minimumVersion: 1,
+                                             migrations: [.v1ToV2])
 
     public init(currentVersion: Int, minimumVersion: Int = 1, migrations: [BackupMigration]) {
         self.currentVersion = currentVersion

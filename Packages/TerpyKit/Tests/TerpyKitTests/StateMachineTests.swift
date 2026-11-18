@@ -82,9 +82,12 @@ final class StateMachineTests: XCTestCase {
         var m = HeatStateMachine()
         _ = m.ingest(sample(0, 8, 500))
         m.noteStopSent(at: 1)
-        let ev = m.ingest(sample(1.5, 8, 500))  // device still says active: ignored → cooldown
+        let ev = m.ingest(sample(1.5, 8, 500))  // device still says active: shown as cooldown
         XCTAssertEqual(m.phase, .cooldown)
-        XCTAssertTrue(ev.contains { if case .cycleEnded = $0 { true } else { false } })
+        // v1.0.1 (N1 S4): the cycle ends when the device stops heating, not when the guard relabels it.
+        XCTAssertFalse(ev.contains { if case .cycleEnded = $0 { true } else { false } })
+        let end = m.ingest(sample(2, 11, 480))
+        XCTAssertTrue(end.contains { if case .cycleEnded = $0 { true } else { false } })
         _ = m.ingest(sample(4, 5, 400))
         XCTAssertEqual(m.phase, .idle)
     }

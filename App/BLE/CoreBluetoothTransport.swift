@@ -25,8 +25,8 @@ final class CoreBluetoothTransport: NSObject, PuffcoTransport, CBPeripheralDeleg
 
     let peripheral: CBPeripheral
     let identifier: UUID
-    let events: AsyncStream<TransportEvent>
-    private let continuation: AsyncStream<TransportEvent>.Continuation
+    /// One live consumer: each new `DeviceSession` gets a fresh stream and the old one finishes (N1 S1).
+    private let hub = TransportEventHub(buffering: 512)
     private weak var central: BLECentral?
 
     // All below: BLEQueue only.
@@ -43,12 +43,22 @@ final class CoreBluetoothTransport: NSObject, PuffcoTransport, CBPeripheralDeleg
         self.peripheral = peripheral
         self.identifier = peripheral.identifier
         self.central = central
-        (events, continuation) = AsyncStream<TransportEvent>.makeStream(bufferingPolicy: .bufferingNewest(512))
         super.init()
         peripheral.delegate = self
     }
 
     // MARK: PuffcoTransport
+
+    func makeEventStream() -> AsyncStream<TransportEvent> { hub.makeStream() }
+
+    /// A characteristic we can't find: on a live, discovered link it really is missing
+    /// (unsupported); after a drop it is only the link that's gone (N1 S3). BLEQueue.
+    private func missing(_ c: PuffcoCharacteristic) -> TerpyError {
+        if peripheral.state != .connected || characteristics.isEmpty {
+            return TerpyError.transport("disconnected: \(c) unavailable (link lost)")
+        }
+        return TerpyError.notSupported("\(c) missing")
+    }
 
     func connect() async throws {
         _ = try await park("connect", timeout: Self.connectTimeoutS, onTimeout: { [weak self] in
@@ -68,9 +78,14 @@ final class CoreBluetoothTransport: NSObject, PuffcoTransport, CBPeripheralDeleg
         }
     }
 
+    /// Cancel the link and wait (≤ 3 s) for CoreBluetooth to report it closed, so the next
+    /// connect never races the old link's didDisconnect (N1 S2).
     func disconnect() async {
-        BLEQueue.queue.async { [weak self] in
+        let linked = BLEQueue.queue.sync { peripheral.state != .disconnected }
+        guard linked else { return }
+        _ = try? await park("disconnect", timeout: 3) { [weak self] in
             guard let self else { return }
+            if self.peripheral.state == .disconnected { self.resumeFirst("disconnect", .success([])); return }
             self.central?.cancel(self.peripheral)
         }
     }
@@ -89,7 +104,7 @@ final class CoreBluetoothTransport: NSObject, PuffcoTransport, CBPeripheralDeleg
             _ = try await park("write.\(characteristic.rawValue)", timeout: Self.opTimeoutS) { [weak self] in
                 guard let self else { return }
                 guard let ch = self.characteristics[characteristic] else {
-                    self.resumeFirst("write.\(characteristic.rawValue)", .failure(TerpyError.notSupported("\(characteristic) missing")))
+                    self.resumeFirst("write.\(characteristic.rawValue)", .failure(self.missing(characteristic)))
                     return
                 }
                 guard self.fits(bytes, .withResponse) else {
@@ -102,7 +117,7 @@ final class CoreBluetoothTransport: NSObject, PuffcoTransport, CBPeripheralDeleg
             // No-response writes have no callback; failing synchronously lets DeviceSession fall back (§6.1).
             try BLEQueue.queue.sync {
                 guard peripheral.state == .connected else { throw TerpyError.transport("not connected") }
-                guard let ch = characteristics[characteristic] else { throw TerpyError.notSupported("\(characteristic) missing") }
+                guard let ch = characteristics[characteristic] else { throw missing(characteristic) }
                 guard ch.properties.contains(.writeWithoutResponse) else {
                     throw TerpyError.transport("write without response not permitted")
                 }
@@ -116,7 +131,7 @@ final class CoreBluetoothTransport: NSObject, PuffcoTransport, CBPeripheralDeleg
         try await park("read.\(characteristic.rawValue)", timeout: Self.opTimeoutS) { [weak self] in
             guard let self else { return }
             guard let ch = self.characteristics[characteristic] else {
-                self.resumeFirst("read.\(characteristic.rawValue)", .failure(TerpyError.notSupported("\(characteristic) missing")))
+                self.resumeFirst("read.\(characteristic.rawValue)", .failure(self.missing(characteristic)))
                 return
             }
             self.peripheral.readValue(for: ch)
@@ -127,7 +142,7 @@ final class CoreBluetoothTransport: NSObject, PuffcoTransport, CBPeripheralDeleg
         _ = try await park("notify.\(characteristic.rawValue)", timeout: Self.opTimeoutS) { [weak self] in
             guard let self else { return }
             guard let ch = self.characteristics[characteristic] else {
-                self.resumeFirst("notify.\(characteristic.rawValue)", .failure(TerpyError.notSupported("\(characteristic) missing")))
+                self.resumeFirst("notify.\(characteristic.rawValue)", .failure(self.missing(characteristic)))
                 return
             }
             if ch.isNotifying == enabled { self.resumeFirst("notify.\(characteristic.rawValue)", .success([])); return }
@@ -157,13 +172,16 @@ final class CoreBluetoothTransport: NSObject, PuffcoTransport, CBPeripheralDeleg
 
     func centralDidFailToConnect(_ error: Error?) {
         resumeFirst("connect", .failure(TerpyError.transport(error?.localizedDescription ?? "connection failed")))
+        resumeFirst("disconnect", .success([]))   // a cancelled pending connect is closed too
     }
 
-    func centralDidDisconnect(_ error: Error?) {
-        let reason = error?.localizedDescription ?? "link closed"
+    func centralDidDisconnect(_ error: Error?, reason override: String? = nil) {
+        let reason = override ?? error?.localizedDescription ?? "link closed"
         characteristics.removeAll()
+        // A parked disconnect() is waiting for exactly this; everything else failed as link lost.
+        resumeFirst("disconnect", .success([]))
         failAll(TerpyError.transport("disconnected: \(reason)"))
-        continuation.yield(.disconnected(reason: reason))
+        hub.yield(.disconnected(reason: reason))
     }
 
     // MARK: CBPeripheralDelegate (BLEQueue)
@@ -195,7 +213,7 @@ final class CoreBluetoothTransport: NSObject, PuffcoTransport, CBPeripheralDeleg
             return
         }
         guard error == nil, let v = characteristic.value else { return }
-        continuation.yield(.notification(kind, [UInt8](v)))
+        hub.yield(.notification(kind, [UInt8](v)))
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {

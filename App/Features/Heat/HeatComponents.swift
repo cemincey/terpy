@@ -280,11 +280,17 @@ struct DrawMeter: View {
     @Environment(\.theme) private var theme
     var level: Double
     var puffs: Int
+    /// N1 §2.1: no draw value for > 2 s during a cycle.
+    var noReading = false
 
     var body: some View {
+        if noReading { NoDrawReading(label: "Draw") } else { meter }
+    }
+
+    private var meter: some View {
         let p = theme.palette
         let l = min(max(level, 0), 1)
-        HStack(spacing: 10) {
+        return HStack(spacing: 10) {
             Image(systemName: l > 0.3 ? "wind" : "wind.circle")
                 .foregroundStyle(l > 0.3 ? p.accentText : p.textSecondary)
             GeometryReader { geo in

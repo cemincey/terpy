@@ -66,8 +66,20 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("profilesEntry")
 
+            // N1 U4: Care gets a Home entry, shown only when something is due.
+            if let due = M8Hub.care(model).dueSummary {
+                NavigationLink {
+                    CareView()
+                } label: {
+                    CareDueRow(text: due)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("careDue")
+            }
+
+            // N1 U1: the strip opens the real Stats screen.
             NavigationLink {
-                StatsPlaceholderView()
+                StatsView()
             } label: {
                 TodayStrip()
             }
@@ -245,7 +257,7 @@ struct TodayStrip: View {
         let dev = model.device
         TCard(padding: 14) {
             HStack(spacing: 0) {
-                Text("Today")
+                Text("Stats")
                     .font(theme.type.headline)
                     .foregroundStyle(p.textPrimary)
                 Spacer()
@@ -254,11 +266,12 @@ struct TodayStrip: View {
                     .foregroundStyle(p.textSecondary)
             }
             HStack(alignment: .top, spacing: 0) {
-                stat("\(dev.todayDabs)", "Dabs")
+                // N1 U2: label what each number is (only the first is today's).
+                stat("\(dev.todayDabs)", "Dabs today")
                 divider
                 stat("\(dev.bestRipScore)", "Best Rip Score")
                 divider
-                stat("\(dev.faceoffWins)–\(dev.faceoffLosses)", "Faceoffs")
+                stat("\(dev.faceoffWins)–\(dev.faceoffLosses)", "Faceoffs W–L")
             }
         }
         .accessibilityElement(children: .combine)
@@ -370,15 +383,29 @@ struct ProfilesEntryCard: View {
     }
 }
 
-struct StatsPlaceholderView: View {
+/// Home's Care row (N1 U4): appears only while a cleaning or a part check is due.
+struct CareDueRow: View {
     @Environment(\.theme) private var theme
+    let text: String
 
     var body: some View {
-        TScreen(id: "stats", title: "Stats", subtitle: "Session history and charts arrive in M8.", showsNavBar: true) {
-            TCard {
-                TGauge(value: 0.6, label: "Dabs this week", valueText: "12", style: .bar)
-                TGauge(value: 0.87, label: "Best Rip Score", valueText: "87", style: .bar)
+        let p = theme.palette
+        TCard(padding: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: "sparkles")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(p.warning)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Care").font(theme.type.headline).foregroundStyle(p.textPrimary)
+                    Text(text).font(theme.type.callout).foregroundStyle(p.textSecondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(p.textSecondary)
+                    .accessibilityHidden(true)
             }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens Care")
     }
 }

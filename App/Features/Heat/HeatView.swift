@@ -54,7 +54,7 @@ struct HeatView: View {
                     HeatGraph(points: heat.livePoints.isEmpty ? (heat.lastFinished?.points ?? []) : heat.livePoints,
                               targetF: dev.phase.isRunning ? (heat.liveTargetF ?? dev.targetF) : heat.lastFinished?.targetTempF,
                               useCelsius: celsius, color: dev.activeProfile.color)
-                    DrawMeter(level: heat.drawLevel, puffs: heat.liveDrawCount)
+                    DrawMeter(level: heat.drawLevel, puffs: heat.liveDrawCount, noReading: model.device.drawReadingMissing)
                 }
             }
 

@@ -21,31 +21,7 @@ jobs:
         working-directory: Packages/TerpyKit
         run: swift test -v
 
-  # App build on macOS (10x minutes — keep it lean). Builds unsigned for the simulator.
-  app:
-    name: App build (macOS)
-    # Manual only for now (10x minutes). A push runs just the free `kit` job; dispatch this
-    # workflow to also build the app. Flip to run on push once the project.yml build is known-good.
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Write Config/Secrets.xcconfig from the PUFFCO_ACCESS_KEY secret (never printed)
-        env:
-          PUFFCO_ACCESS_KEY: ${{ secrets.PUFFCO_ACCESS_KEY }}
-        run: |
-          umask 077
-          K="$(printf '%s' "$PUFFCO_ACCESS_KEY" | tr -d '[:space:]')"
-          echo "PUFFCO_ACCESS_KEY_HEX = $K" > Config/Secrets.xcconfig
-          if [ -z "$K" ]; then echo "::warning::PUFFCO_ACCESS_KEY is not set; the app builds without an unlock key"; else echo "key: ${#K} hex chars"; fi
-      - name: Generate Xcode project
-        run: xcodegen generate
-      - name: Build
-        run: >
-          xcodebuild build
-          -project Terpy.xcodeproj
-          -scheme Terpy
-          -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO
+  # The macOS `App build` job was removed in v1.0.1 (N1 §2.5). Its two manual runs on 2026-11-13
+  # (43481022427, 43483589922) ended "cancelled" at ~15 min with no log, while `ipa.yml` compiles the
+  # same app (plus the widget extension) and was green on 860f1a0. One compile gate is enough at 10x
+  # minutes: dispatch `Unsigned IPA` to build the app. See docs/DECISIONS.md 2026-11-18.

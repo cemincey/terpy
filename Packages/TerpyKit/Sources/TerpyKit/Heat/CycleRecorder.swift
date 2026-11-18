@@ -139,6 +139,9 @@ public struct CycleRecorder: Sendable {
         public var maxPoints: Int = 1200
         /// A cycle that begins within this long after Terpy sent Start is Terpy's.
         public var terpyStartWindowS: Double = 8
+        /// After a link drop mid-cycle, a reconnect that finds the device still heating within
+        /// this long of the last sample resumes the same record (N1 B6).
+        public var resumeWindowS: Double = 45
         public init() {}
     }
 
@@ -165,6 +168,11 @@ public struct CycleRecorder: Sendable {
 
     public let config: Config
     private var current: InProgress?
+    /// The record of a cycle whose link dropped, waiting for a reconnect (N1 B6).
+    private var parked: InProgress?
+    private var parkedPuffs = PuffCounter()
+    /// True when the last `ingest` resumed a parked record instead of starting a new one.
+    public private(set) var resumedLastTick = false
     private var terpyStartAt: Double?
     private var sawNonHeating = false
     private var normalizer = DrawNormalizer()
@@ -198,12 +206,33 @@ public struct CycleRecorder: Sendable {
         terpyStartAt = nil
     }
 
+    /// A parked record is waiting for a reconnect.
+    public var hasParkedCycle: Bool { parked != nil }
+
     /// Ingest one tick. Returns the finished record when this tick ended a cycle.
     public mutating func ingest(_ s: TelemetrySample, events: [HeatEvent], context: CycleContext) -> RecordedCycle? {
         var finished: RecordedCycle?
+        resumedLastTick = false
+
+        // N1 B6: a parked record either resumes (device still heating, inside the window) or closes.
+        var resumeStart: Double?
+        if let p = parked {
+            let startedAt = events.lazy.compactMap { e -> Double? in if case .cycleStarted(let at) = e { at } else { nil } }.first
+            if let at = startedAt, at - p.lastT <= config.resumeWindowS, at >= p.lastT {
+                resumeStart = at
+            } else if startedAt != nil || (s.state.map { !$0.isHeating } ?? false) || s.time - p.lastT > config.resumeWindowS {
+                finished = closeParked()
+            }
+        }
 
         for e in events {
             switch e {
+            case .cycleStarted(let at) where resumeStart == at && parked != nil:
+                current = parked
+                puffs = parkedPuffs
+                parked = nil
+                terpyStartAt = nil
+                resumedLastTick = true
             case .cycleStarted(let at):
                 if current != nil { finished = finish(endT: s.time, reason: .linkLost) }
                 let source: RecordedCycle.Source
@@ -260,10 +289,39 @@ public struct CycleRecorder: Sendable {
         return finished
     }
 
-    /// The link dropped (or the source changed) mid-cycle: close the record at the last sample.
+    /// The link dropped mid-cycle: park the record so a quick reconnect can resume it (N1 B6).
+    /// Call `closeParked()` if no reconnect comes within `resumeWindowS`.
+    public mutating func suspend() {
+        guard let c = current else { return }
+        if parked != nil { _ = closeParked() }
+        parked = c
+        parkedPuffs = puffs
+        current = nil
+    }
+
+    /// Close a parked record as `linkLost` at its last sample (nil when nothing is parked).
+    public mutating func closeParked() -> RecordedCycle? {
+        guard let p = parked else { return nil }
+        let live = current
+        let livePuffs = puffs
+        current = p
+        puffs = parkedPuffs
+        parked = nil
+        let r = finish(endT: p.lastT, reason: .linkLost)
+        current = live
+        puffs = livePuffs
+        return r
+    }
+
+    /// Close the running record at its last sample (`linkLost`). A parked record stays parked.
     public mutating func abandon() -> RecordedCycle? {
         guard let c = current else { return nil }
         return finish(endT: c.lastT, reason: .linkLost)
+    }
+
+    /// The source changed: close everything that is open, parked first.
+    public mutating func abandonAll() -> [RecordedCycle] {
+        [closeParked(), abandon()].compactMap { $0 }
     }
 
     private mutating func finish(endT: Double, reason: RecordedCycle.EndReason?, peakC: Double? = nil) -> RecordedCycle? {

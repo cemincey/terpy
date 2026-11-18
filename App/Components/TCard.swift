@@ -117,17 +117,4 @@ extension View {
     }
 }
 
-/// Theme-flavoured haptics (subtle by default; settings wire the off/subtle/full switch later).
-@MainActor
-enum Haptics {
-    static func tick(_ theme: Theme) {
-        let style: UIImpactFeedbackGenerator.FeedbackStyle = switch theme.haptic {
-        case .soft: .soft
-        case .physical: .rigid
-        case .snappy: .medium
-        }
-        UIImpactFeedbackGenerator(style: style).impactOccurred(intensity: 0.7)
-    }
 
-    static func selection() { UISelectionFeedbackGenerator().selectionChanged() }
-}

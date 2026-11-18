@@ -206,11 +206,11 @@ final class SlotSyncFlow {
         await device.reloadSlots()
         await loadSlots()
         if let failText {
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            Haptics.notify(.error)
             device.log.connectionEvent("slot write failed: \(failText)")
             stage = .failed(failText)
         } else {
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Haptics.notify(.success)
             device.log.connectionEvent("slot write verified (\(written) slot\(written == 1 ? "" : "s"))")
             stage = .succeeded(written == 1 ? "Written and verified." : "\(written) slots written and verified.")
         }

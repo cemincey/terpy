@@ -279,6 +279,47 @@ Open the **Lights** tab.
 108. **Start-flavor sheet follows the slot.** With the Proxy connected and idle, run **Start a flavor** for a slot other than the active one. The sheet's text names that slot's profile and temperature within ~2 s of connecting (the chip row highlights it). Start a cycle from Home, then run the shortcut: the sheet opens but the slot does **not** change mid-cycle and Start is disabled until the cycle ends.
 109. **Home dial rings.** Idle: the thick ring is empty (a tiny dot at most) and the thin outer ring is all grey with a small grey dot at the 1 o'clock-ish quarter mark. Both rings start and stop on the same two angles (lower left, lower right). Start a cycle: the thick heat ring grows smoothly with the temperature and a glowing head at its end pulses; the thin ring fills through Preheat (first quarter), the dot lights at Ready, then it fills with time through Active; in Cooldown it is full and dim while the thick ring shrinks as the heater cools. Boost / Stop: no jumps. Turn Reduce Motion on: the head stops pulsing but the rings still move. Check all three themes.
 
+## Phase 12 — v1.0.1 stability (N1, 2026-11-18)
+
+110. **Draw meter on the Heat tab.** Start a cycle; once Ready, take three normal pulls.
+     → The meter moves with each pull and the puff count rises. If the sensor gives nothing for 2 s it shows **No draw reading** (icon + text), never a frozen empty bar. *If not:* screenshot + step 111.
+111. **Sensor check.** Settings → Advanced → Diagnostics → Sensor check. Take a pull with the device idle, then during a cycle.
+     → Raw hex and Decoded change during the pull; Format shows `float32` or `int32 ÷ 4096`; updates / s > 0; the normalizer level rises. Screenshot during a pull (this settles Q6 and §2.1 A vs B).
+112. **Sensor check → Watch led/dif.** Turn it on, take a pull, turn it off.
+     → Pushes count up and decode, or the screen says the device refused. Screenshot either way.
+113. **Rip Meter.** 1v1 → one Quick round.
+     → The Rip Meter moves with your pull, or says **No draw reading**. The result's unlock rows show plain text (no `persona.` slugs, no hex).
+114. **Bluetooth off mid-link.** Connected and idle: Control Center → Bluetooth off.
+     → Home shows the Bluetooth problem at once (S8); Bluetooth on → reconnects by itself.
+115. **Reconnect ×5.** Settings → Device → Reconnect, five times in a row, waiting for Connected each time. Then Start and Stop one cycle.
+     → Each reconnect reaches Connected; Start and Stop answer straight away; no "Start refused" while heating; Diagnostics shows no burst of timeouts (S1/S2).
+116. **Drop during unlock.** Tap Reconnect and immediately walk out of range (or cover the device) for ~15 s, then come back.
+     → Terpy keeps retrying and reconnects; it never says "legacy firmware" (S3).
+117. **Mid-cycle reconnect = one record.** Start a cycle, then force a drop (walk away until Reconnecting) and come back while it still heats.
+     → The cycle carries on; Stats shows **one** record for it (B6). Stop it.
+118. **Stop while reconnecting.** During step 117's countdown, tap Stop.
+     → Banner "Reconnecting — Stop is queued"; when the link returns the device stops (S6). If it was already stopped, nothing happens.
+119. **Select then Start.** Tap another quick preset and hold Start at once. Also: Shortcuts → "Start a flavor in Terpy" (slot 2) → confirm.
+     → The device heats the slot you picked; the confirmation says "Switching…" and holds Start until the switch lands (S5).
+120. **Failed Stop stays one cycle.** Hard to force: if a Stop ever shows "Stop didn't reach the device", press the device button. Stats should show one cycle, and no ramp re-starts on it (S4).
+121. **Care reminder once.** With a cleaning due (Care → set the rule to 1 dab, run one counted cycle), background and reopen Terpy three times.
+     → One "Time to clean" notification, not one per open (B2). Log a clean: no more. Remove a tracked part with a pending reminder: its notification never arrives (B3).
+122. **Restore originals interlock.** Right after connecting (before the first temperature shows), Settings → Device → Restore original profiles.
+     → Refused with "chamber temperature unknown" until a reading arrives; after it, the restore runs and Terpy stays connected (no reconnect) (S7/S2).
+123. **Bot's Rules on two slots.** Load Bot's Rules on slot 1, switch to slot 2, load again, then restore each.
+     → Each slot gets its own original values back (B1).
+124. **Backup round-trip.** Data & privacy → Back up now; Restore from that file.
+     → Faceoff rating and trophies match before/after without a restart; the next match doesn't revert them (B9). Restore originals afterwards still writes complete colours (B10).
+125. **Kill mid-cycle.** Start a cycle with a Heat Live Activity showing; swipe Terpy away; wait for the cycle to end on the device; reopen Terpy.
+     → The Lock Screen activity is gone within ~45 s of reopening (B11). Same for a kill mid-faceoff (ended at launch).
+126. **Demo cycles stay out of widgets.** Turn Demo on, run a Demo cycle, turn Demo off.
+     → The Home Screen widget's Today and Last session show only real cycles (B12).
+127. **Haptics Off.** Settings → Units & feel → Haptics Off; tap tabs, chips, the dial, Lights colours, a ramp keyframe, a care task.
+     → No vibration anywhere (U3).
+128. **Home entries.** Tap the Stats strip → real Stats. With a cleaning or part due, a **Care** row shows on Home and opens Care (U1/U4). The strip labels read "Dabs today", "Best Rip Score", "Faceoffs W–L" (U2).
+129. **Lights disconnected.** Forget nothing; just let the device sleep until Terpy shows not connected, open Lights.
+     → Retry now / Use Demo mode buttons are there; after a failed write, "Try again" clears the error (U5).
+
 ## Wrap-up (optional, destructive, do last)
 
 103. **Reset app data.** Data & privacy → Reset → type RESET.
@@ -297,6 +338,7 @@ Open the **Lights** tab.
 - [ ] Step 55: calibration resting level + span; one round breakdown screenshot (step 59)
 - [ ] Step 69: list of device-setting rows shown
 - [ ] Step 98–99: battery numbers
+- [ ] Steps 111–112: Sensor check screenshots during a pull (read and watch)
 - [ ] The pass/fail table below
 
 ## Pass/fail table
@@ -316,4 +358,5 @@ Open the **Lights** tab.
 | 100–102 Accessibility | | |
 | 103–104 Wrap-up | | |
 | 105–109 Ramp presets / calibration / sliders / start-flavor / dial rings | | |
+| 110–129 v1.0.1 stability (draw, reconnect, stop, care, backup, haptics) | | |
 | Failed step numbers | | |

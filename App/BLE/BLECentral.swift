@@ -32,6 +32,9 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable 
     private var transports: [UUID: CoreBluetoothTransport] = [:]
     private var peripherals: [UUID: CBPeripheral] = [:]
     private var awaitingConnect: Set<UUID> = []
+    /// Pending connects asked for while the old link was still `.disconnecting` (N1 B4): armed
+    /// from `didDisconnect`, because `connect` on a disconnecting peripheral arms nothing.
+    private var connectAfterDisconnect: Set<UUID> = []
 
     /// Creating the manager is what shows the Bluetooth permission prompt, so this happens only
     /// when the owner continues past the Bluetooth onboarding step or a device is already claimed.
@@ -87,7 +90,11 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable 
             guard let p = peripherals[id] ?? manager.retrievePeripherals(withIdentifiers: [id]).first else { return }
             peripherals[id] = p
             if transports[id] == nil { transports[id] = CoreBluetoothTransport(peripheral: p, central: self) }
-            if p.state == .disconnected { manager.connect(p, options: nil) }
+            switch p.state {
+            case .disconnected: manager.connect(p, options: nil)
+            case .disconnecting: connectAfterDisconnect.insert(id)
+            default: break
+            }
         }
     }
 
@@ -97,10 +104,16 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable 
         manager.cancelPeripheralConnection(p)
     }
 
+    /// Forget / Demo switch: no pending connect may survive the cancel.
+    private func cancelAll(_ p: CBPeripheral) {
+        connectAfterDisconnect.remove(p.identifier)
+        cancel(p)
+    }
+
     /// Cancels any link or pending connect to `id` (forget / Demo switch).
     func cancel(id: UUID) {
         BLEQueue.queue.async { [self] in
-            if let p = peripherals[id] { cancel(p) }
+            if let p = peripherals[id] { cancelAll(p) }
         }
     }
 
@@ -109,7 +122,23 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable 
     // MARK: CBCentralManagerDelegate (BLEQueue)
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        if central.state != .poweredOn {
+            // Power off / reset / unauthorized: CoreBluetooth sends no didDisconnect for the links it
+            // just dropped, so close every transport now (N1 S8) — sessions see the link go down at once.
+            awaitingConnect.removeAll()
+            for t in transports.values { t.centralDidDisconnect(nil, reason: "Bluetooth \(Self.describe(central.state))") }
+        }
         sink.state(central.state)
+    }
+
+    static func describe(_ s: CBManagerState) -> String {
+        switch s {
+        case .poweredOff: "turned off"
+        case .resetting: "resetting"
+        case .unauthorized: "not allowed"
+        case .unsupported: "unsupported"
+        default: "unavailable"
+        }
     }
 
     func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
@@ -152,5 +181,8 @@ final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Sendable 
         }
         transports[id]?.centralDidDisconnect(error)
         sink.disconnected(id, error?.localizedDescription)
+        if connectAfterDisconnect.remove(id) != nil, manager.state == .poweredOn {
+            manager.connect(peripheral, options: nil)   // the pending connect asked for while disconnecting
+        }
     }
 }

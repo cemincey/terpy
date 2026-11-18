@@ -45,9 +45,12 @@ final class BackgroundCycleLog {
 
     var last: CycleRecord? { records.last { $0.counted } }
 
-    func todayCount(now: Date = Date()) -> Int {
+    /// N1 B12: the widgets show real cycles only, or Demo cycles only while Demo mode is on.
+    func last(demo: Bool) -> CycleRecord? { records.last { $0.counted && $0.demo == demo } }
+
+    func todayCount(now: Date = Date(), demo: Bool = false) -> Int {
         let cal = Calendar.current
-        return records.filter { $0.counted && cal.isDate($0.endedAt, inSameDayAs: now) }.count
+        return records.filter { $0.counted && $0.demo == demo && cal.isDate($0.endedAt, inSameDayAs: now) }.count
     }
 
     /// One finished cycle from `HeatStore` (already saved to history). Returns the log row.

@@ -50,6 +50,14 @@ final class DeviceStore {
     /// Published for Faceoffs (M10) so a live round needs no extra BLE reads. Not observed (5 Hz churn).
     @ObservationIgnored private(set) var latestDrawRaw: Double?
     @ObservationIgnored private(set) var latestDrawAt: Date?
+    /// True while a cycle runs and the draw sensor has given no value for more than 2 s (N1 §2.1):
+    /// both meters show "No draw reading" instead of an empty bar. Changes rarely, so it's observed.
+    private(set) var drawReadingMissing = false
+    /// Sensor check (N1 §2.1 candidate B): an optional WATCH on `led/dif` while that screen is open,
+    /// to compare pushed values with direct reads. Diagnostics only; the meters still use reads.
+    @ObservationIgnored var drawWatchHandle: UInt16?
+    @ObservationIgnored private(set) var drawWatchLast: (bytes: [UInt8], at: Date)?
+    @ObservationIgnored private(set) var drawWatchCount = 0
     var faceoffWins = 0
     var faceoffLosses = 0
 
@@ -81,6 +89,19 @@ final class DeviceStore {
     private var stateWatchHandle: UInt16?
     private var stateWatchWanted = false
     private var stopInFlight = false
+    /// The disconnect of the previous session; the next connect waits for it (N1 S2).
+    private var teardownTask: Task<Void, Never>?
+    /// A slot select still being written; Start waits for it (N1 S5).
+    private var pendingSelect: Task<Void, Never>?
+    /// Slot selects not yet written. The Start confirmation waits (and says so) while this is > 0.
+    private(set) var selectsPending = 0
+    /// Bumped by every Stop tap: a Start still waiting for a slot select is dropped if Stop came
+    /// first (review of N1 S5 — heat must never begin after the owner pressed Stop).
+    private var startToken = 0
+    /// Stop tapped while there was no session (reconnect backoff): sent as soon as the link is back,
+    /// if the device is still heating within `queuedStopWindowS` (N1 S6).
+    private var queuedStopAt: Date?
+    static let queuedStopWindowS: TimeInterval = 60
     // Poll-loop bookkeeping (shared by the timed loop and background watch wake-ups).
     private var tickInFlight = false
     private var tickIndex = 0
@@ -105,6 +126,7 @@ final class DeviceStore {
         connections.onUnsolicitedConnect = { [weak self] id in self?.deviceCameBack(id) }
         connections.onDisconnect = { [weak self] id, reason in self?.linkDropped(id, reason: reason) }
         connections.onBluetoothReady = { [weak self] in self?.bluetoothReady() }
+        connections.onBluetoothLost = { [weak self] in self?.bluetoothLost() }
     }
 
     var hasAccessKey: Bool { key != nil }
@@ -276,6 +298,19 @@ final class DeviceStore {
         }
     }
 
+    /// Bluetooth turned off / reset: the link is gone now, not after five poll timeouts (N1 S8).
+    private func bluetoothLost() {
+        guard case .device = source else { return }
+        switch link {
+        case .none, .keyMissing: return
+        default: break
+        }
+        log.connectionEvent("Bluetooth went away: link down")
+        reconnectTask?.cancel()
+        tearDownSession()
+        link = .failed(connections.bluetooth.problem ?? "Bluetooth is unavailable. Terpy reconnects when it's back.")
+    }
+
     private func deviceCameBack(_ id: UUID) {
         guard source == .device(id), !link.isConnected else { return }
         log.connectionEvent("device came back (pending connect / restore)")
@@ -316,18 +351,23 @@ final class DeviceStore {
         self.session = session
         link = .connecting
         log.connectionEvent(deviceID == nil ? "connecting to Demo device" : "connecting to \(deviceID!.uuidString.prefix(8))…")
+        let previous = teardownTask
         runTask = Task { [weak self] in
+            // N1 S2: the old session's disconnect finishes before this connect begins.
+            await previous?.value
             await self?.run(session: session, key: key, deviceID: deviceID, transport: transport, gen: gen)
         }
     }
 
     private func run(session: DeviceSession, key: AccessKey, deviceID: UUID?, transport: PuffcoTransport, gen: Int) async {
+        guard gen == generation, !Task.isCancelled else { return }
         do {
             // §6.9 ladder inside `start`: GATT connect (3 tries) → discover → version read → subscribe
             // → SEED/UNLOCK → state (silent-state retry) → LIMITS.
             link = .connecting
             _ = try await session.start(key: key)
             guard gen == generation else { return }
+            await sendQueuedStop(session)   // N1 S6: first thing once unlocked
             heat.linkStarted()
             startWatchDrain(session, gen: gen, transport: transport)
             link = .readingDevice
@@ -344,6 +384,9 @@ final class DeviceStore {
             backoff.reset()
             link = .connected
             log.connectionEvent("connected")
+            await sendQueuedStop(session)   // a Stop tapped while device info was being read
+            // N1 B5: a reconnect while backgrounded re-arms the background state watch.
+            if Self.backgroundStateWatch, !foreground, case .device = source { setStateWatch(armed: true) }
             await pollLoop(session, gen: gen, transport: transport)
         } catch {
             guard gen == generation else { return }
@@ -378,6 +421,8 @@ final class DeviceStore {
             let hp = await session.machine.phase
             dashboard.apply(sample, phase: hp, events: events)
             if let raw = sample.draw { latestDrawRaw = raw; latestDrawAt = Date() }
+            let missing = dashboard.phase.isRunning && Date().timeIntervalSince(latestDrawAt ?? .distantPast) > 2
+            if missing != drawReadingMissing { drawReadingMissing = missing }
             heat.ingest(sample, events: events, dashboard: dashboard,
                         context: CycleContext(profile: profileSnapshot, now: Date(),
                                               batteryPct: dashboard.batteryPct, isDemo: isDemo),
@@ -407,8 +452,13 @@ final class DeviceStore {
     private func startWatchDrain(_ session: DeviceSession, gen: Int, transport: PuffcoTransport) {
         watchTask?.cancel()
         watchTask = Task { [weak self] in
-            for await _ in session.watchUpdates {
+            for await update in session.watchUpdates {
                 guard let self, gen == self.generation else { return }
+                if update.path == Paths.drawSensor {
+                    self.drawWatchLast = (update.value, Date())
+                    self.drawWatchCount += 1
+                    continue
+                }
                 if !self.foreground { _ = await self.pollTick(session, gen: gen, transport: transport) }
             }
         }
@@ -441,6 +491,9 @@ final class DeviceStore {
 
     private func handleFailure(_ error: Error, session: DeviceSession, gen: Int) async {
         let terpy = error as? TerpyError
+        // N1 S2: a stale session (a newer connect already started) must not touch the peripheral.
+        guard gen == generation else { return }
+        let unsupported = await session.discoveredUnsupported
         await session.disconnect()
         guard gen == generation else { return }
         heat.linkEnded()
@@ -455,7 +508,9 @@ final class DeviceStore {
             link = .failed("The device refused Terpy's unlock key. Make sure this build has the current key, then tap Retry.")
             return
         }
-        if case .notSupported = terpy {
+        // N1 S3: only a completed discovery without the Lorax service is "unsupported"; a
+        // characteristic that vanished because the link dropped is a reconnect like any other.
+        if case .notSupported = terpy, unsupported {
             link = .failed("This device doesn't speak the modern Puffco protocol (legacy firmware?). Terpy supports the Proxy.")
             return
         }
@@ -546,9 +601,18 @@ final class DeviceStore {
         watchTask?.cancel()
         watchTask = nil
         stateWatchHandle = nil
+        drawWatchHandle = nil
+        drawWatchLast = nil
         stopInFlight = false
+        pendingSelect = nil
+        selectsPending = 0
+        drawReadingMissing = false
         heat.linkEnded()
-        if let s = session { Task { await s.disconnect() } }
+        if let s = session {
+            // Awaited by the next `start` (N1 S2), chained so teardowns never overlap.
+            let previous = teardownTask
+            teardownTask = Task { await previous?.value; await s.disconnect() }
+        }
         session = nil
         dashboard = DashboardState()
     }
@@ -557,7 +621,9 @@ final class DeviceStore {
         reconnectTask?.cancel()
         reconnectTask = nil
         pendingTempWrite?.cancel()
+        queuedStopAt = nil
         tearDownSession()
+        heat.sourceChanged()   // a parked cycle record belongs to the old source: close it
         if case .device(let id) = source { connections.cancelLink(id) }
         simTask?.cancel()
         simTask = nil
@@ -580,9 +646,24 @@ final class DeviceStore {
         actionError = nil
         guard frozen == nil, let session, link.isConnected else { return }
         heat.willStart(at: session.now)
+        let select = pendingSelect
+        startToken += 1
+        let token = startToken
         Task {
-            do { try await session.startHeatCycle(UserHeatRequest(.tap)) }
-            catch { heat.startRefused((error as? TerpyError)?.userMessage ?? error.localizedDescription) }
+            // N1 S5: a slot select tapped just before Start lands first; then show what really heats.
+            await select?.value
+            // While we waited: Stop pressed, link changed or dropped → no Start, ever.
+            guard token == startToken, self.session === session, link.isConnected else {
+                heat.startRefused("Start was cancelled (Stop was pressed or the link changed).")
+                return
+            }
+            do {
+                if let slot = try await session.startHeatCycle(UserHeatRequest(.tap)), slot != activeProfileID {
+                    activeProfileID = slot
+                }
+            } catch {
+                heat.startRefused((error as? TerpyError)?.userMessage ?? error.localizedDescription)
+            }
         }
     }
 
@@ -590,7 +671,19 @@ final class DeviceStore {
     /// The session sends the 3× burst behind a 2.5 s guard; repeated taps during a burst are ignored.
     func stopHeat() {
         actionError = nil
-        guard frozen == nil, let session, !stopInFlight else { return }
+        startToken += 1   // cancels a Start still waiting for a slot select
+        guard frozen == nil, !stopInFlight else { return }
+        guard let session else {
+            // N1 S6: Stop always answers. No session (reconnect backoff): queue it for the reconnect.
+            guard case .device = source else { return }
+            queuedStopAt = Date()
+            heat.stopQueued()
+            log.connectionEvent("stop queued for the reconnect")
+            return
+        }
+        // Connecting / unlocking: also queue it, so it's resent once the link is up (a Stop the
+        // device never got is sent again; a second Stop to a stopped device does nothing).
+        if !link.isConnected, case .device = source { queuedStopAt = Date() }
         stopInFlight = true
         heat.willStop(at: session.now)
         Task {
@@ -601,6 +694,22 @@ final class DeviceStore {
                 heat.stopFailed()
             }
         }
+    }
+
+    /// A Stop tapped while the link was down: send it now if the device is still heating and the
+    /// tap was recent. Stop is always safe to send; it never starts anything.
+    private func sendQueuedStop(_ session: DeviceSession) async {
+        guard let at = queuedStopAt else { return }
+        queuedStopAt = nil
+        guard Date().timeIntervalSince(at) <= Self.queuedStopWindowS else { return }
+        guard let state = try? await session.readState(), state.isHeating else {
+            log.connectionEvent("queued stop not needed: device isn't heating")
+            return
+        }
+        log.connectionEvent("sending the queued stop")
+        heat.willStop(at: session.now)
+        let outcome = (try? await session.stopHeatCycle()) ?? .failedPressDeviceButton
+        if case .failedPressDeviceButton = outcome { heat.stopFailed() }
     }
 
     /// Boost: only while heating and only up to the warn limit (§6.9); the session re-checks on send.
@@ -658,7 +767,12 @@ final class DeviceStore {
         guard let session, link.isConnected else { return }
         let previous = activeProfileID
         activeProfileID = id   // optimistic; reverted if refused
-        Task {
+        let before = pendingSelect
+        selectsPending += 1
+        let gen = generation
+        pendingSelect = Task {
+            defer { if gen == generation { selectsPending = max(0, selectsPending - 1) } }
+            await before?.value
             do { try await session.selectProfile(id) }
             catch {
                 activeProfileID = previous

@@ -56,6 +56,11 @@ final class RampStore {
     @ObservationIgnored private var starting = false
     @ObservationIgnored private var pendingEnd: RecordedCycle.EndReason?
     @ObservationIgnored private var token: UUID?
+    /// The tick in flight; Stop ramp waits for it before clearing (N1 B8).
+    @ObservationIgnored private var stepTask: Task<Void, Never>?
+    /// The session the ramp was armed on. A reconnect (even one that resumes the cycle record,
+    /// N1 B6) ends the ramp as "interrupted"; the device finishes its base cycle.
+    @ObservationIgnored private var rampSession: ObjectIdentifier?
 
     private static let enabledKey = "terpy.ramp.enabled"
     private static func memoryKey(_ device: String) -> String { "terpy.ramp.memory." + device }
@@ -96,12 +101,19 @@ final class RampStore {
         starting = true
         runID += 1
         let id = runID
+        let cycleStartedAt = device.heat.cycle?.startedAt
         Task { [weak self] in
             // The cycle's own starting target, read once before the first write (base for offsets).
             let baseC = try? await session.readTargetC()
+            let stopping = await session.stopRequested
             guard let self else { return }
             self.starting = false
-            guard id == self.runID, self.device.phase.isRunning else { return }
+            // N1 B7: re-check after the await — still the same session, still heating (cooldown
+            // counts as "running" for the dial but not here), still the cycle that started. N1 S4:
+            // never arm on a cycle the owner has asked to stop.
+            guard id == self.runID, !stopping, self.device.session === session,
+                  self.device.dashboard.operatingState?.isHeating ?? false,
+                  self.device.heat.cycle?.startedAt == cycleStartedAt else { return }
             let memory = self.loadMemory(key)
             var config = RampEngineConfig()
             config.deviceBoostDeltaF = self.device.heat.boostDeltaF
@@ -109,6 +121,7 @@ final class RampStore {
                                           sessionTargetF: baseC.map(Temperature.cToF),
                                           limits: self.profiles.limits, config: config, memory: memory)
             self.deviceKey = key
+            self.rampSession = ObjectIdentifier(session)
             self.startedAt = Date()
             self.pendingEnd = nil
             self.active = ActiveRamp(profileID: profile.id, profileName: profile.name, curve: ramp,
@@ -119,14 +132,22 @@ final class RampStore {
 
     private func step() {
         guard let d = driver, !inFlight, let session = device.session else { return }
+        if rampSession != ObjectIdentifier(session) { end(.linkLost); return }
         inFlight = true
         let id = runID
         let dash = device.dashboard
         let heating = (dash.operatingState?.isHeating ?? false) || dash.phase == .preheat || dash.phase == .active || dash.phase == .ready
         let preheating = dash.phase == .preheat
         let sink = makeSink(session)
-        Task { [weak self] in
+        stepTask = Task { [weak self] in
             var dd = d
+            // N1 S4: the owner pressed Stop — no more target writes on this cycle.
+            if await session.stopRequested {
+                guard let self, id == self.runID else { return }
+                self.inFlight = false
+                if let r = self.pendingEnd { self.end(r) }
+                return
+            }
             await dd.tick(heating: heating, preheating: preheating, elapsedS: dash.elapsedS, totalS: dash.totalS,
                           nowS: session.now, sink: sink)
             guard let self, id == self.runID else { return }
@@ -167,15 +188,27 @@ final class RampStore {
     }
 
     /// Owner tapped "Stop ramp": the session continues on the device's own target.
+    /// N1 B8: waits for a tick in flight (its write lands first), then always clears the boost
+    /// offset and reads it back, so `/p/app/tmpo` can't stay on for the rest of the cycle.
     func cancel() {
         guard let d = driver, let session = device.session else { return }
-        runID += 1   // drop any tick in flight
+        runID += 1   // drop any tick in flight's result
         let id = runID
         inFlight = true
+        let prior = stepTask
         let sink = makeSink(session)
+        let log = device.log
         Task { [weak self] in
+            await prior?.value
             var dd = d
             await dd.cancel(atS: session.now, sink: sink)
+            if d.mode == .boostOffset || dd.mode == .boostOffset {
+                for attempt in 1...2 {
+                    try? await sink.writeBoostOffset(0)
+                    if let back = await sink.readBoostOffsetF(), abs(back) < 0.5 { break }
+                    log.connectionEvent("ramp stop: boost offset still set after clear (attempt \(attempt))")
+                }
+            }
             guard let self, id == self.runID else { return }
             self.inFlight = false
             self.driver = dd

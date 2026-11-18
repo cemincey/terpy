@@ -234,16 +234,17 @@ final class BackgroundServices: TerpyIntentHandler {
         if !available { status = "No device" }
         else if d.link.isConnected { status = d.phase == .idle ? "Connected" : d.phase.label }
         else { status = d.link.label }
-        let last = lastCycle.map {
+        let shown = recorder.last(demo: d.isDemo)   // N1 B12: no Demo cycles in the real widgets
+        let last = shown.map {
             WidgetSnapshot.LastSession(endedAt: $0.endedAt, profileName: $0.profileName, colorHex: $0.colorHex,
                                        peakF: $0.peakF, durationS: $0.durationS, ripScore: $0.ripScore)
         }
-        let rip = lastCycle?.ripScore ?? (d.isDemo && d.bestRipScore > 0 ? d.bestRipScore : nil)
+        let rip = shown?.ripScore ?? (d.isDemo && d.bestRipScore > 0 ? d.bestRipScore : nil)
         return WidgetSnapshot(updatedAt: now, deviceName: d.deviceName, isDemo: d.isDemo,
                               connected: d.link.isConnected, statusText: status, phase: d.phase.rawValue,
                               batteryPct: lastBatteryPct, charging: d.isCharging, lastSession: last,
                               lastRipScore: rip, rankName: nil, rating: nil,
-                              todayCycles: recorder.todayCount(now: now))
+                              todayCycles: recorder.todayCount(now: now, demo: d.isDemo))
     }
 
     // MARK: App lifecycle

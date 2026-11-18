@@ -18,6 +18,11 @@ struct DiagnosticsView: View {
         let p = theme.palette
         TScreen(id: "diagnostics", title: "Diagnostics", subtitle: "Bluetooth link and frame log", showsNavBar: true) {
             TCard {
+                SettingsLinkRow(title: "Sensor check", detail: "Live draw-sensor bytes, decoded value, rate",
+                                systemImage: "sensor.fill", accessibilityID: "diagnostics.sensorCheck") { SensorCheckView() }
+            }
+
+            TCard {
                 ForEach(header, id: \.self) { line in
                     Text(line)
                         .font(.system(.caption, design: .monospaced))

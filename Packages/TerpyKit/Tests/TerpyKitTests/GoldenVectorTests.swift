@@ -120,8 +120,9 @@ final class GoldenVectorTests: XCTestCase {
         XCTAssertEqual(ValueCodec.dual(LE.f32(1.0), scale: 4096, plausible: -0.5...8), Decoded(value: 1, format: .f32))
         XCTAssertEqual(ValueCodec.dual(LE.i32(10_000), scale: 1e4, plausible: 0.05...5), Decoded(value: 1, format: .i32Scaled))
         XCTAssertEqual(ValueCodec.dual(LE.i32(0), scale: 10, plausible: 0...60), Decoded(value: 0, format: .i32Scaled))
-        // i32 4096/4096 = 1.0 and its float bits (≈5.7e-42) are both "plausible" → ambiguous → nil
-        XCTAssertNil(ValueCodec.dual(LE.i32(4096), scale: 4096, plausible: -0.5...8))
+        // i32 4096/4096 = 1.0; its float bits (≈5.7e-42) are a denormal, not a real reading (N1 §2.1 A).
+        // Before v1.0.1 this was "ambiguous" → nil, so integer-encoded draw values never decoded.
+        XCTAssertEqual(ValueCodec.dual(LE.i32(4096), scale: 4096, plausible: -0.5...8), Decoded(value: 1, format: .i32Scaled))
         XCTAssertNil(ValueCodec.dual([1, 2], scale: 10, plausible: 0...1))
     }
 

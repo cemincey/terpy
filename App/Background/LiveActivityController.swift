@@ -23,6 +23,13 @@ final class LiveActivityController {
     private(set) var faceoffID: String?
 
     private var lastPushed: State?
+    /// A Heat Cycle activity adopted at launch is kept only if the device turns out to still be
+    /// heating; otherwise it's an orphan from a kill mid-cycle and is ended (N1 B11).
+    private var adoptedHeatAt: Date?
+    /// Connected and idle since… (a reconnect reports idle before its first poll, so one idle
+    /// sample isn't proof; a steady 5 s of it is).
+    private var adoptedIdleSince: Date?
+    static let adoptGraceS: TimeInterval = 45
     private var lastPushAt = Date.distantPast
     private let log: @MainActor (String) -> Void
     private let defaults: UserDefaults
@@ -52,12 +59,18 @@ final class LiveActivityController {
     private func adoptExisting() {
         for a in Activity<TerpyActivityAttributes>.activities where a.activityState == .active || a.activityState == .stale {
             switch a.attributes.kind {
-            case .heatCycle where heatID == nil: heatID = a.id
+            case .heatCycle where heatID == nil: heatID = a.id; adoptedHeatAt = Date()
             case .session where sessionID == nil: sessionID = a.id
             default: Self.end(id: a.id, state: nil, after: 0)   // duplicate: tidy up
             }
         }
-        faceoffID = Activity<FaceoffActivityAttributes>.activities.first { $0.activityState == .active }?.id
+        // N1 B11: a match never survives a relaunch (matches live in memory), so any Faceoff
+        // activity found at launch is an orphan from a kill mid-match.
+        for a in Activity<FaceoffActivityAttributes>.activities where a.activityState == .active || a.activityState == .stale {
+            Self.endFaceoff(id: a.id, state: nil, immediately: true)
+            log("live activity: ended an orphaned faceoff activity")
+        }
+        faceoffID = nil
         if heatID != nil || sessionID != nil { log("live activity: re-attached (heat \(heatID != nil), session \(sessionID != nil))") }
     }
 
@@ -85,6 +98,26 @@ final class LiveActivityController {
             // Demo off with no device, or the device was forgotten: nothing to show.
             endAll(reason: "no device source")
             return
+        }
+
+        // N1 B11: an adopted Heat Cycle activity stays only if a cycle is really running.
+        if let at = adoptedHeatAt {
+            let idleFor: TimeInterval
+            if state.connected, !state.isRunning {
+                if adoptedIdleSince == nil { adoptedIdleSince = Date() }
+                idleFor = Date().timeIntervalSince(adoptedIdleSince ?? Date())
+            } else {
+                adoptedIdleSince = nil
+                idleFor = 0
+            }
+            if state.connected, state.isRunning {
+                adoptedHeatAt = nil
+            } else if idleFor >= 5 || Date().timeIntervalSince(at) > Self.adoptGraceS, let id = heatID {
+                Self.end(id: id, state: state, after: 0)
+                heatID = nil
+                adoptedHeatAt = nil; adoptedIdleSince = nil
+                log("live activity: ended an orphaned heat cycle activity (no cycle running)")
+            }
         }
 
         // Session activity: start in the foreground when wanted and connected.
@@ -204,11 +237,12 @@ final class LiveActivityController {
         Self.endFaceoff(id: id, state: state)
     }
 
-    nonisolated private static func endFaceoff(id: String, state: FaceoffActivityAttributes.ContentState?) {
+    nonisolated private static func endFaceoff(id: String, state: FaceoffActivityAttributes.ContentState?,
+                                               immediately: Bool = false) {
         Task.detached {
             guard let a = Activity<FaceoffActivityAttributes>.activities.first(where: { $0.id == id }) else { return }
             await a.end(state.map { ActivityContent(state: $0, staleDate: nil) },
-                        dismissalPolicy: .after(Date().addingTimeInterval(120)))
+                        dismissalPolicy: immediately ? .immediate : .after(Date().addingTimeInterval(120)))
         }
     }
 }

@@ -110,7 +110,8 @@ public struct SessionSlotIO: SlotIO {
 
     public func write(_ step: SlotWriteStep) async throws {
         guard (0..<Paths.slotCount).contains(step.slot) else { throw TerpyError.outOfRange("slot \(step.slot)") }
-        if let s = await session.machine.lastState, s.isHeating {
+        let machine = await session.machine
+        if let s = machine.lastDeviceState ?? machine.lastState, s.isHeating {
             throw TerpyError.interlock("stop the cycle before writing a profile slot")
         }
         let path = Paths.profile(step.slot, step.field.protocolField)

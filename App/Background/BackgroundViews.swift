@@ -96,7 +96,10 @@ struct PreheatConfirmOverlay: View {
                         .font(theme.type.title)
                         .foregroundStyle(p.textPrimary)
                     if d.isConnected {
-                        Text("\(d.deviceName) will preheat \(d.activeProfile.name) to \(d.activeProfile.tempF)°F.")
+                        // N1 S5: while a slot select is still being written, say so and hold Start,
+                        // so the card never shows one slot while the device heats another.
+                        Text(d.selectsPending > 0 ? "Switching \(d.deviceName) to \(d.activeProfile.name)…"
+                             : "\(d.deviceName) will preheat \(d.activeProfile.name) to \(d.activeProfile.tempF)°F.")
                             .font(theme.type.body)
                             .foregroundStyle(p.textSecondary)
                         ScrollView(.horizontal) {
@@ -114,7 +117,7 @@ struct PreheatConfirmOverlay: View {
                             TButton("Start heat", systemImage: "flame.fill", kind: .primary, fullWidth: true) {
                                 services.confirmPreheat()
                             }
-                            .disabled(d.phase.isRunning)
+                            .disabled(d.phase.isRunning || d.selectsPending > 0)
                             .accessibilityIdentifier("preheat.confirm")
                         }
                     } else {

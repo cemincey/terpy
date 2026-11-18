@@ -36,6 +36,8 @@ final class FaceoffStore {
         var hardPullWarnings = 0
         var linkNote: String?
         var cappedWindow = false
+        /// N1 §2.1: no draw value for more than 2 s while heating — the Rip Meter says so.
+        var drawMissing = false
     }
 
     struct MatchResult: Equatable {
@@ -99,8 +101,13 @@ final class FaceoffStore {
     // Bot's Rules
     /// The preset loaded on the device for this match (nil = the owner's own profile).
     private(set) var loaded: PresetLoad?
-    /// Kept after the match so the lobby can offer "Restore your profile".
-    private(set) var restoreAvailable: PresetLoad?
+    /// One restore record per slot Bot's Rules changed, holding that slot's own values from before
+    /// its first load (N1 B1). Kept after the match so the lobby can offer "Restore your profile".
+    private(set) var restoreRecords: [Int: PresetLoad] = [:]
+    /// The record to offer: the active slot's, else the lowest slot that has one.
+    var restoreAvailable: PresetLoad? {
+        restoreRecords[device.activeProfileID] ?? restoreRecords.keys.sorted().first.flatMap { restoreRecords[$0] }
+    }
     private(set) var presetBusy = false
     var presetError: String?
 
@@ -125,6 +132,7 @@ final class FaceoffStore {
     @ObservationIgnored private var countdownTask: Task<Void, Never>?
     @ObservationIgnored private var liveStart = Date()
     @ObservationIgnored private var lastRaw = 0.0
+    @ObservationIgnored private var lastDrawAt: Double?
     @ObservationIgnored private var disconnectedSince: Double?
 
     static let disconnectGraceSeconds = 15.0
@@ -144,6 +152,17 @@ final class FaceoffStore {
         var prefs = archive.load(FaceoffPrefs.self, .prefs) ?? FaceoffPrefs()
         if model.screenshotMode { prefs.disclaimerSeen = true }
         storedPrefs = prefs
+    }
+
+    /// Re-read rating, progress, peaks, Ghost and history from disk after a backup restore or an
+    /// app-data reset wrote the archive (N1 B9), so the next match can't overwrite the file with
+    /// stale in-memory state. Not during a match.
+    func reloadFromArchive() {
+        rating = archive.load(TerpRating.self, .rating) ?? TerpRating()
+        progress = archive.load(FaceoffProgress.self, .progress) ?? FaceoffProgress()
+        peaks = archive.load([Double].self, .peaks) ?? []
+        ghost = archive.load(GhostRecord.self, .ghost)
+        history = archive.load([FaceoffMatchSummary].self, .history) ?? []
     }
 
     // MARK: Resources
@@ -301,16 +320,20 @@ final class FaceoffStore {
         if let blocker = device.faceoffPresetBlocker { presetError = blocker; return }
         presetBusy = true
         presetError = nil
-        let previous: (String, Double, Double) = loaded.map { ($0.previousName, $0.previousTempF, $0.previousSeconds) }
-            ?? restoreAvailable.map { ($0.previousName, $0.previousTempF, $0.previousSeconds) }
+        // N1 B1: the "previous" values are this slot's own, captured at the moment of its first load.
+        // A later load on the same slot keeps that original; a load on another slot gets its own record.
+        let slotNow = device.activeProfileID
+        let previous: (String, Double, Double) = restoreRecords[slotNow].map { ($0.previousName, $0.previousTempF, $0.previousSeconds) }
             ?? (device.activeProfile.name, Double(device.activeProfile.tempF), Double(device.activeProfile.seconds))
         Task {
             defer { presetBusy = false }
             do {
                 let slot = try await device.loadFaceoffProfile(tempF: preset.targetF, seconds: preset.durationS)
-                loaded = PresetLoad(preset: preset, slot: slot, previousName: previous.0,
-                                    previousTempF: previous.1, previousSeconds: previous.2)
-                restoreAvailable = loaded
+                let record = slot == slotNow ? previous
+                    : (restoreRecords[slot].map { ($0.previousName, $0.previousTempF, $0.previousSeconds) } ?? previous)
+                loaded = PresetLoad(preset: preset, slot: slot, previousName: record.0,
+                                    previousTempF: record.1, previousSeconds: record.2)
+                restoreRecords[slot] = loaded
             } catch {
                 presetError = (error as? TerpyError)?.userMessage ?? error.localizedDescription
             }
@@ -330,8 +353,8 @@ final class FaceoffStore {
             defer { presetBusy = false }
             do {
                 _ = try await device.loadFaceoffProfile(tempF: r.previousTempF, seconds: r.previousSeconds)
-                restoreAvailable = nil
-                loaded = nil
+                restoreRecords[r.slot] = nil
+                if loaded?.slot == r.slot { loaded = nil }
                 presetError = nil
             } catch {
                 presetError = (error as? TerpyError)?.userMessage ?? error.localizedDescription
@@ -339,7 +362,9 @@ final class FaceoffStore {
         }
     }
 
-    func dismissRestore() { restoreAvailable = nil }
+    func dismissRestore() {
+        if let r = restoreAvailable { restoreRecords[r.slot] = nil }
+    }
 
     // MARK: Round flow
 
@@ -378,6 +403,7 @@ final class FaceoffStore {
                                   minOverSeconds: scoring.controlPenalty.minOverSeconds)
         live = LiveState(targetF: intent.targetTempF)
         liveStart = Date()
+        lastDrawAt = nil   // round clock restarts at 0
         disconnectedSince = nil
         demoHolding = false
         stage = .live
@@ -412,13 +438,20 @@ final class FaceoffStore {
         live.linkNote = nil
 
         let raw: Double
+        var gotDraw = true
         if device.isDemo {
             raw = synth.sample(time: t, holding: demoHolding)
+        } else if let r = await device.faceoffDraw() {
+            raw = r
         } else {
-            raw = await device.faceoffDraw() ?? lastRaw
+            raw = lastRaw
+            gotDraw = false
         }
         guard stage == .live, var engine = self.engine else { return false }
         lastRaw = raw
+        if gotDraw { lastDrawAt = t }
+        let drawMissing = state.isInCycle && t - (lastDrawAt ?? -.infinity) > 2
+        if live.drawMissing != drawMissing { live.drawMissing = drawMissing }
         let tempF = device.heaterF
         let sample = FaceoffSample(time: t, tempF: tempF, drawRaw: raw, state: state)
         let events = engine.ingest(sample)
@@ -695,12 +728,12 @@ final class FaceoffStore {
 
     private func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
         guard hapticsOn else { return }
-        UIImpactFeedbackGenerator(style: style).impactOccurred()
+        Haptics.impact(style)
     }
 
     private func notify(_ type: UINotificationFeedbackGenerator.FeedbackType) {
         guard hapticsOn else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(type)
+        Haptics.notify(type)
     }
 
     static func dayKey(_ date: Date = Date()) -> String {

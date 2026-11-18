@@ -55,7 +55,7 @@ struct FaceoffTrophyShelfView: View {
                                 .foregroundStyle(p.textPrimary)
                         }
                     }
-                    Text("Lighting looks and accents apply in Lights once that screen supports them.")
+                    Text("Looks, accent colors and app icons are saved now and become usable in an update.")
                         .font(theme.type.caption)
                         .foregroundStyle(p.textSecondary)
                 }

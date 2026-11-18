@@ -60,7 +60,7 @@ final class AppDataStore: TerpyDataStore {
         archive.save(b.rating, .rating)
         archive.save(b.progress, .progress)
         archive.save(b.drawPeaks, .peaks)
-        touchedOnDiskOnly = true
+        FaceoffHub.store(for: model).reloadFromArchive()   // N1 B9: the live store follows the file
     }
 
     // Settings
@@ -84,14 +84,14 @@ final class AppDataStore: TerpyDataStore {
         BackupStore.allBackups().compactMap { url in
             guard url.lastPathComponent.hasPrefix("first-connect-"),
                   let data = try? Data(contentsOf: url), let b = try? DeviceBackup.decode(data) else { return nil }
-            return Self.slotBackup(from: b)
+            return DeviceSlotBackup.firstConnect(b)   // N1 B10: carries the exact backup
         }
     }
 
     func saveDeviceSlotBackup(_ b: DeviceSlotBackup) async throws {
         guard let id = UUID(uuidString: b.deviceID) else { return }
         if try await allDeviceSlotBackups().contains(where: { $0.id == b.id }) { return }
-        let device = Self.deviceBackup(from: b)
+        let device = b.deviceBackup   // exact (format 2+), else rebuilt with full-window values flagged
         let dir = BackupStore.folder(for: id)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: device.capturedAt).replacingOccurrences(of: ":", with: "-")
@@ -102,34 +102,6 @@ final class AppDataStore: TerpyDataStore {
 
     func deleteDeviceSlotBackup(id: String) async throws {}
 
-    // MARK: Mapping M3 DeviceBackup ⇄ DeviceSlotBackup
-
-    static func slotBackup(from b: DeviceBackup) -> DeviceSlotBackup {
-        var slots: [SlotSnapshot] = []
-        for slot in 0..<Paths.slotCount {
-            var raw: [SlotField: [UInt8]] = [:]
-            for f in SlotField.allCases {
-                if let bytes = b.values["/u/app/hc/\(slot)/\(f.deviceKey)"] { raw[f] = bytes }
-            }
-            guard !raw.isEmpty else { continue }
-            let name = raw[.name].map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } ?? "Slot \(slot + 1)"
-            let tempF = raw[.temp].flatMap { ValueCodec.profileTemp($0) }.map { Temperature.cToF($0.value) } ?? 0
-            slots.append(SlotSnapshot(slot: slot, values: SlotValues(name: name, tempF: tempF, timeS: 0, colorBytes: raw[.color] ?? []),
-                                      raw: raw, capturedAt: b.capturedAt))
-        }
-        let id = "first-connect-\(b.deviceID)-\(Int(b.capturedAt.timeIntervalSince1970))"
-        return DeviceSlotBackup(id: id, deviceID: b.deviceID, deviceName: b.info.name, kind: .firstConnect,
-                                capturedAt: b.capturedAt, slots: slots)
-    }
-
-    static func deviceBackup(from s: DeviceSlotBackup) -> DeviceBackup {
-        var values: [String: [UInt8]] = [:]
-        for snap in s.slots {
-            for (f, bytes) in snap.raw { values["/u/app/hc/\(snap.slot)/\(f.deviceKey)"] = bytes }
-        }
-        return DeviceBackup(deviceID: s.deviceID, capturedAt: s.capturedAt, info: DeviceInfo(name: s.deviceName),
-                            values: values, missing: [:], possiblyTruncated: [])
-    }
 }
 
 /// Data & privacy (§7.10): backup now, auto-backup to a Files folder (daily/weekly), restore with
@@ -339,6 +311,7 @@ final class AppBackupStore {
         M8Hub.settings(model).resetToDefaults()
         let archive = FaceoffArchive(inMemory: model.screenshotMode)
         for k in [FaceoffArchive.Key.rating, .progress, .peaks, .ghost, .history] { archive.remove(k) }
+        FaceoffHub.store(for: model).reloadFromArchive()   // N1 B9
         let lighting = LightingPersistence(inMemory: model.screenshotMode)
         for p in lighting.presets() { try? lighting.deletePreset(id: p.id) }
         let profiles = ProfilesHub.store(for: model)

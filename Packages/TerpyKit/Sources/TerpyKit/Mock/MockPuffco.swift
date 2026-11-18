@@ -83,6 +83,7 @@ public actor MockPuffco {
     private var fadeLeftS: Double = 0
     private var drawIntensity: Double = 0
     private var drawLeftS: Double = 0
+    public private(set) var drawEncoding: NumberFormat = .f32
     public private(set) var now: Double = 0
     private var store: [String: [UInt8]] = [:]
 
@@ -130,6 +131,8 @@ public actor MockPuffco {
     public func setTemperature(_ c: Double) { tempC = c }
     public func setFaults(_ f: Faults) { faults = f }
     public func setHoldReplies(_ on: Bool) { holdReplies = on }
+    /// Encode the draw sensor as int32 ÷ 4096 instead of float32 (N1 §2.1 candidate A).
+    public func setDrawEncoding(_ f: NumberFormat) { drawEncoding = f }
 
     /// Simulate an inhale of `intensity` (0…1+) for `seconds`.
     public func simulateDraw(intensity: Double, seconds: Double) {
@@ -260,7 +263,9 @@ public actor MockPuffco {
         case Paths.battery: return LE.f32(Float(batteryPct))
         case Paths.charging: return [charging ? 1 : 2]
         case Paths.activeProfile: return [activeSlot]
-        case Paths.drawSensor: return LE.f32(Float(drawLeftS > 0 ? drawIntensity : 0))
+        case Paths.drawSensor:
+            let v = drawLeftS > 0 ? drawIntensity : 0
+            return drawEncoding == .f32 ? LE.f32(Float(v)) : LE.i32(Int32((v * 4096).rounded()))
         default: break
         }
         if let (slot, field) = Self.profilePath(path) {
@@ -419,9 +424,11 @@ public actor MockPuffco {
 /// `PuffcoTransport` backed by a `MockPuffco`. Supports scripted connect failures and disconnects.
 public final class MockTransport: PuffcoTransport, @unchecked Sendable {
     public let device: MockPuffco
-    public let events: AsyncStream<TransportEvent>
-    private let continuation: AsyncStream<TransportEvent>.Continuation
+    /// Single live consumer (N1 S1); `streamsMade` counts sessions that attached.
+    public let hub = TransportEventHub(buffering: 4096)
     private let lock = NSLock()
+    /// What `discover()` reports (all characteristics by default; empty = legacy firmware).
+    public var discoverResult: Set<PuffcoCharacteristic> = Set(PuffcoCharacteristic.allCases)
     private var connectFailuresLeft: Int
     private var failNoResponseWrites: Bool
     private var notifying: Set<PuffcoCharacteristic> = []
@@ -432,8 +439,9 @@ public final class MockTransport: PuffcoTransport, @unchecked Sendable {
         self.device = device
         self.connectFailuresLeft = connectFailures
         self.failNoResponseWrites = rejectWriteWithoutResponse
-        (events, continuation) = AsyncStream<TransportEvent>.makeStream()
     }
+
+    public func makeEventStream() -> AsyncStream<TransportEvent> { hub.makeStream() }
 
     public func connect() async throws {
         let fail: Bool = lock.withLock {
@@ -442,11 +450,11 @@ public final class MockTransport: PuffcoTransport, @unchecked Sendable {
             return false
         }
         if fail { throw TerpyError.transport("mock connect failure") }
-        let cont = continuation
+        let hub = self.hub
         let me = self
         await device.attach { ch, bytes in
             guard me.isNotifying(ch) else { return }
-            cont.yield(.notification(ch, bytes))
+            hub.yield(.notification(ch, bytes))
         }
     }
 
@@ -460,10 +468,13 @@ public final class MockTransport: PuffcoTransport, @unchecked Sendable {
     /// Simulate the link dropping (device out of range).
     public func dropLink() async {
         await disconnect()
-        continuation.yield(.disconnected(reason: "mock link drop"))
+        hub.yield(.disconnected(reason: "mock link drop"))
     }
 
-    public func discover() async throws -> Set<PuffcoCharacteristic> { Set(PuffcoCharacteristic.allCases) }
+    public func discover() async throws -> Set<PuffcoCharacteristic> {
+        guard lock.withLock({ linked }) else { throw TerpyError.transport("not linked") }
+        return discoverResult
+    }
 
     public func write(_ bytes: [UInt8], to characteristic: PuffcoCharacteristic, withResponse: Bool) async throws {
         let (ok, reject): (Bool, Bool) = lock.withLock {
@@ -481,6 +492,8 @@ public final class MockTransport: PuffcoTransport, @unchecked Sendable {
     }
 
     public func setNotify(_ enabled: Bool, for characteristic: PuffcoCharacteristic) async throws {
+        // Like CoreBluetooth after a drop: the link is gone, not the characteristic (N1 S3).
+        guard lock.withLock({ linked }) else { throw TerpyError.transport("disconnected: notify on a closed link") }
         lock.withLock { if enabled { notifying.insert(characteristic) } else { notifying.remove(characteristic) } }
     }
 

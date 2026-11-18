@@ -93,7 +93,7 @@ final class M8PersistenceTests: XCTestCase {
         // Not byte-deterministic: M6's `PhaseLighting` encodes a `[LightingPhase: …]` dictionary as a
         // key/value array in hash order. Value equality after a second round trip is what matters.
         XCTAssertEqual(try BackupCodec.standard.decode(try BackupCodec.standard.encode(back)), b)
-        XCTAssertEqual(try BackupCodec.standard.version(of: data), 1)
+        XCTAssertEqual(try BackupCodec.standard.version(of: data), TerpyBackup.currentSchemaVersion)
         XCTAssertEqual(b.summary["sessions"], 2)
         XCTAssertEqual(TerpyBackup.suggestedFileName(at: m8Day(9), calendar: m8UTC), "Terpy-Backup-2026-11-11.json")
     }
@@ -104,7 +104,7 @@ final class M8PersistenceTests: XCTestCase {
             XCTAssertEqual($0 as? BackupError, .notABackup)
         }
         XCTAssertThrowsError(try BackupCodec.standard.decode(Data(#"{"kind":"terpy.backup","schemaVersion":9,"createdAt":0}"#.utf8))) {
-            XCTAssertEqual($0 as? BackupError, .newerVersion(found: 9, supported: 1))
+            XCTAssertEqual($0 as? BackupError, .newerVersion(found: 9, supported: TerpyBackup.currentSchemaVersion))
         }
         XCTAssertThrowsError(try BackupCodec.standard.decode(Data(#"{"kind":"terpy.backup","schemaVersion":0,"createdAt":0}"#.utf8))) {
             XCTAssertEqual($0 as? BackupError, .unsupportedVersion(0))

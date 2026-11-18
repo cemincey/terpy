@@ -197,7 +197,7 @@ struct RampCurveEditor: View {
         let old = curve.keyframes[i]
         guard new != old else { return }
         curve.keyframes[i] = new
-        if model.haptics != .off { Haptics.selection() }
+        Haptics.selection()
     }
 
     private func add(at loc: CGPoint, in size: CGSize) {
@@ -205,7 +205,7 @@ struct RampCurveEditor: View {
         let k = value(at: loc, in: size)
         curve.keyframes.append(k)
         selected = curve.keyframes.count - 1
-        if model.haptics != .off { Haptics.selection() }
+        Haptics.selection()
     }
 
     private func addAfterSelection() {

@@ -159,6 +159,14 @@ public enum Interlocks {
         if let s = state, s.isHeating { throw TerpyError.interlock("a heat cycle is running") }
         if let t = lastTempC, Temperature.cToF(t) > hotChamberF { throw TerpyError.interlock("chamber is still hot") }
     }
+
+    /// "Restore originals" (N1 S7): the slot-write interlock, and an unknown state or chamber
+    /// temperature blocks the write too (the old check read an unknown temperature as 0 °F).
+    public static func checkSlotRestore(state: OperatingState?, lastTempC: Double?) throws {
+        guard state != nil else { throw TerpyError.interlock("device state not read yet") }
+        guard lastTempC != nil else { throw TerpyError.interlock("chamber temperature unknown — wait for a reading") }
+        try checkProfileWrite(state: state, lastTempC: lastTempC)
+    }
 }
 
 /// Pure state machine over telemetry. Feed it samples; it tracks the phase, emits events and
@@ -180,14 +188,24 @@ public struct HeatStateMachine: Sendable {
     public private(set) var lastTempAt: Double?
     public private(set) var cycleStart: Double?
     public private(set) var peakTempC: Double = -.infinity
+    /// The device's own last state, before the stop guard re-labels it. Safety checks use this,
+    /// so they never pause while the guard is showing cooldown (N1 S4).
+    public private(set) var lastDeviceState: OperatingState?
     private var lastEmergencyAt: Double = -.infinity
     private var stopGuardUntil: Double = -.infinity
     private var reachedThisCycle = false
 
     public init(config: Config = Config()) { self.config = config }
 
-    /// Call right after sending Stop: heating states are ignored for `stopGuardS`.
+    /// Call once a Stop write is acknowledged: heating states show as cooldown for `stopGuardS`.
+    /// The cycle itself ends only when the device reports a non-heating state, so a device that
+    /// keeps heating after the guard is still the same cycle, not a new device-button one.
     public mutating func noteStopSent(at t: Double) { stopGuardUntil = t + config.stopGuardS }
+
+    /// A Stop was acknowledged and the device has not left its heating states yet.
+    public func stopPending(at t: Double) -> Bool {
+        t < stopGuardUntil && cycleStart != nil
+    }
 
     public static func phase(for s: OperatingState) -> HeatPhase {
         switch s {
@@ -214,29 +232,37 @@ public struct HeatStateMachine: Sendable {
             if cycleStart != nil { peakTempC = max(peakTempC, t) }
         }
 
-        if var state = s.state {
-            if state.isHeating, s.time < stopGuardUntil { state = .cooldown }  // stop guard
+        if let deviceState = s.state {
+            lastDeviceState = deviceState
+            var state = deviceState
+            let guarded = deviceState.isHeating && s.time < stopGuardUntil
+            if guarded { state = .cooldown }  // stop guard: the UI shows cooldown at once
             lastState = state
             let newPhase = Self.phase(for: state)
             if newPhase != phase {
                 let old = phase
                 phase = newPhase
                 events.append(.phaseChanged(from: old, to: newPhase))
-
-                if state.isHeating, cycleStart == nil {
-                    cycleStart = s.time
-                    peakTempC = lastTempC ?? -.infinity
-                    reachedThisCycle = false
-                    events.append(.cycleStarted(at: s.time))
-                }
                 if (newPhase == .ready || newPhase == .active), !reachedThisCycle, cycleStart != nil {
                     reachedThisCycle = true
                     events.append(.reachedTemperature(at: s.time, tempC: lastTempC ?? .nan))
                 }
-                if !state.isHeating, let start = cycleStart {
-                    events.append(.cycleEnded(CycleSummary(startedAt: start, endedAt: s.time, peakTempC: peakTempC)))
-                    cycleStart = nil
+            }
+            // Cycle identity follows the device, not the guard's label.
+            if deviceState.isHeating, !guarded, cycleStart == nil {
+                cycleStart = s.time
+                peakTempC = lastTempC ?? -.infinity
+                reachedThisCycle = false
+                events.append(.cycleStarted(at: s.time))
+                if newPhase == .ready || newPhase == .active {
+                    reachedThisCycle = true
+                    events.append(.reachedTemperature(at: s.time, tempC: lastTempC ?? .nan))
                 }
+            }
+            if !deviceState.isHeating, let start = cycleStart {
+                events.append(.cycleEnded(CycleSummary(startedAt: start, endedAt: s.time, peakTempC: peakTempC)))
+                cycleStart = nil
+                stopGuardUntil = -.infinity
             }
         }
 
@@ -248,7 +274,7 @@ public struct HeatStateMachine: Sendable {
     }
 
     private func emergencyReason(at now: Double, sample s: TelemetrySample) -> EmergencyReason? {
-        guard let state = lastState, state.isHeating else { return nil }
+        guard let state = lastDeviceState, state.isHeating else { return nil }
         if let t = s.tempC ?? lastTempC, Temperature.cToF(t) >= config.cutoffF { return .overTemperature }
         if let at = lastTempAt { if now - at > config.staleAfterS { return .staleTemperature } }
         else if let start = cycleStart, now - start > config.staleAfterS { return .staleTemperature }

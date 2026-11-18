@@ -55,20 +55,41 @@ public enum ValueCodec {
 
     // MARK: Dual-format G(bytes, scale, plausible)
 
+    /// A float32 reading smaller than this is not a real value: it is the bit pattern of a small
+    /// integer (every int32 below 2^23 is a denormal float). `chamberTemp` uses the same idea.
+    public static let minMeaningfulFloat: Double = 1e-6
+
     /// Try int32/scale and float32; return whichever single interpretation is plausible.
-    /// Raw int 0 → 0 as i32. Nil if both or neither fit (ambiguous) or fewer than 4 bytes.
-    public static func dual(_ b: [UInt8], scale: Double, plausible: ClosedRange<Double>) -> Decoded? {
+    /// Raw int 0 → 0 (as `known`, else i32). A non-zero float with magnitude under
+    /// `minMeaningfulFloat` is not plausible, so small integers decode (N1 §2.1 candidate A: for a
+    /// range that includes zero every small integer also looked like a tiny float, and decoded nil).
+    /// `known` is the format already detected for this path (`FormatCache`): when given, only that
+    /// interpretation is tried, so later frames decode the same way. Nil if both or neither fit
+    /// (ambiguous) or fewer than 4 bytes.
+    public static func dual(_ b: [UInt8], scale: Double, plausible: ClosedRange<Double>,
+                            known: NumberFormat? = nil) -> Decoded? {
         guard b.count >= 4, let i = LE.i32(b), let f = LE.f32(b) else { return nil }
-        if i == 0 { return Decoded(value: 0, format: .i32Scaled) }
+        if i == 0 { return Decoded(value: 0, format: known ?? .i32Scaled) }
         let iv = Double(i) / scale
         let fv = Double(f)
         let intOK = plausible.contains(iv)
         let floatOK = f.isFinite && plausible.contains(fv)
-        switch (intOK, floatOK) {
+        switch known {
+        case .f32?: return floatOK ? Decoded(value: fv, format: .f32) : nil
+        case .i32Scaled?: return intOK ? Decoded(value: iv, format: .i32Scaled) : nil
+        case nil: break
+        }
+        let floatMeaningful = floatOK && abs(fv) >= minMeaningfulFloat
+        switch (intOK, floatMeaningful) {
         case (true, false): return Decoded(value: iv, format: .i32Scaled)
         case (false, true): return Decoded(value: fv, format: .f32)
         default: return nil
         }
+    }
+
+    /// Draw sensor `/p/app/led/dif` (Q6): int32 ÷ 4096 or float32, plausible −0.5…8.
+    public static func draw(_ b: [UInt8], known: NumberFormat? = nil) -> Decoded? {
+        dual(b, scale: 4096, plausible: -0.5...8, known: known)
     }
 
     public static func encodeDual(_ value: Double, scale: Double, format: NumberFormat) -> [UInt8]? {

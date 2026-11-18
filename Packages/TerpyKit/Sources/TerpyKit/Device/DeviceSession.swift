@@ -15,6 +15,19 @@ public struct WatchUpdate: Sendable, Equatable {
     public let value: [UInt8]
 }
 
+/// One draw-sensor reading as it came off the wire (Sensor check, N1 §2.1).
+public struct DrawReading: Sendable, Equatable {
+    public var raw: [UInt8]?
+    public var value: Double?
+    public var format: NumberFormat?
+    public var error: String?
+    /// Session clock seconds.
+    public var at: Double
+    public init(raw: [UInt8]?, value: Double?, format: NumberFormat?, error: String?, at: Double) {
+        self.raw = raw; self.value = value; self.format = format; self.error = error; self.at = at
+    }
+}
+
 public enum StopOutcome: Sendable, Equatable {
     /// At least one of the stop writes was accepted.
     case sent(acceptedWrites: Int)
@@ -86,6 +99,13 @@ public actor DeviceSession {
     public private(set) var lastBatteryPct: Double?
     public private(set) var lastCharging: Bool?
     public private(set) var limits: DeviceLimits?
+    /// Last draw-sensor read (raw bytes, decoded value, format, error) for the Sensor check screen.
+    public private(set) var lastDrawReading: DrawReading?
+    public private(set) var drawReadCount = 0
+    public private(set) var drawReadFailures = 0
+    /// True only when discovery completed and found no Lorax command/reply characteristics: the
+    /// one failure that means "unsupported device" rather than "link lost" (N1 S3).
+    public private(set) var discoveredUnsupported = false
 
     /// Watched values pushed by the device.
     public nonisolated let watchUpdates: AsyncStream<WatchUpdate>
@@ -124,6 +144,7 @@ public actor DeviceSession {
 
         let chars = try await transport.discover()
         guard chars.contains(.command), chars.contains(.reply) else {
+            discoveredUnsupported = true
             throw TerpyError.notSupported("Lorax command/reply characteristics not found (legacy Flat firmware?)")
         }
         startPump()
@@ -176,10 +197,18 @@ public actor DeviceSession {
         return l
     }
 
+    /// Close the link and stop consuming the transport's events: the pump exits, so a newer
+    /// session on the same transport gets every reply (N1 S1).
     public func disconnect() async {
+        pumpTask?.cancel()
+        pumpTask = nil
         await transport.disconnect()
         markDisconnected(reason: "client disconnect")
+        watchContinuation.finish()
     }
+
+    /// True while this session's notification pump is running (tests).
+    public var isPumping: Bool { pumpTask != nil }
 
     // MARK: - Request queue
 
@@ -285,9 +314,13 @@ public actor DeviceSession {
 
     private func startPump() {
         guard pumpTask == nil else { return }
-        let stream = transport.events
-        pumpTask = Task {
-            for await event in stream { self.handle(event) }
+        // A fresh stream; making it finishes any older session's stream on this transport.
+        let stream = transport.makeEventStream()
+        pumpTask = Task { [weak self] in
+            for await event in stream {
+                guard let self else { return }
+                await self.handle(event)
+            }
         }
     }
 
@@ -429,8 +462,31 @@ public actor DeviceSession {
         return (soc, chg)
     }
 
+    /// Draw sensor read (Q6). The first non-zero value that decodes unambiguously fixes the format
+    /// for this link (`formats`), so later frames decode the same way. Every read, good or not,
+    /// is kept in `lastDrawReading` for Settings → Diagnostics → Sensor check.
     public func readDraw() async throws -> Double? {
-        ValueCodec.dual(try await readShort(Paths.drawSensor, maxLength: 4), scale: 4096, plausible: -0.5...8)?.value
+        let known = formats.numberFormats[Paths.drawSensor]
+        let b: [UInt8]
+        do { b = try await readShort(Paths.drawSensor, maxLength: 4) } catch {
+            drawReadFailures += 1
+            lastDrawReading = DrawReading(raw: nil, value: nil, format: known,
+                                          error: (error as? TerpyError)?.userMessage ?? "\(error)", at: clock.now)
+            throw error
+        }
+        return noteDrawBytes(b)
+    }
+
+    /// Decode draw bytes from a read or a WATCH push; learns the format and records the reading.
+    @discardableResult
+    public func noteDrawBytes(_ b: [UInt8]) -> Double? {
+        let known = formats.numberFormats[Paths.drawSensor]
+        let d = ValueCodec.draw(b, known: known)
+        if known == nil, let d, d.value != 0 { formats.numberFormats[Paths.drawSensor] = d.format }
+        drawReadCount += 1
+        lastDrawReading = DrawReading(raw: b, value: d?.value, format: d?.format ?? known,
+                                      error: d == nil ? "can't decode \(b.count) byte(s)" : nil, at: clock.now)
+        return d?.value
     }
 
     /// Vote the time unit from the 4 slot times (Â§6.8) and cache it.
@@ -491,27 +547,66 @@ public actor DeviceSession {
 
     /// Start a heat cycle. Requires a `UserHeatRequest`; checks the interlocks; writes `[7]` once
     /// (never retried). Throws `.interlock` with a plain reason if refused.
-    public func startHeatCycle(_ request: UserHeatRequest) async throws {
+    @discardableResult
+    public func startHeatCycle(_ request: UserHeatRequest) async throws -> Int? {
+        // N1 S5: Start is high priority and could overtake a queued slot select, heating the old
+        // slot while the card shows the new one. Let selects finish first; after the start write,
+        // read back which slot is actually heating (nil if that read fails; Start is never retried).
+        await waitForPendingSelects()
         let conditions = StartConditions(state: machine.lastState, lastTempC: machine.lastTempC,
                                          batteryPct: lastBatteryPct, charging: lastCharging ?? false)
         try Interlocks.checkStart(conditions)
         log.log(.info, "start requested by \(request.source.rawValue)")
         try await sendMode(.start, priority: .high)
+        let slot = try? await readActiveProfile()
+        return slot
     }
 
-    /// Stop: arm the 2.5 s guard, write `[8]` `stopBurstCount` times `stopBurstGapS` apart.
+    // MARK: Slot-select tracking (N1 S5)
+
+    private var selectsInFlight = 0
+    private var selectWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func beginSelect() { selectsInFlight += 1 }
+
+    func endSelect() {
+        selectsInFlight = max(0, selectsInFlight - 1)
+        guard selectsInFlight == 0 else { return }
+        let w = selectWaiters
+        selectWaiters.removeAll()
+        for c in w { c.resume() }
+    }
+
+    /// Returns once no slot select is in flight (immediately if none).
+    public func waitForPendingSelects() async {
+        guard selectsInFlight > 0 else { return }
+        await withCheckedContinuation { selectWaiters.append($0) }
+    }
+
+    public var pendingSelectCount: Int { selectsInFlight }
+
+    /// Stop: write `[8]` `stopBurstCount` times `stopBurstGapS` apart. The 2.5 s stop guard arms
+    /// only once a write is acknowledged (N1 S4): a Stop that never reached the device is not
+    /// recorded as stopped, so the cycle keeps its identity and the safety checks keep running.
     @discardableResult
     public func stopHeatCycle() async throws -> StopOutcome {
-        machine.noteStopSent(at: clock.now)
         var accepted = 0
         for i in 0..<max(1, config.stopBurstCount) {
             if i > 0 { try await clock.sleep(seconds: config.stopBurstGapS) }
-            do { try await sendMode(.stop, priority: .high); accepted += 1 } catch {
+            do {
+                try await sendMode(.stop, priority: .high)
+                if accepted == 0 { machine.noteStopSent(at: clock.now) }
+                accepted += 1
+            } catch {
                 log.log(.warning, "stop write \(i + 1) failed: \(error)")
             }
         }
         return accepted > 0 ? .sent(acceptedWrites: accepted) : .failedPressDeviceButton
     }
+
+    /// True between an acknowledged Stop and the device leaving its heating states (or the guard
+    /// running out). Ramps and boosts must not act on a cycle the owner asked to stop.
+    public var stopRequested: Bool { machine.stopPending(at: clock.now) }
 
     /// Boost: only while heating, and only if target + the active slot's boost delta stays within
     /// max and, when given, the user's warn limit (Â§6.9). Returns the resulting target Â°F.
@@ -553,7 +648,7 @@ public actor DeviceSession {
     /// Profile slot temperature (interlocked: not heating, chamber â‰¤ 480 Â°F).
     public func setProfileTemperature(slot: Int, fahrenheit: Double) async throws {
         guard (0..<Paths.slotCount).contains(slot) else { throw TerpyError.outOfRange("slot \(slot)") }
-        try Interlocks.checkProfileWrite(state: machine.lastState, lastTempC: machine.lastTempC)
+        try Interlocks.checkProfileWrite(state: machine.lastDeviceState ?? machine.lastState, lastTempC: machine.lastTempC)
         let f = try policy.clampTemperatureF(fahrenheit)
         try await writeVerifiedTemp(path: Paths.profile(slot, .temp), celsius: Temperature.fToC(f))
     }
@@ -561,7 +656,7 @@ public actor DeviceSession {
     /// Profile slot duration â€” only in the proven time unit (Â§6.6).
     public func setProfileTime(slot: Int, seconds: Double) async throws {
         guard (0..<Paths.slotCount).contains(slot) else { throw TerpyError.outOfRange("slot \(slot)") }
-        try Interlocks.checkProfileWrite(state: machine.lastState, lastTempC: machine.lastTempC)
+        try Interlocks.checkProfileWrite(state: machine.lastDeviceState ?? machine.lastState, lastTempC: machine.lastTempC)
         guard let unit = formats.timeUnit else { throw TerpyError.unsafeWrite("time unit for this device isn't proven yet") }
         let s = try policy.clampTimeS(seconds)
         guard let bytes = unit.encode(seconds: s) else { throw TerpyError.outOfRange("time") }

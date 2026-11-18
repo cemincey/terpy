@@ -54,6 +54,16 @@ final class CareStore {
     /// The dab counter reminders and parts count from: Terpy's counted, non-care cycles.
     var dabCount: Int { M8Hub.stats(model).countedTotal }
 
+    /// Home's Care row (N1 U4): what is due right now, nil when nothing is.
+    var dueSummary: String? {
+        var items: [String] = []
+        if reminderStatus?.isDue == true { items.append("Cleaning is due") }
+        let parts = state.parts.filter { $0.isReplacementSuggested(currentDabCount: dabCount) }
+        if parts.count == 1 { items.append("\(parts[0].label) is due for a check") }
+        else if parts.count > 1 { items.append("\(parts.count) parts are due for a check") }
+        return items.isEmpty ? nil : items.joined(separator: " · ")
+    }
+
     var reminderStatus: CleaningReminderStatus? {
         state.reminderStatus(now: Date(), dabCount: dabCount, calendar: calendar, firstUseAt: firstUse)
     }
@@ -92,10 +102,11 @@ final class CareStore {
     }
 
     func removePart(id: String) {
+        // N1 B3: the part's ID is computed before it leaves the list, so its notification is cleared.
         var c = contents
         c.care.parts.removeAll { $0.id == id }
         contents = c
-        rescheduleReminders()
+        rescheduleReminders(alsoClear: [ReminderScheduler.partID(id)])
     }
 
     func noteBattery(percent: Double, charging: Bool) {
@@ -137,7 +148,20 @@ final class CareStore {
 
     /// Replace pending care notifications with a fresh plan (after any care change, on foreground).
     /// The signing reminder stays M9's (`SigningExpiry`), so it's left out here.
-    func rescheduleReminders() {
+    /// Due episodes and when each one's reminder fires or fired (N1 B2): a due item notifies once
+    /// until it's logged, however often the app opens.
+    private static let deliveredKey = "terpy.care.deliveredEpisodes"
+
+    private static func loadDelivered() -> [String: Date] {
+        let raw = UserDefaults.standard.dictionary(forKey: deliveredKey) as? [String: Double] ?? [:]
+        return raw.mapValues { Date(timeIntervalSinceReferenceDate: $0) }
+    }
+
+    private static func saveDelivered(_ map: [String: Date]) {
+        UserDefaults.standard.set(map.mapValues { $0.timeIntervalSinceReferenceDate }, forKey: deliveredKey)
+    }
+
+    func rescheduleReminders(alsoClear extraIDs: [String] = []) {
         guard !model.screenshotMode, !isDemo else { return }
         let settings = M8Hub.settings(model)
         var prefs = ReminderPreferences()
@@ -147,10 +171,14 @@ final class CareStore {
         let care = state
         let input = ReminderScheduler.Input(now: Date(), calendar: calendar, care: care, dabCount: dabCount,
                                             dabsPerDay: M8Hub.stats(model).aggregator.recentDabsPerDay(now: Date()),
-                                            firstUseAt: firstUse, preferences: prefs)
+                                            firstUseAt: firstUse, preferences: prefs,
+                                            delivered: Self.loadDelivered())
         let plan = ReminderScheduler.plan(input)
+        Self.saveDelivered(ReminderScheduler.delivered(after: plan, input: input))
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ReminderScheduler.identifiers(care: care))
+        let clear = Array(Set(ReminderScheduler.identifiers(care: care) + extraIDs))
+        center.removePendingNotificationRequests(withIdentifiers: clear)
+        center.removeDeliveredNotifications(withIdentifiers: extraIDs)
         for r in plan {
             let content = UNMutableNotificationContent()
             content.title = r.title
@@ -208,7 +236,7 @@ final class CareStore {
     }
 
     private func apply(_ cues: [WarmQtipCue]) {
-        if cues.contains(.haptic) { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        if cues.contains(.haptic) { Haptics.notify(.success) }
         // Keep the instructions on screen; replace the transient cues.
         let keep = qtipCues.filter { if case .instructions = $0 { return true } else { return false } }
         qtipCues = keep + cues.filter { $0 != .haptic }

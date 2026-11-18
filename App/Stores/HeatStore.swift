@@ -91,6 +91,8 @@ final class HeatStore {
     @ObservationIgnored private var cycleStartedAt: Date?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var lastContext: CycleContext?
+    /// Closes a parked cycle record if no reconnect resumes it in time (N1 B6).
+    @ObservationIgnored private var parkTask: Task<Void, Never>?
 
     private enum Key {
         static let reloadOn = "terpy.heat.reloadOn", reloadS = "terpy.heat.reloadS"
@@ -132,9 +134,20 @@ final class HeatStore {
         pendingIntent = nil
     }
 
-    /// The link (or the source) went away. A cycle in progress is saved, flagged `linkLost`.
+    /// The link went away. A cycle in progress is parked: a reconnect that finds the device still
+    /// heating resumes the same record (N1 B6); otherwise it is saved as `linkLost` once the resume
+    /// window has passed (or the next link shows it ended).
     func linkEnded() {
-        if let r = recorder.abandon() { finish(r) }
+        recorder.suspend()
+        if recorder.hasParkedCycle {
+            parkTask?.cancel()
+            let window = CycleRecorder.Config().resumeWindowS
+            parkTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(window + 1))
+                guard !Task.isCancelled, let self else { return }
+                if let r = self.recorder.closeParked() { self.finish(r) }
+            }
+        }
         optimistic = OptimisticHeat()
         pendingIntent = nil
         cycle = nil
@@ -142,6 +155,12 @@ final class HeatStore {
         drawLevel = 0
         startBlockReason = "Not connected."
         boostBlockReason = "Boost works only while heating."
+    }
+
+    /// The source changed (Demo ⇄ device, forget): close everything, parked records included.
+    func sourceChanged() {
+        parkTask?.cancel()
+        for r in recorder.abandonAll() { finish(r) }
     }
 
     func setBoostDelta(_ f: Double?) { boostDeltaF = f }
@@ -162,6 +181,17 @@ final class HeatStore {
 
         // 2. Recorder.
         let finished = recorder.ingest(sample, events: events, context: context)
+        let resumed = recorder.resumedLastTick
+        if resumed { parkTask?.cancel() }
+        if !recorder.hasParkedCycle { parkTask?.cancel() }
+        // A resumed record is the same physical cycle: no second "started" / "Ready" toast,
+        // notification or Live Activity start.
+        let events = resumed ? events.filter {
+            switch $0 {
+            case .cycleStarted, .reachedTemperature: false
+            default: true
+            }
+        } : events
 
         // 3. Events → toasts, haptics, timers, broadcasts.
         for e in events {
@@ -271,6 +301,13 @@ final class HeatStore {
         haptic(nil)
     }
 
+    /// Stop tapped while the link is down (N1 S6): it goes out on reconnect.
+    func stopQueued() {
+        showToast(.emergency, "Reconnecting — Stop is queued",
+                  "Terpy sends Stop as soon as the link is back. Press the device button to stop it now.")
+        haptic(.warning)
+    }
+
     func stopFailed() {
         _ = optimistic.refused(reason: "")
         pendingIntent = nil
@@ -319,8 +356,7 @@ final class HeatStore {
     /// nil = a light impact (commands); otherwise a notification pattern.
     private func haptic(_ kind: UINotificationFeedbackGenerator.FeedbackType?) {
         guard hapticsOn, appActive else { return }
-        if let kind { UINotificationFeedbackGenerator().notificationOccurred(kind) }
-        else { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+        if let kind { Haptics.notify(kind) } else { Haptics.impact(.medium) }
     }
 }
 

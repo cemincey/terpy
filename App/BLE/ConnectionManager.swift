@@ -57,6 +57,8 @@ final class ConnectionManager {
     var onUnsolicitedConnect: ((UUID) -> Void)?
     var onDisconnect: ((UUID, String?) -> Void)?
     var onBluetoothReady: (() -> Void)?
+    /// Bluetooth went from on to off/resetting/unauthorized: links are gone now (N1 S8).
+    var onBluetoothLost: (() -> Void)?
 
     private var central: BLECentral?
     private var wantsScan = false
@@ -121,6 +123,7 @@ final class ConnectionManager {
     }
 
     private func update(state: CBManagerState) {
+        let wasReady = bluetooth.isReady
         bluetooth = switch state {
         case .poweredOn: .poweredOn
         case .poweredOff: .poweredOff
@@ -134,6 +137,7 @@ final class ConnectionManager {
             onBluetoothReady?()
         } else {
             isScanning = false
+            if wasReady { onBluetoothLost?() }
         }
     }
 

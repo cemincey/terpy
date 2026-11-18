@@ -109,11 +109,17 @@ struct RipMeter: View {
     var level: Double
     var warnAt: Double
     var label: String
+    /// N1 §2.1: the sensor gave nothing for > 2 s during a cycle — say so instead of an empty bar.
+    var noReading = false
 
     var body: some View {
+        if noReading { NoDrawReading(label: label) } else { meter }
+    }
+
+    private var meter: some View {
         let p = theme.palette
         let hot = level > warnAt
-        VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(label)
                     .font(theme.type.caption.weight(.semibold))
@@ -144,6 +150,36 @@ struct RipMeter: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue("\(Int((level * 100).rounded())) percent\(hot ? ", too hard" : "")")
+    }
+}
+
+/// The "No draw reading" state both meters share (icon + text, never an empty bar). Points the
+/// owner at Settings → Advanced → Diagnostics → Sensor check.
+struct NoDrawReading: View {
+    @Environment(\.theme) private var theme
+    var label: String
+
+    var body: some View {
+        let p = theme.palette
+        HStack(spacing: 8) {
+            Image(systemName: "sensor.fill")
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(p.warning)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("No draw reading")
+                    .font(theme.type.caption.weight(.bold))
+                    .foregroundStyle(p.textPrimary)
+                Text("Check Settings → Advanced → Diagnostics → Sensor check.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: 30)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label): no draw reading from the device")
     }
 }
 
@@ -332,10 +368,11 @@ extension BotDifficulty {
 extension FaceoffUnlockItem {
     var label: String {
         switch self {
-        case .lightingPreset(let id): "Lighting look: \(id.replacingOccurrences(of: "persona.", with: ""))"
-        case .accentColor(let hex): "Accent color \(hex)"
-        case .appIcon(let id): "App icon: \(id)"
-        case .opponent(let id): "New opponent: \(id)"
+        // N1 U6: these three can't be used yet (N4 makes them apply), so no raw slugs or hex.
+        case .lightingPreset: "A lighting look · arrives in an update"
+        case .accentColor: "An accent color · arrives in an update"
+        case .appIcon: "An app icon · arrives in an update"
+        case .opponent: "A new opponent"
         }
     }
 

@@ -88,7 +88,9 @@ final class AppModel {
         demoMode = arguments.contains("-demo") || (!shots && defaults.bool(forKey: Key.demo))
         hasOnboarded = !shots && defaults.bool(forKey: Key.onboarded)
         units = TempUnit(rawValue: shots ? "" : defaults.string(forKey: Key.units) ?? "") ?? .fahrenheit
-        haptics = HapticsLevel(rawValue: shots ? "" : defaults.string(forKey: Key.haptics) ?? "") ?? .subtle
+        let hapticsLevel = HapticsLevel(rawValue: shots ? "" : defaults.string(forKey: Key.haptics) ?? "") ?? .subtle
+        haptics = hapticsLevel
+        Haptics.level = shots ? .off : hapticsLevel
         reduceMotionOverride = !shots && defaults.bool(forKey: Key.reduceMotion)
         reduceTransparencyOverride = !shots && defaults.bool(forKey: Key.reduceTransparency)
 
@@ -150,7 +152,7 @@ final class AppModel {
     func setTheme(_ id: ThemeID) { themeID = id; save(id.rawValue, Key.theme) }
     func setAppearance(_ a: AppearanceMode) { appearance = a; save(a.rawValue, Key.appearance) }
     func setUnits(_ u: TempUnit) { units = u; save(u.rawValue, Key.units) }
-    func setHaptics(_ h: HapticsLevel) { haptics = h; save(h.rawValue, Key.haptics) }
+    func setHaptics(_ h: HapticsLevel) { haptics = h; Haptics.level = screenshotMode ? .off : h; save(h.rawValue, Key.haptics) }
     func setDemoMode(_ on: Bool) {
         guard on != demoMode else { return }
         demoMode = on

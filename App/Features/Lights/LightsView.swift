@@ -68,8 +68,32 @@ struct LightingStatusCard: View {
                     .font(theme.type.callout)
                     .foregroundStyle(p.textSecondary)
             }
+            offlineActions
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// N1 U5: the same way back Home offers (Retry / Demo), and a retry after a failed write.
+    @ViewBuilder private var offlineActions: some View {
+        let dev = model.device
+        if !model.deviceAvailable {
+            if case .device(_) = dev.source {
+                Text(dev.link.detail ?? "Wake your \(dev.deviceName) with a button press; Terpy connects when it's in range.")
+                    .font(theme.type.callout)
+                    .foregroundStyle(theme.palette.textSecondary)
+                if dev.link != .keyMissing {
+                    TButton("Retry now", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) { dev.retry() }
+                }
+            }
+            if !model.demoMode {
+                TButton("Use Demo mode", systemImage: "play.circle", fullWidth: true) { model.setDemoMode(true) }
+            } else if dev.link.detail != nil {
+                TButton("Restart Demo", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) { dev.retry() }
+            }
+        } else if store.error != nil {
+            TButton("Try again", systemImage: "arrow.clockwise", fullWidth: true) { store.retry() }
+                .accessibilityHint("Clears the error and reads the device's lighting again")
+        }
     }
 
     private var statusTitle: String {

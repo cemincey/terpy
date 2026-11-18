@@ -297,7 +297,8 @@ struct FaceoffLiveView: View {
                     .monospacedDigit()
                     .accessibilityLabel("Round clock \(Int(live.roundClock)) seconds")
             }
-            RipMeter(level: live.level, warnAt: store.scoring.pullWarnThreshold, label: "Rip Meter")
+            RipMeter(level: live.level, warnAt: store.scoring.pullWarnThreshold, label: "Rip Meter",
+                     noReading: live.drawMissing)
             TempCurve(points: live.curve, target: live.targetF, color: p.accent)
             HStack {
                 Text("Pulls \(live.pulls)")

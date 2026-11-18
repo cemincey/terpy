@@ -178,7 +178,10 @@ extension DeviceStore {
     func restoreOriginalProfiles() async throws -> String {
         guard let s = settingsSession, let id = claimedDeviceID else { throw TerpyError.notConnected }
         guard !phase.isRunning else { throw TerpyError.unsafeWrite("wait until the cycle ends") }
-        guard heaterF <= 480 else { throw TerpyError.unsafeWrite("let the chamber cool below 480 °F first") }
+        // N1 S7: the same interlock as slot sync, from the session's own readings; an unknown
+        // temperature blocks the write (the old `heaterF <= 480` read "unknown" as 0 °F).
+        let machine = await s.machine
+        try Interlocks.checkSlotRestore(state: machine.lastDeviceState ?? machine.lastState, lastTempC: machine.lastTempC)
         guard let url = originalBackupURL() else {
             throw TerpyError.unsafeWrite("no first-connect backup on this phone for this device")
         }
@@ -210,7 +213,7 @@ extension DeviceStore {
         }
         var line = "Restored \(written) value\(written == 1 ? "" : "s"), \(unchanged) already matched."
         if !failed.isEmpty { line += " Not restored: " + failed.joined(separator: "; ") + "." }
-        retry()   // reconnect so Home and Heat re-read the slots
+        await reloadSlots()   // re-read the slots on the live link (N1 S2: no reconnect while connected)
         return line
     }
 
