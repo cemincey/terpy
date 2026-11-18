@@ -36,7 +36,7 @@ struct ThemedSurface: ViewModifier {
         }
     }
 
-    // MARK: Glassware
+    // MARK: Glass (Glassware, Sage, Grandaddy Purp)
     @ViewBuilder
     private func glass(_ content: Content, _ shape: AnyShape) -> some View {
         let p = theme.palette
@@ -44,18 +44,58 @@ struct ThemedSurface: ViewModifier {
             content
                 .background(shape.fill(fill))
                 .overlay(shape.stroke(Color.white.opacity(0.28), lineWidth: theme.shape.hairline))
+                .overlay(bevelOverlay(shape))
         } else if theme.reduceTransparency {
             content
                 .background(shape.fill(p.surface))
                 .overlay(shape.stroke(p.stroke, lineWidth: theme.shape.hairline))
+                .overlay(bevelOverlay(shape))
         } else {
             // iOS 26 is the deployment target (D7, 2026-11-11): Liquid Glass is the only path.
-            // TODO(N2-themes): per-theme glass tint (Sage ~10 %, Purp violet ~14 %) and Purp's bevel
-            // (1.5 pt top-left edge gradient white 35 % → 5 % + soft bottom inner shadow) plug in here
-            // as new tokens; glow is applied by the controls via `.themeGlow`.
+            // Per-theme tint (Sage ~10 % moss + 1 pt rim, Purp ~14 % violet + bevel) comes from the
+            // `glassTint` / `bevel` tokens; glow is applied by the controls via `.themeGlow`.
             content
-                .glassEffect(state == .raised ? Glass.regular : Glass.regular.tint(p.accent.opacity(0.22)), in: shape)
+                .glassEffect(glassStyle, in: shape)
+                .overlay(rimOverlay(shape))
+                .overlay(bevelOverlay(shape))
                 .overlay(selectedRing(shape))
+        }
+    }
+
+    private var glassStyle: Glass {
+        if state == .raised {
+            if let t = theme.glassTint { return Glass.regular.tint(t.color.opacity(t.opacity)) }
+            return Glass.regular
+        }
+        return Glass.regular.tint(theme.palette.accent.opacity(0.22))
+    }
+
+    /// 1 pt white rim (Sage). Decorative: state is carried by `selectedRing`.
+    @ViewBuilder
+    private func rimOverlay(_ shape: AnyShape) -> some View {
+        if let t = theme.glassTint, t.rim > 0 {
+            shape.stroke(Color.white.opacity(t.rim), lineWidth: theme.shape.hairline)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// Grandaddy Purp's bevel: a 1.5 pt top-left edge gradient (white 35 % → 5 %) and a soft
+    /// inner shadow along the bottom edge. A pressed surface drops the highlight to the dim end.
+    @ViewBuilder
+    private func bevelOverlay(_ shape: AnyShape) -> some View {
+        if theme.bevel {
+            let hi: Double = state == .pressed ? 0.15 : 0.35
+            ZStack {
+                shape.stroke(Color.black.opacity(0.35), lineWidth: 4)
+                    .blur(radius: 3)
+                    .offset(y: -2)
+                    .mask { shape }
+                shape.stroke(
+                    LinearGradient(colors: [Color.white.opacity(hi), Color.white.opacity(0.05)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    lineWidth: 1.5)
+            }
+            .allowsHitTesting(false)
         }
     }
 

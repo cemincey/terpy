@@ -6,20 +6,26 @@ enum TButtonKind: Sendable { case primary, secondary, destructive, chip }
 
 struct TButton: View {
     @Environment(\.dynamicTypeSize) private var dynamicType
+    @Environment(\.theme) private var theme
     var title: String
     var systemImage: String?
     var kind: TButtonKind = .secondary
     var isSelected = false
     var fullWidth = false
+    /// True when tapping this button navigates to another screen. Themes with `primaryArrow`
+    /// (Sage) then end a primary button with an arrow glyph; other themes ignore it.
+    var navigates = false
     var action: () -> Void
 
     init(_ title: String, systemImage: String? = nil, kind: TButtonKind = .secondary,
-         isSelected: Bool = false, fullWidth: Bool = false, action: @escaping () -> Void) {
+         isSelected: Bool = false, fullWidth: Bool = false, navigates: Bool = false,
+         action: @escaping () -> Void) {
         self.title = title
         self.systemImage = systemImage
         self.kind = kind
         self.isSelected = isSelected
         self.fullWidth = fullWidth
+        self.navigates = navigates
         self.action = action
     }
 
@@ -32,6 +38,10 @@ struct TButton: View {
                     .lineLimit(dynamicType.isAccessibilitySize ? 3 : 1)
                     .minimumScaleFactor(0.8)
                     .multilineTextAlignment(.center)
+                if navigates && kind == .primary && theme.primaryArrow {
+                    // Decorative; the button's label already says where it goes.
+                    Image(systemName: "arrow.right").accessibilityHidden(true)
+                }
             }
             .padding(.vertical, dynamicType.isAccessibilitySize ? 8 : 0)
             .frame(maxWidth: fullWidth ? .infinity : nil)
@@ -68,7 +78,9 @@ struct TButtonStyle: ButtonStyle {
                            stickerShadow: kind == .primary ? p.accent2 : nil,
                            fill: fill)
             // Glow (Grandaddy Purp) on the primary button and selected chips; dims while pressed.
-            // TODO(N2-themes): Purp's pressed state also sinks 2 pt.
+            // Purp's pressed state also sinks `pressedSink` pt (0 elsewhere), kept under Reduce Motion
+            // because it is a static offset, not an animation.
+            .offset(y: configuration.isPressed ? theme.pressedSink : 0)
             .themeGlow(theme, active: isEnabled && (kind == .primary || (kind == .chip && isSelected)),
                        dimmed: configuration.isPressed)
             .opacity(isEnabled ? 1 : 0.45)

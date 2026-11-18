@@ -11,7 +11,7 @@ struct HeatLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TerpyActivityAttributes.self) { context in
             HeatLockScreenView(attributes: context.attributes, state: context.state, stale: context.isStale)
-                .activityBackgroundTint(Color(terpyHex: 0x141018).opacity(0.82))
+                .activityBackgroundTint(WidgetStyle.activityTint)
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let s = context.state

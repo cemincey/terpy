@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The three themes (§8.2–8.4). Values mirror docs/THEMES.md — change both together.
+// The five themes (§8.2–8.4; Sage and Grandaddy Purp: TERPY_V1_1_PROMPT.md §3.2–3.3). Values mirror docs/THEMES.md — change both together.
 // Every text/background pair below was checked at ≥ 4.5:1 (see docs/THEMES.md).
 
 extension Theme {
@@ -168,76 +168,115 @@ extension Theme {
         )
     }
 
-    // MARK: Sage (dark only) — PLACEHOLDER
-    //
-    // TODO(N2-themes): build the full §3.2 palette (surfaceRaised, success/warning/danger, heat
-    // gradient, stroke, track), shape (28/18), motion (0.45/0.85), the Sage-tinted glass, and the
-    // canopy leaves. Until then this reuses Glassware's dark values with Sage's key colours and
-    // every engine token (supportsLight, ambient, glow, backdrop, celebration, serif type) set.
+    // MARK: Sage (dark only) — a greenhouse at dusk (v1.1 §3.2)
     static func sage(_ ctx: ThemeContext) -> Theme {
-        var dark = ctx
-        dark.dark = true   // dark-only
-        var t = Theme.glassware(dark)
-        t.id = .sage
-        t.isDark = true
-        t.palette.background = Color(hex: 0x18211B)
-        t.palette.backgroundAlt = Color(hex: 0x1F2B23)
-        t.palette.surface = Color(hex: 0x243028)
-        t.palette.surfaceRaised = Color(hex: 0x2D3B31)
-        t.palette.textPrimary = Color(hex: 0xF1F4EC)
-        t.palette.textSecondary = Color(hex: 0xB4C2B0)
-        t.palette.accent = Color(hex: 0xB9D3A0)
-        t.palette.accentText = Color(hex: 0xB9D3A0)
-        t.palette.onAccent = Color(hex: 0x16210F)
-        t.palette.accent2 = Color(hex: 0xE6DDB8)
-        t.type = ThemeTypography.system(heading: .serif, celebration: .serif)
-        t.supportsLight = false
-        t.ambient = .leaves
-        t.glow = nil
+        var c = ctx
+        c.dark = true   // dark-only
+        let sage = Color(hex: 0xB9D3A0)
+        let palette = ThemePalette(
+            background: Color(hex: 0x18211B),
+            backgroundAlt: Color(hex: 0x1F2B23),
+            surface: Color(hex: 0x243028),
+            surfaceRaised: Color(hex: 0x2D3B31),
+            textPrimary: Color(hex: 0xF1F4EC),
+            textSecondary: Color(hex: 0xB4C2B0),
+            accent: sage,
+            accentText: sage,
+            onAccent: Color(hex: 0x16210F),
+            accent2: Color(hex: 0xE6DDB8),   // Dew
+            heatStops: [Color(hex: 0xA8D5BA), Color(hex: 0xE3E6A1), Color(hex: 0xF0B45E), Color(hex: 0xE2704A)],
+            success: Color(hex: 0x8FD694),
+            warning: Color(hex: 0xF0C05A),
+            danger: Color(hex: 0xF08A7B),
+            stroke: Color.white.opacity(c.increaseContrast ? 0.45 : 0.22),
+            shadowHighlight: .clear,
+            shadowDepth: Color.black.opacity(0.35),
+            track: Color.white.opacity(0.12)
+        )
+        // Titles and celebration numerals in system serif (New York); body SF Pro; numerals
+        // SF Pro Rounded with monospaced digits (ThemeTypography.system keeps those rounded).
+        let type = ThemeTypography.system(heading: .serif, celebration: .serif)
+        // 3×3 mesh, row-major. The lightest patch is capped at #36503C: secondary text over
+        // #3F5A45 computes to about 4.1:1 (spec §3.2).
         let deep = Color(hex: 0x121A15), moss = Color(hex: 0x2E4034), light = Color(hex: 0x36503C)
         let base = Color(hex: 0x18211B)
-        t.backdrop = .canopy([deep, moss, deep,
-                              base, light, moss,
-                              deep, base, deep])
-        t.celebration = .leaves
-        t.widget = WidgetPalette(background: 0x18211B, text: 0xF1F4EC, accent: 0xB9D3A0, accent2: 0xE6DDB8)
-        t.context = dark
-        return t
+        let mesh: [Color] = [deep, moss, deep,
+                             base, light, moss,
+                             deep, base, deep]
+        return Theme(
+            id: .sage, isDark: true, palette: palette, type: type,
+            shape: ThemeShape(cardRadius: 28, controlRadius: 18, hairline: 1, outline: 1,
+                              hardOffset: 0, clayOffset: 0, clayBlur: 0),
+            motion: ThemeMotion(response: 0.45, damping: 0.85, reduceMotion: c.reduceMotion),
+            surface: .glass, haptic: .soft, symbolWeight: .regular, appIconName: "AppIcon-Sage",
+            decorated: false,
+            supportsLight: false,
+            ambient: .leaves,
+            glow: nil,
+            backdrop: .canopy(mesh),
+            celebration: .leaves,
+            widget: WidgetPalette(background: 0x18211B, text: 0xF1F4EC, accent: 0xB9D3A0, accent2: 0xE6DDB8),
+            reduceTransparency: c.reduceTransparency,
+            increaseContrast: c.increaseContrast, reduceMotion: c.reduceMotion, context: c,
+            glassTint: GlassTint(color: sage, opacity: 0.10, rim: c.increaseContrast ? 0.45 : 0.22),
+            bevel: false,
+            pressedSink: 0,
+            primaryArrow: true
+        )
     }
 
-    // MARK: Grandaddy Purp (dark only) — PLACEHOLDER
-    //
-    // TODO(N2-themes): build the full §3.3 palette (heat gradient, success/warning/danger, stroke,
-    // track), shape (26/18), motion (0.30/0.75), violet-tinted glass + bevel, pressed-sinks-2pt,
-    // and the void drift. Until then this reuses Glassware's dark values with Purp's key colours
-    // and every engine token set.
+    // MARK: Grandaddy Purp (dark only) — smoked glass lit from inside (v1.1 §3.3)
     static func grandaddyPurp(_ ctx: ThemeContext) -> Theme {
-        var dark = ctx
-        dark.dark = true   // dark-only
-        var t = Theme.glassware(dark)
+        var c = ctx
+        c.dark = true   // dark-only
         let purp = Color(hex: 0x8A46FF)
-        t.id = .grandaddyPurp
-        t.isDark = true
-        t.palette.background = Color(hex: 0x07050D)
-        t.palette.backgroundAlt = Color(hex: 0x0E0A18)
-        t.palette.surface = Color(hex: 0x151022)
-        t.palette.surfaceRaised = Color(hex: 0x1E1730)
-        t.palette.textPrimary = Color(hex: 0xF3EEFF)
-        t.palette.textSecondary = Color(hex: 0xB3A8CC)
-        t.palette.accent = purp
-        t.palette.accentText = Color(hex: 0xC4A1FF)
-        t.palette.onAccent = Color(hex: 0xFFFFFF)
-        t.palette.accent2 = Color(hex: 0xD6C4FF)
-        t.supportsLight = false
-        t.ambient = .neon
-        t.glow = ThemeGlow(color: purp, radius: 18, opacity: 0.55, onControls: true)
+        let palette = ThemePalette(
+            background: Color(hex: 0x07050D),
+            backgroundAlt: Color(hex: 0x0E0A18),
+            surface: Color(hex: 0x151022),
+            surfaceRaised: Color(hex: 0x1E1730),
+            textPrimary: Color(hex: 0xF3EEFF),
+            textSecondary: Color(hex: 0xB3A8CC),
+            // Fill stays #8A46FF: white on it is 4.8:1 (a lighter #9B5CFF would only reach 3.9).
+            accent: purp,
+            accentText: Color(hex: 0xC4A1FF),
+            onAccent: Color(hex: 0xFFFFFF),
+            accent2: Color(hex: 0xD6C4FF),   // Frost
+            heatStops: [Color(hex: 0x5B8CFF), purp, Color(hex: 0xE05CFF), Color(hex: 0xFF5C8A)],
+            success: Color(hex: 0x6EE7A8),
+            warning: Color(hex: 0xFFC857),
+            danger: Color(hex: 0xFF7A90),
+            stroke: Color.white.opacity(c.increaseContrast ? 0.45 : 0.18),
+            shadowHighlight: .clear,
+            shadowDepth: Color.black.opacity(0.5),
+            track: Color.white.opacity(0.12)
+        )
+        // SF Pro; numerals SF Pro Rounded semibold with monospaced digits.
+        let type = ThemeTypography.system(heading: .default, celebration: .rounded, heroSize: 64)
         let base = Color(hex: 0x07050D), mid = Color(hex: 0x1A0F33), hi = Color(hex: 0x2A1458)
-        t.backdrop = .void([mid, base, hi,
-                            base, hi, base,
-                            hi, base, mid])
-        t.celebration = .neonPulse
-        t.widget = WidgetPalette(background: 0x0E0A18, text: 0xF3EEFF, accent: 0xC4A1FF, accent2: 0xD6C4FF)
-        t.context = dark
-        return t
+        let mesh: [Color] = [mid, base, hi,
+                             base, hi, base,
+                             hi, base, mid]
+        return Theme(
+            id: .grandaddyPurp, isDark: true, palette: palette, type: type,
+            shape: ThemeShape(cardRadius: 26, controlRadius: 18, hairline: 1, outline: 1,
+                              hardOffset: 0, clayOffset: 0, clayBlur: 0),
+            motion: ThemeMotion(response: 0.30, damping: 0.75, reduceMotion: c.reduceMotion),
+            surface: .glass, haptic: .soft, symbolWeight: .medium, appIconName: "AppIcon-GrandaddyPurp",
+            decorated: false,
+            supportsLight: false,
+            ambient: .neon,
+            // accent, radius 18, 0.55; halved under Increase Contrast by `Theme.glowColor`.
+            glow: ThemeGlow(color: purp, radius: 18, opacity: 0.55, onControls: true),
+            backdrop: .void(mesh),
+            celebration: .neonPulse,
+            widget: WidgetPalette(background: 0x0E0A18, text: 0xF3EEFF, accent: 0xC4A1FF, accent2: 0xD6C4FF),
+            reduceTransparency: c.reduceTransparency,
+            increaseContrast: c.increaseContrast, reduceMotion: c.reduceMotion, context: c,
+            glassTint: GlassTint(color: purp, opacity: 0.14, rim: 0),
+            bevel: true,
+            pressedSink: 2,
+            primaryArrow: false
+        )
     }
 }

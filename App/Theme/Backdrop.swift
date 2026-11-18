@@ -17,12 +17,95 @@ struct ThemedBackdrop: View {
         case .wall:
             TaggedWall()
         case .canopy(let colors):
-            // TODO(N2-themes): 3–4 procedural leaf silhouettes (SwiftUI Path, blur 30–40 pt, ~25 %
-            // opacity) swaying on a 40 s loop over this mesh; static when `moving` is false.
-            MeshBackdrop(colors: colors, driftSeconds: nil)
+            CanopyBackdrop(colors: colors, moving: moving)
         case .void(let colors):
-            // TODO(N2-themes): confirm the 45 s void drift amplitude on the screenshots.
+            // Very slow 45 s drift of the centre point (±0.08 / ±0.07 of the screen: slow and
+            // small enough to read as breathing, not motion); static when `moving` is false.
             MeshBackdrop(colors: colors, driftSeconds: moving ? 45 : nil)
+        }
+    }
+}
+
+/// A single procedural leaf silhouette: a pointed ellipse bent slightly to one side with a
+/// curved tip. Drawn into whatever rect it is given (pointing up). No assets.
+struct LeafShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let w = rect.width, h = rect.height
+        let top = CGPoint(x: rect.minX + w * 0.58, y: rect.minY)
+        let bottom = CGPoint(x: rect.minX + w * 0.42, y: rect.maxY)
+        p.move(to: bottom)
+        p.addQuadCurve(to: top, control: CGPoint(x: rect.minX + w * 1.15, y: rect.minY + h * 0.55))
+        p.addQuadCurve(to: bottom, control: CGPoint(x: rect.minX - w * 0.15, y: rect.minY + h * 0.40))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Sage's backdrop: the static moss mesh plus four large, soft leaf shadows (blur 34 pt, about
+/// 25 % opacity) swaying on a 40 s loop. All leaves are darker than the mesh, so they can only
+/// lower the lightest patch under text, never raise it past the contrast cap. Static when
+/// `moving` is false (Reduce Motion, screenshots); omitted under Reduce Transparency (the mesh
+/// itself collapses to the solid background).
+private struct CanopyBackdrop: View {
+    @Environment(\.theme) private var theme
+    var colors: [Color]
+    var moving: Bool
+
+    private struct Leaf {
+        var x: CGFloat       // centre, fraction of width
+        var y: CGFloat       // centre, fraction of height
+        var length: CGFloat  // fraction of the shorter side
+        var angle: Double    // resting rotation, degrees
+        var phase: Double    // sway phase offset, radians
+    }
+
+    private let leaves: [Leaf] = [
+        Leaf(x: 0.12, y: 0.18, length: 0.62, angle: 28, phase: 0.0),
+        Leaf(x: 0.90, y: 0.34, length: 0.55, angle: -32, phase: 1.7),
+        Leaf(x: 0.30, y: 0.80, length: 0.66, angle: -14, phase: 3.1),
+        Leaf(x: 0.82, y: 0.92, length: 0.50, angle: 40, phase: 4.6),
+    ]
+
+    private let period: Double = 40
+
+    var body: some View {
+        ZStack {
+            MeshBackdrop(colors: colors, driftSeconds: nil)
+            if !theme.reduceTransparency {
+                if moving {
+                    TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
+                        shadows(t: context.date.timeIntervalSinceReferenceDate)
+                    }
+                } else {
+                    shadows(t: 0)
+                }
+            }
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func shadows(t: TimeInterval) -> some View {
+        let turn: Double = (t.truncatingRemainder(dividingBy: period)) / period * 2 * Double.pi
+        return GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            ZStack {
+                ForEach(0..<leaves.count, id: \.self) { i in
+                    let leaf = leaves[i]
+                    let sway: Double = sin(turn + leaf.phase)
+                    let len: CGFloat = side * leaf.length
+                    LeafShape()
+                        .fill(Color(hex: 0x050805))
+                        .frame(width: len * 0.42, height: len)
+                        .rotationEffect(.degrees(leaf.angle + 5 * sway))
+                        .position(x: geo.size.width * leaf.x + CGFloat(10 * sway),
+                                  y: geo.size.height * leaf.y + CGFloat(6 * cos(turn + leaf.phase)))
+                }
+            }
+            .blur(radius: 34)
+            .opacity(0.25)
         }
     }
 }

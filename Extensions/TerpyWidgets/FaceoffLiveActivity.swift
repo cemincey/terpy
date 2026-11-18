@@ -8,7 +8,7 @@ struct FaceoffLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FaceoffActivityAttributes.self) { context in
             FaceoffLockScreenView(attributes: context.attributes, state: context.state)
-                .activityBackgroundTint(Color(terpyHex: 0x141018).opacity(0.82))
+                .activityBackgroundTint(WidgetStyle.activityTint)
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let s = context.state

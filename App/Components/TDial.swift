@@ -98,12 +98,33 @@ struct TDial: View {
                 .frame(width: diameter * 0.6, height: diameter * 0.45)
                 .offset(y: -diameter * 0.62)
         case .leaves:
-            // TODO(N2-themes): Sage's drifting leaf specks (≤ 20 particles, Canvas + TimelineView).
-            EmptyView()
+            LeafSpecks(color: theme.palette.accent)
+                .frame(width: diameter * 0.6, height: diameter * 0.45)
+                .offset(y: -diameter * 0.62)
         case .neon:
-            // TODO(N2-themes): Grandaddy Purp's glow breathing with the heater. Today the static
-            // glow on the heat fill (`theme.glow`) is drawn by `temperatureRing`.
-            EmptyView()
+            neonBreath
+        }
+    }
+
+    /// Grandaddy Purp: a soft halo along the heat fill that breathes (about a 3 s cycle) with the
+    /// heater: its reach and strength scale with how far the heater has climbed toward the target,
+    /// so it is faint while cold and fullest at temperature. Sits on top of the static glow that
+    /// `temperatureRing` draws. Decorative only; the ring, head, phase name and numbers carry state.
+    @ViewBuilder private var neonBreath: some View {
+        let f = temperatureFraction
+        if heaterKnown && f > 0.01, let halo = theme.glowColor(onControl: false, tint: profileColor) {
+            let baseRadius: CGFloat = theme.glow?.radius ?? 18
+            TimelineView(.animation(minimumInterval: 1.0 / 20)) { context in
+                let t: Double = context.date.timeIntervalSinceReferenceDate
+                let wave: Double = 0.5 + 0.5 * sin(t * 2 * Double.pi / 3.0)
+                DialArc(from: 0, to: f, capDegrees: capDegrees)
+                    .stroke(halo, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
+                    .blur(radius: baseRadius * CGFloat(0.35 + 0.65 * wave * f))
+                    .opacity(0.25 + 0.75 * wave * f)
+            }
+            .padding(diameter / 2 - temperatureRadius)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 
@@ -386,6 +407,40 @@ struct VaporWisps: View {
                 }
             }
             .blur(radius: 6)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Sage's ambient: a few leaf specks drifting up and sideways above the dial while heating
+/// (Canvas + TimelineView, 16 particles — the spec cap is 20). Same seed every render.
+struct LeafSpecks: View {
+    var color: Color
+    private static let count = 16
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+            Canvas { ctx, size in
+                let t = context.date.timeIntervalSinceReferenceDate
+                var rng = SeededRNG(seed: 0x5A6E)
+                for _ in 0..<LeafSpecks.count {
+                    let speed = 0.05 + rng.unit() * 0.07
+                    let phase = (t * speed + rng.unit()).truncatingRemainder(dividingBy: 1)
+                    let seedX = rng.unit()
+                    let sway = rng.unit() * 6
+                    let spin = rng.unit() * 2 * Double.pi
+                    let leafSize = 4 + rng.unit() * 5
+                    let x = size.width * (0.15 + seedX * 0.7) + sin(t * 0.6 + sway) * 14
+                    let y = size.height * (1 - phase)
+                    let fade = sin(phase * Double.pi)   // in and out, never a pop
+                    var layer = ctx
+                    layer.translateBy(x: x, y: y)
+                    layer.rotate(by: .radians(spin + t * 0.5))
+                    let box = CGRect(x: -leafSize * 0.4, y: -leafSize, width: leafSize * 0.8, height: leafSize * 2)
+                    layer.fill(LeafShape().path(in: box), with: .color(color.opacity(0.55 * fade)))
+                }
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

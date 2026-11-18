@@ -43,6 +43,7 @@ enum ThemeCatalog {
     private struct Entry {
         var supportsLight: Bool
         var widget: WidgetPalette
+        var appIconName: String?
     }
 
     private static var cache: [ThemeID: Entry] = [:]
@@ -50,12 +51,15 @@ enum ThemeCatalog {
     private static func entry(_ id: ThemeID) -> Entry {
         if let e = cache[id] { return e }
         let t = Theme.make(id, ThemeContext(dark: true))
-        let e = Entry(supportsLight: t.supportsLight, widget: t.widget)
+        let e = Entry(supportsLight: t.supportsLight, widget: t.widget, appIconName: t.appIconName)
         cache[id] = e
         return e
     }
 
     static func supportsLight(_ id: ThemeID) -> Bool { entry(id).supportsLight }
+
+    /// Alternate app-icon set a theme matches (`AlternateIcons`); nil = the primary Tagged "T".
+    static func appIconName(_ id: ThemeID) -> String? { entry(id).appIconName }
 
     /// Widget / Live Activity palette for a theme. Always the dark variant: widgets draw on a dark
     /// container background.
@@ -88,6 +92,16 @@ struct ThemeGlow: Sendable {
     var onControls: Bool
 }
 
+/// Tint and rim for `SurfaceStyle.glass` (Sage ~10 % moss, Purp ~14 % violet). nil on a theme =
+/// plain `Glass.regular` (Glassware).
+struct GlassTint: Sendable {
+    var color: Color
+    /// Tint strength applied to `Glass.regular` on raised surfaces.
+    var opacity: Double
+    /// White hairline rim opacity (1 pt); 0 = none (Purp draws a bevel instead).
+    var rim: Double
+}
+
 /// The full-screen backdrop behind every screen. Read only by `ThemedBackdrop`.
 enum BackdropStyle: Sendable {
     /// 3×3 MeshGradient (9 colours, row-major), drifting on a `driftSeconds` loop (nil = static).
@@ -96,7 +110,7 @@ enum BackdropStyle: Sendable {
     case flat
     /// Tagged's concrete wall with procedural grain.
     case wall
-    /// Sage: static 3×3 mesh (9 colours) plus procedural leaf silhouettes (leaves: TODO(N2-themes)).
+    /// Sage: static 3×3 mesh (9 colours) plus 3–4 procedural leaf silhouettes swaying on a 40 s loop.
     case canopy([Color])
     /// Grandaddy Purp: 3×3 mesh (9 colours) on a very slow 45 s drift.
     case void([Color])
@@ -174,7 +188,7 @@ struct Theme: Sendable {
     var surface: SurfaceStyle
     var haptic: HapticStyle
     var symbolWeight: Font.Weight
-    var appIconName: String?          // nil = primary icon (alternate icons land later)
+    var appIconName: String?          // alternate icon set name (AlternateIcons); nil = primary Tagged "T"
     var decorated: Bool               // Tagged decoration (sprays, drips, marker underline)
     var supportsLight: Bool           // false = dark-only (AppModel forces dark; pickers preview dark)
     var ambient: AmbientEffect        // dial ambience while heating (TDial)
@@ -186,6 +200,11 @@ struct Theme: Sendable {
     var increaseContrast: Bool
     var reduceMotion: Bool
     var context: ThemeContext         // inputs this theme was resolved from
+    // v1.1 N2 surface/control tokens. Defaults = today's behaviour, so other factories omit them.
+    var glassTint: GlassTint? = nil   // nil = plain Glass.regular
+    var bevel: Bool = false           // Purp: 1.5 pt top-left edge gradient + soft inner shadow
+    var pressedSink: CGFloat = 0      // Purp: a pressed control sinks this many points
+    var primaryArrow: Bool = false    // Sage: navigating primary buttons end in an arrow glyph
 
     var colorScheme: ColorScheme { isDark ? .dark : .light }
 }

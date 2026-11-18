@@ -1,8 +1,8 @@
 # Terpy — Themes
 
-Written spec for the three themes (TERPY_MASTER_PROMPT.md §8). **Keep in sync with code:**
+Written spec for the five themes (TERPY_MASTER_PROMPT.md §8; Sage and Grandaddy Purp: TERPY_V1_1_PROMPT.md §3). **Keep in sync with code:**
 tokens live in `App/Theme/Theme.swift` (types), `App/Theme/Themes.swift` (values),
-`App/Theme/Surfaces.swift` (surface drawing) and `App/Theme/Backdrop.swift` (backdrops + Tagged decoration).
+`App/Theme/Surfaces.swift` (surface drawing), `App/Theme/Backdrop.swift` (backdrops, Sage's leaf shadows, Tagged decoration) and `App/Theme/AlternateIcons.swift` (app icons).
 
 ## System
 
@@ -15,6 +15,30 @@ tokens live in `App/Theme/Theme.swift` (types), `App/Theme/Themes.swift` (values
   numerals, numeralsSmall), `shape` (card/control radius, hairline, outline, hard offset, clay
   offset/blur), `motion` (spring response/damping + reduced variant), `surface` (glass/clay/sticker),
   `haptic`, `symbolWeight`, `appIconName`, `decorated`.
+- **Engine tokens (v1.1 N2).** Feature views never ask "which theme is this?"; they read:
+  - `supportsLight` — false = dark-only (Tagged, Sage, Purp). `AppModel` forces dark and both
+    pickers preview dark from it (via `ThemeCatalog.supportsLight`).
+  - `ambient: AmbientEffect` — `.none, .vapor` (Glassware wisps), `.leaves` (Sage specks, 16
+    particles, cap 20), `.neon` (Purp halo breathing with the heater). Read only by `TDial`, only
+    while a cycle runs, off under Reduce Motion and when the dial is not animated.
+  - `glow: ThemeGlow?` — colour (nil = the profile colour), radius, opacity, `onControls`. Glassware:
+    dial heat fill only. Purp: also the selected tab, selected chips/segments, primary button, toggles
+    that are on and the slider thumb (`View.themeGlow`). Halved under Increase Contrast
+    (`Theme.glowColor`) and halved again while pressed. Glow is never the only sign of state: the
+    ✓/✕ knob, selection ring, bold labels and phase name stay.
+  - `backdrop: BackdropStyle` — `.mesh(colors, driftSeconds:)`, `.flat`, `.wall`, `.canopy(colors)`,
+    `.void(colors)`. Reduce Transparency → the solid `background`.
+  - `celebration: CelebrationStyle` — `.embers, .clayPop, .spray, .leaves, .neonPulse` (read by
+    `CelebrationBurst`).
+  - `glassTint: GlassTint?` (tint colour, tint strength, 1 pt white rim) and `bevel` — drawn by
+    `ThemedSurface` for `SurfaceStyle.glass`. `pressedSink` (pt a pressed control sinks) and
+    `primaryArrow` (primary buttons that navigate end in an arrow, `TButton(navigates: true)`).
+  - `widget: WidgetPalette` (background, text, accent, accent2 as hex) — written into the App Group
+    snapshot; the extension's `WidgetStyle` reads it (widget background, Live Activity tint) and falls
+    back to the original plum/Ember colours when absent.
+  - `appIconName` — alternate icon set for "Match icon to theme" (Settings → Theme, default off,
+    because iOS shows an alert on every icon change). Sage `AppIcon-Sage`, Purp
+    `AppIcon-GrandaddyPurp`; the others nil = the primary Tagged "T".
 - **Accent vs accentText:** `accent` is for fills (primary button, progress, selected segment).
   `accentText` is the same hue adjusted where needed so it passes 4.5:1 as text on that theme's
   background. Feature views use `accentText` for text, icons and thin strokes.
@@ -95,6 +119,52 @@ tokens live in `App/Theme/Theme.swift` (types), `App/Theme/Themes.swift` (values
 - Icons: SF Symbols heavy weight. Custom marker-style tab glyphs are a later polish item.
 - Motion: response 0.25, damping 0.7; Reduce Motion falls back to fades.
 
+## Sage — dark only
+
+Concept: a greenhouse at dusk. Frosted glass over deep moss with soft leaf shadows; quiet, slow, editorial.
+
+| Token | Value |
+|---|---|
+| background / backgroundAlt | `#18211B` / `#1F2B23` |
+| backdrop `.canopy` | mesh `#121A15`, `#2E4034`, `#36503C` (lightest allowed), plus four procedural leaf silhouettes (`LeafShape`, SwiftUI `Path`), all darker than the mesh, blur 34 pt, 25 % opacity, swaying on a 40 s loop (15 fps); static under Reduce Motion and in screenshots; omitted under Reduce Transparency. No photos or stock art. |
+| surface / surfaceRaised (Reduce Transparency) | `#243028` / `#2D3B31` |
+| glass | `Glass.regular` tinted Sage `#B9D3A0` at 10 %, 1 pt rim white 22 % (45 % under Increase Contrast) |
+| textPrimary / textSecondary | `#F1F4EC` / `#B4C2B0` |
+| accent / accentText / onAccent | `#B9D3A0` / `#B9D3A0` / `#16210F` |
+| accent2 (Dew) | `#E6DDB8` |
+| heat gradient | `#A8D5BA` → `#E3E6A1` → `#F0B45E` → `#E2704A` |
+| success / warning / danger | `#8FD694` / `#F0C05A` / `#F08A7B` |
+| type | titles and celebration numerals system serif (New York); body SF Pro; numerals SF Pro Rounded semibold, monospaced digits |
+| shape | cards 28 pt, controls 18 pt, capsule buttons, hairline strokes |
+| motion / haptic | spring 0.45 / 0.85; soft |
+| ambient / glow / celebration | `.leaves` / none / `.leaves` |
+| primary button | pale Sage capsule, dark text, trailing arrow where it navigates |
+| icon / widget | `AppIcon-Sage` / bg `#18211B`, text `#F1F4EC`, accent `#B9D3A0`, accent2 `#E6DDB8` |
+
+## Grandaddy Purp — dark only
+
+Concept: smoked glass slabs floating in the dark, lit from inside by violet. Monochrome purple;
+depth comes from bevels and glow.
+
+| Token | Value |
+|---|---|
+| background / backgroundAlt | `#07050D` / `#0E0A18` |
+| backdrop `.void` | mesh `#07050D`, `#1A0F33`, `#2A1458`; centre point drifts on a 45 s loop; static under Reduce Motion and in screenshots |
+| surface / surfaceRaised (Reduce Transparency) | `#151022` / `#1E1730` |
+| glass | `Glass.regular` tinted violet `#8A46FF` at 14 %, plus a bevel: 1.5 pt top-left edge gradient white 35 % → 5 % and a soft inner shadow on the bottom edge (also drawn on the solid Reduce Transparency surface) |
+| textPrimary / textSecondary | `#F3EEFF` / `#B3A8CC` |
+| accent / accentText / onAccent | `#8A46FF` / `#C4A1FF` / `#FFFFFF` (do not lighten the fill: white on `#9B5CFF` is only 3.9) |
+| accent2 (Frost) | `#D6C4FF` |
+| heat gradient | `#5B8CFF` → `#8A46FF` → `#E05CFF` → `#FF5C8A` |
+| success / warning / danger | `#6EE7A8` / `#FFC857` / `#FF7A90` |
+| glow | accent `#8A46FF`, radius 18, opacity 0.55 on the selected tab, selected chips/segments, primary button, toggles that are on, slider thumb, and the dial's fill and head while a cycle runs; halved under Increase Contrast |
+| type | SF Pro; numerals SF Pro Rounded semibold, monospaced digits |
+| shape | cards 26 pt, controls 18 pt, capsule buttons |
+| motion / haptic | spring 0.30 / 0.75; soft |
+| ambient / celebration | `.neon` (halo along the heat fill breathes on a 3 s cycle, reach and strength scale with heater temperature) / `.neonPulse` |
+| pressed | sinks 2 pt (static offset, kept under Reduce Motion) and the glow dims; no device-motion parallax |
+| icon / widget | `AppIcon-GrandaddyPurp` / bg `#0E0A18`, text `#F3EEFF`, accent `#C4A1FF`, accent2 `#D6C4FF` |
+
 ## Contrast record (WCAG ratio, checked 2026-11-10)
 
 | Pair | Ratio |
@@ -108,6 +178,18 @@ tokens live in `App/Theme/Theme.swift` (types), `App/Theme/Themes.swift` (values
 | Soft Clay dark text / sec / Kiln on `#26282C` | 12.0 / 6.7 / 5.8 |
 | Tagged Paper / sec / Acid / Pink on `#1C1C1C` | 15.1 / 8.3 / 14.1 / 5.2 |
 | Tagged onAccent on Acid / Pink | 15.7 / 5.9 |
+| Sage text / sec / accent on `#243028` | 12.4 / 7.4 / 8.4 |
+| Sage onAccent on Sage fill | 10.2 |
+| Sage text / sec / danger on raised `#2D3B31` | 10.6 / 6.3 / 4.8 |
+| Sage text / sec on the lightest mesh `#36503C` | 8.0 / 4.8 (`#3F5A45` would be about 4.1, hence the cap) |
+| Sage success / warning on `#243028` | 8.0 / 8.1 |
+| Purp text / sec / accentText on `#151022` | 16.4 / 8.3 / 8.8 |
+| Purp white on `#8A46FF` fill | 4.8 |
+| Purp text / sec on the brightest mesh `#2A1458` | 13.8 / 7.0 |
+| Purp danger / success / warning on `#151022` | 7.5 / 12.1 / 12.1 |
+
+Sage and Purp figures recomputed 2026-11-18 from the final values in `Themes.swift`. The Sage leaf
+shadows only darken the mesh, so they cannot lower these ratios.
 
 Glass surfaces are translucent, so their real contrast depends on the backdrop; the screenshot run is
 the check (see `docs/handoff/M2.md`).

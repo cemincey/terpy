@@ -35,7 +35,7 @@ struct TerpyStatusWidget: Widget {
         StaticConfiguration(kind: kind, provider: SnapshotProvider()) { entry in
             StatusWidgetView(entry: entry)
                 .containerBackground(for: .widget) {
-                    LinearGradient(colors: [Color(terpyHex: 0x1A1420), Color(terpyHex: 0x2A1B16)],
+                    LinearGradient(colors: WidgetStyle.containerColors,
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 }
         }

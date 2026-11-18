@@ -28,6 +28,23 @@ enum WidgetStyle {
     static var background: Color { Color(terpyHex: palette.background) }
     static var text: Color { Color(terpyHex: palette.text) }
 
+    /// Home-screen widget background: today's plum/ember gradient on the fallback palette,
+    /// otherwise the theme background warmed by 10 % of its accent.
+    static var containerColors: [Color] {
+        let p = palette
+        if p.background == WidgetPalette.fallback.background { return [Color(terpyHex: 0x1A1420), Color(terpyHex: 0x2A1B16)] }
+        let base = Color(terpyHex: p.background)
+        return [base, base.mix(with: Color(terpyHex: p.accent), by: 0.10)]
+    }
+
+    /// Live Activity lock-screen tint: the pre-v1.1 near-black on the fallback palette,
+    /// otherwise the theme background (always dark, so the white text on it keeps its contrast).
+    static var activityTint: Color {
+        let p = palette
+        let base = p.background == WidgetPalette.fallback.background ? Color(terpyHex: 0x141018) : Color(terpyHex: p.background)
+        return base.opacity(0.82)
+    }
+
     static let good = Color(terpyHex: 0x5FD38A)
     static let warn = Color(terpyHex: 0xFFC46B)
     static let low = Color(terpyHex: 0xFF5C5C)

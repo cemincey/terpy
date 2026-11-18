@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmRampReset = false
     @State private var rampResetDone = false
+    @State private var matchIcon = AlternateIcons.shared.matchIconToTheme
 
     var body: some View {
         let p = theme.palette
@@ -34,6 +35,21 @@ struct SettingsView: View {
                         .font(theme.type.caption)
                         .foregroundStyle(p.textSecondary)
                 }
+                TToggle("Match icon to theme",
+                        isOn: Binding(get: { matchIcon }, set: { setMatchIcon($0) }),
+                        accessibilityID: "toggle.matchIcon")
+                Text("iOS shows an alert each time the app icon changes, so this is off by default. Sage and Grandaddy Purp have their own icons; the other themes use the Terpy T.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+                if let err = AlternateIcons.shared.lastError {
+                    Text(err)
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.danger)
+                }
+            }
+            .onChange(of: model.themeID) { _, newID in
+                guard matchIcon else { return }
+                Task { await AlternateIcons.shared.applyForTheme(iconName: ThemeCatalog.appIconName(newID)) }
             }
 
             TSectionLabel(text: "Units & feel")
@@ -168,6 +184,14 @@ struct SettingsView: View {
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
+    }
+
+    private func setMatchIcon(_ on: Bool) {
+        matchIcon = on
+        AlternateIcons.shared.matchIconToTheme = on
+        guard on else { return }   // turning it off leaves the current icon alone (no extra iOS alert)
+        let name = ThemeCatalog.appIconName(model.themeID)
+        Task { await AlternateIcons.shared.applyForTheme(iconName: name) }
     }
 
     static var version: String {
