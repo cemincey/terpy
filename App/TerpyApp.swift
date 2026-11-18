@@ -67,6 +67,10 @@ struct RootView: View {
             // Foreground: reconnect now with backoff. Background: pending connect only (§4, §5.3).
             model.scenePhaseChanged(active: phase == .active)
         }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // N4/N5: every activation rolls the day, week and streak (idempotent within a local day).
+            if phase == .active, !model.screenshotMode { RewardsHub.coordinator(for: model).appOpened() }
+        }
     }
 }
 
