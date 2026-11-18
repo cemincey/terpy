@@ -1,0 +1,320 @@
+{
+  "stickers" : [
+    {
+      "group" : "technique",
+      "hidden" : false,
+      "howTo" : "A round with zero ease-off warnings and smoothness of 22 or more.",
+      "id" : "feather",
+      "name" : "Feather"
+    },
+    {
+      "group" : "technique",
+      "hidden" : false,
+      "howTo" : "Consistency of 18 or more in three counted rounds running.",
+      "id" : "clockwork",
+      "name" : "Clockwork"
+    },
+    {
+      "group" : "technique",
+      "hidden" : false,
+      "howTo" : "Timing 25 out of 25 in a round.",
+      "id" : "on-the-dot",
+      "name" : "On the Dot"
+    },
+    {
+      "group" : "technique",
+      "hidden" : false,
+      "howTo" : "Score 85 or more on a Flavor-band profile.",
+      "id" : "low-and-slow",
+      "name" : "Low and Slow"
+    },
+    {
+      "group" : "technique",
+      "hidden" : false,
+      "howTo" : "A Rip Score of 95 or more in a round.",
+      "id" : "perfect-round",
+      "name" : "Perfect Round"
+    },
+    {
+      "group" : "technique",
+      "hidden" : true,
+      "howTo" : "Smoothness 25 out of 25 in a round.",
+      "id" : "glass-smooth",
+      "name" : "Glass Smooth"
+    },
+    {
+      "group" : "technique",
+      "hidden" : false,
+      "howTo" : "Temperature adherence of 19 or more in a round.",
+      "id" : "thermostat",
+      "name" : "Thermostat"
+    },
+    {
+      "group" : "technique",
+      "hidden" : false,
+      "howTo" : "Efficiency of 9.5 or more in a round.",
+      "id" : "zero-waste",
+      "name" : "Zero Waste"
+    },
+    {
+      "group" : "technique",
+      "hidden" : false,
+      "howTo" : "Average 90 or more over at least two counted rounds of a match.",
+      "id" : "ace-match",
+      "name" : "Ace Match"
+    },
+    {
+      "group" : "technique",
+      "hidden" : false,
+      "howTo" : "Finish a match of two or more counted rounds with no ease-off warnings.",
+      "id" : "quiet-match",
+      "name" : "Quiet Match"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Beat a bot for the first time.",
+      "id" : "first-blood",
+      "name" : "First Blood"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Beat a bot rated 300 or more above you.",
+      "id" : "giant-killer",
+      "name" : "Giant Killer"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Win a multi-round match without losing a round.",
+      "id" : "clean-sweep",
+      "name" : "Clean Sweep"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Win a match after losing round 1.",
+      "id" : "comeback",
+      "name" : "Comeback"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Beat every bot in Tier 1.",
+      "id" : "tier-1-cleared",
+      "name" : "Tier 1 Cleared"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Beat every bot in Tier 2.",
+      "id" : "tier-2-cleared",
+      "name" : "Tier 2 Cleared"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Beat every bot in Tier 3.",
+      "id" : "tier-3-cleared",
+      "name" : "Tier 3 Cleared"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Beat every bot in Tier 4.",
+      "id" : "tier-4-cleared",
+      "name" : "Tier 4 Cleared"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Beat the Final Boss.",
+      "id" : "lungs-of-steel",
+      "name" : "Lungs of Steel"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : true,
+      "howTo" : "Finish a match against a bot level.",
+      "id" : "dead-heat",
+      "name" : "Dead Heat"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Beat your own ghost.",
+      "id" : "ghost-buster",
+      "name" : "Ghost Buster"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : false,
+      "howTo" : "Beat seven different bots.",
+      "id" : "roster-run",
+      "name" : "Roster Run"
+    },
+    {
+      "group" : "faceoff",
+      "hidden" : true,
+      "howTo" : "Beat every bot, Final Boss included.",
+      "id" : "full-roster",
+      "name" : "Full Roster"
+    },
+    {
+      "group" : "care",
+      "hidden" : false,
+      "howTo" : "Log your first clean inside its due window.",
+      "id" : "fresh-glass",
+      "name" : "Fresh Glass"
+    },
+    {
+      "group" : "care",
+      "hidden" : false,
+      "howTo" : "Four cleans on time in a row.",
+      "id" : "on-schedule",
+      "name" : "On Schedule"
+    },
+    {
+      "group" : "care",
+      "hidden" : false,
+      "howTo" : "Swap two different tracked parts on schedule.",
+      "id" : "spare-parts",
+      "name" : "Spare Parts"
+    },
+    {
+      "group" : "care",
+      "hidden" : false,
+      "howTo" : "Eight paid cleans.",
+      "id" : "long-haul",
+      "name" : "Long Haul"
+    },
+    {
+      "group" : "care",
+      "hidden" : true,
+      "howTo" : "Log an inspection.",
+      "id" : "eagle-eye",
+      "name" : "Eagle Eye"
+    },
+    {
+      "group" : "cadence",
+      "hidden" : false,
+      "howTo" : "Complete a Daily Challenge.",
+      "id" : "daily-first",
+      "name" : "Daily Debut"
+    },
+    {
+      "group" : "cadence",
+      "hidden" : false,
+      "howTo" : "Complete seven Daily Challenges.",
+      "id" : "daily-7",
+      "name" : "Daily x7"
+    },
+    {
+      "group" : "cadence",
+      "hidden" : false,
+      "howTo" : "Complete thirty Daily Challenges.",
+      "id" : "daily-30",
+      "name" : "Daily x30"
+    },
+    {
+      "group" : "cadence",
+      "hidden" : false,
+      "howTo" : "Complete a weekly quest.",
+      "id" : "quest-first",
+      "name" : "Quest Taker"
+    },
+    {
+      "group" : "cadence",
+      "hidden" : false,
+      "howTo" : "Complete all three weekly quests in one week.",
+      "id" : "quest-board-cleared",
+      "name" : "Board Cleared"
+    },
+    {
+      "group" : "cadence",
+      "hidden" : false,
+      "howTo" : "Clear the quest board in four different weeks.",
+      "id" : "quest-weeks-4",
+      "name" : "Four Boards"
+    },
+    {
+      "group" : "cadence",
+      "hidden" : true,
+      "howTo" : "A streak freeze covered a missed day.",
+      "id" : "frost-saver",
+      "name" : "Frost Saver"
+    },
+    {
+      "group" : "cadence",
+      "hidden" : false,
+      "howTo" : "Reach level 10.",
+      "id" : "level-10",
+      "name" : "Level 10"
+    },
+    {
+      "group" : "cadence",
+      "hidden" : false,
+      "howTo" : "Reach level 25.",
+      "id" : "level-25",
+      "name" : "Level 25"
+    },
+    {
+      "group" : "cadence",
+      "hidden" : true,
+      "howTo" : "Reach the level cap.",
+      "id" : "level-50",
+      "name" : "Level 50"
+    },
+    {
+      "group" : "collection",
+      "hidden" : false,
+      "howTo" : "Own your first cosmetic beyond the starters.",
+      "id" : "first-cosmetic",
+      "name" : "First Find"
+    },
+    {
+      "group" : "collection",
+      "hidden" : false,
+      "howTo" : "Complete a cosmetic set.",
+      "id" : "full-set",
+      "name" : "Full Set"
+    },
+    {
+      "group" : "collection",
+      "hidden" : false,
+      "howTo" : "Try every theme.",
+      "id" : "every-theme",
+      "name" : "Every Theme"
+    },
+    {
+      "group" : "collection",
+      "hidden" : false,
+      "howTo" : "Own 25 cosmetics.",
+      "id" : "collector",
+      "name" : "Collector"
+    },
+    {
+      "group" : "collection",
+      "hidden" : false,
+      "howTo" : "Own 50 cosmetics.",
+      "id" : "curator",
+      "name" : "Curator"
+    },
+    {
+      "group" : "collection",
+      "hidden" : true,
+      "howTo" : "Own ten accent colours.",
+      "id" : "rainbow",
+      "name" : "Rainbow"
+    },
+    {
+      "group" : "collection",
+      "hidden" : true,
+      "howTo" : "Have a cosmetic equipped in every slot.",
+      "id" : "dressed-up",
+      "name" : "Dressed Up"
+    }
+  ],
+  "version" : 1
+}
