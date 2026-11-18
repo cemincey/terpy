@@ -94,6 +94,7 @@ struct SettingsView: View {
                                 accessibilityID: "settings.roster") {
                     FaceoffRosterSettingsView(store: FaceoffHub.store(for: model))
                 }
+                HouseSettingsToggle()   // N5 §6.7: The House master switch
             }
 
             TSectionLabel(text: "App")
