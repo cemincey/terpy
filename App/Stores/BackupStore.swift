@@ -325,7 +325,7 @@ final class AppBackupStore {
         M8Hub.care(model).resetAll()
         M8Hub.settings(model).resetToDefaults()
         let archive = FaceoffArchive(inMemory: model.screenshotMode)
-        for k in [FaceoffArchive.Key.rating, .progress, .peaks, .ghost, .history] { archive.remove(k) }
+        for k in [FaceoffArchive.Key.rating, .progress, .peaks, .ghost, .history, .personalBests] { archive.remove(k) }
         FaceoffHub.store(for: model).reloadFromArchive()   // N1 B9
         ProgressionHub.store(for: model).resetAll()        // N4: level 0 with the starter cosmetics
         EconomyHub.store(for: model).resetAll()            // N5: a fresh wallet; the live stores follow at once
