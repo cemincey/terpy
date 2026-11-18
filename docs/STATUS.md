@@ -2,7 +2,7 @@
 
 _Updated 2026-11-18. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md and TERPY_V1_1_PROMPT.md)._
 
-## Milestone: N1 — Stability (v1.0.1) · code done · awaiting CI + the owner's smoke test
+## Milestone: N1 — Stability (v1.0.1) · built, CI + IPA green · awaiting the owner's smoke test
 
 ### What should now work
 - **Draw meters** (Heat `DrawMeter`, faceoff Rip Meter): integer-encoded `led/dif` values decode (they never could: candidate A, confirmed by test). If the sensor gives nothing for 2 s during a cycle, both meters say **No draw reading**.
@@ -17,7 +17,8 @@ _Updated 2026-11-18. Re-read this at the start of every session (with TERPY_MAST
 ### Verification record (N1)
 - Windows `swift test`: 398 tests, 0 failures (N1 adds `N1StabilityTests`, `N1RecorderResumeTests`, `N1BackupTests`, `N1ReminderTests`).
 - `scripts/check-haptics.ps1`: passes.
-- App code: reviewed (Claude Opus, high): no compile errors found; 5 logic bugs fixed (DECISIONS). Not yet compiled: CI `kit` and the IPA build need a push to GitHub (owner OK).
+- App code: reviewed (Claude Opus, high): no compile errors found; 5 logic bugs fixed (DECISIONS).
+- CI on `a2e384b`: `kit` green (run 44365829049). Screenshots ran automatically on the push (App/ paths on `main`, run 44365828976, green, ~11 macOS min, unplanned for N1). Unsigned IPA green (run 44373675385, artifact `Terpy-unsigned-ipa`, 3.7 MB). The IPA was not downloaded or inspected this session.
 - Not on hardware. The owner runs `docs/SMOKE_TEST.md`; the draw meter must move on the real Proxy before N1 is done.
 
 ### Open for N1 (needs the owner)
