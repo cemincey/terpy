@@ -17,3 +17,4 @@ Config/Secrets.xcconfig
 # macOS / editor noise
 .DS_Store
 *.swp
+build-output/
