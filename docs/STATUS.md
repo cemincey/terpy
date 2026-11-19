@@ -1,6 +1,33 @@
 # Terpy — Status
 
-_Updated 2026-11-18. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md and TERPY_V1_1_PROMPT.md)._
+_Updated 2026-11-19. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md and TERPY_V1_1_PROMPT.md)._
+
+## v1.4.0 — N2–N5 built (themes, moments/sound/haptics, progression, The House) · IPA built · awaiting the owner's device test
+
+### What should now work (all of it in Demo mode)
+- **N2 themes:** theme engine tokens (no per-theme special cases); **Sage** and **Grandaddy Purp** (dark only), five-tile live picker, widgets/Live Activities in the theme's palette, alternate icons (Sage, Purp + 4 cosmetic icons) with "Match icon to theme".
+- **N3 moments:** Ready bloom, cycle recap card, score reveal, round/match bursts per theme, rank-up takeover, trophy reveal, personal bests, ladder-tier callout, Today card; synthesized sound effects (switch in Units & feel, obeys silent switch); Haptics Full patterns. Victory lights deferred.
+- **N4 progression:** XP (technique and cadence only, first three matches a day), levels to 50 with titles, Daily done state + streak with freezes, three weekly quests, ~40 stickers, ~60 cosmetics that apply (accent, dial skin, win effect, lighting look, app icon, title).
+- **N5 The House (play money):** wallet + ledger, stipend, wagers and prop bets, double or nothing, capsule machine with pity, weekly wheel, Terp Slots (92 %), scratch-offs (90 %), odds sheets, master switch.
+- **Backup format 3** with progression and economy; restore/reset reload live stores.
+
+### Verification record (v1.4)
+- Windows `swift test`: 557 tests, 1 skipped, 0 failures. CI `kit` (Linux Swift 6.0) green on the merged foundations.
+- IPA: run 44459537259, compiled on `macos-15-intel` with Xcode 26.3; app and widget 1.4.0 (5), 6.5 MB. The first full compile found one type-checker timeout (fixed). Inspected: `com.terpy.app`, iOS 26.0 min, widget extension embedded, 6 alternate icons registered, unlock key present (32 hex, not printed), Economy/Stickers/Cosmetics JSON bundled.
+- Opus-high review of N2–N5: 8 findings fixed (DECISIONS 2026-11-19).
+- Not on hardware. No screenshot run yet. Sound timbre, haptic feel and animation smoothness were never seen or heard.
+
+### Owner: test v1.4
+- Sideload `build-output/v1.4/…/Terpy-1.4.0-unsigned.ipa`, run `docs/SMOKE_TEST.md`, then `ON_DEVICE_TESTS.md` Phase 13 (steps 130–150). Send the diagnostics export, the Sensor check screenshots, and the failed step numbers.
+
+### Open
+- Draw meter on the Proxy (N1 §2.1 A vs B) is still unproven.
+- Tag `v1.0.1` / `v1.4.0`: owner's call.
+- One screenshot run after the device test (contrast of Sage/Purp over real glass).
+- Numbers in §5–§6 (XP, Terps, odds): retune after a week of use.
+- Sticker, cosmetic and title names need the owner's persona-rule check.
+
+---
 
 ## Milestone: N1 — Stability (v1.0.1) · built, CI + IPA green · awaiting the owner's smoke test
 

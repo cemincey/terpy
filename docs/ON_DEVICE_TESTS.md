@@ -320,6 +320,32 @@ Open the **Lights** tab.
 129. **Lights disconnected.** Forget nothing; just let the device sleep until Terpy shows not connected, open Lights.
      → Retry now / Use Demo mode buttons are there; after a failed write, "Try again" clears the error (U5).
 
+## Phase 13 — v1.4.0 (N2–N5: themes, moments, progression, The House), 2026-11-19
+
+Run these in **Demo mode** first (everything works without the device), then the device-only ones (133, 146) on the Proxy.
+
+130. **Themes: Sage.** Settings → Theme → Sage. Moss backdrop with faint dark leaf shadows swaying slowly (still with Reduce Motion); serif titles; dark-only note under Appearance; pale-green capsule primary buttons. Start a Demo cycle: a few leaf specks drift above the dial; heat ring runs mint → yellow → orange → red.
+131. **Themes: Grandaddy Purp.** Violet void drifts slowly; glass cards have a violet tint and a bright top-left bevel; selected tab, chips, toggles that are on and the slider thumb glow. While a cycle runs the dial glow breathes and Stop stays fully visible. Increase Contrast halves the glow. A pressed primary button sinks ~2 pt.
+132. **Themes: Reduce Transparency + large text.** Reduce Transparency on in Sage and Purp: solid surfaces, flat backdrop, Purp keeps its bevel. Largest Dynamic Type: the five theme tiles and the Theme card wrap without clipping.
+133. **Alternate icons.** Settings → Theme → Match icon to theme on: iOS asks once; the icon becomes the theme's (Sage leaf, Purp drop; others keep the T). Settings → App icon: once unlocked (Demo: Collection → Open everything), pick Kief / Gold Leaf / Resin Drop / Lungs of Steel; a theme change no longer overrides it until 'Follow the theme again'. *This settles open question 3: alternate icons on a free-signed sideload.*
+134. **Widgets / Live Activities follow the theme.** In Sage and Purp the widget and the Live Activity backgrounds follow the theme and text stays readable; Glassware looks as before.
+135. **Moments: Ready + recap.** Demo cycle: at temperature the ring flashes, the head pulses once, the Ready chime plays; the temperature stays visible. When the cycle ends a recap card (time at temperature, peak, pulls, steadiness) shows under the controls; one tap or 8 s closes it.
+136. **Moments: faceoff.** Round result: your score counts up while five bars fill, then the bot's, then the winner stamp (~3 s, tap to skip). A win plays the theme's burst (match > round). Rank-up takeover with one Continue; Trophy earned card on a first win over a bot; new-tier callout's See roster opens the roster with Stop at the top. Reduce Motion: fades only.
+137. **Sound and haptics.** Units & feel → Sound effects off: silent. On: countdown ticks, score ticks, round win/loss, match win. Silent switch on: nothing plays; your music keeps playing. Haptics Full: Ready, score ticks, win, rank up feel distinct; Subtle as before; Off silent.
+138. **Today card.** Home shows counted sessions today, the Daily Challenge state and streak, and a Next up line (due care item or next quest); tapping opens Stats.
+139. **Progression.** 1v1 lobby: level card (level, title, XP bar, 'Matches that still pay XP today: n of 3'), streak + freezes card, Sticker book and Weekly quests. Play a Daily: Rewards section on the result; the lobby Daily row says Done; a replay pays nothing. A 4th match in a day shows the plain daily-limit line and pays no match XP or Terps.
+140. **Stickers and quests.** Sticker book: hidden stickers are dashed silhouettes; emblems follow the theme. Quests: three with 'n of m' progress, the week label, no countdown. Cycle through all five themes: the 'every theme tried' sticker arrives.
+141. **Collection.** Settings → Appearance → Collection (Demo: Open everything). Use an accent colour (e.g. #1F6F8B) on each theme: text and buttons stay readable. Each dial skin: same arc extent and numbers. Win-effect previews; Reduce Motion shows a still frame. Lights → Unlocked: a persona look changes the studio colours; nothing is written while heating.
+142. **The House: wallet.** 1v1 → The House: 'Play money. No cash value.' shown once; balance 200, earn card, free daily pull and weekly spin, the three games, stats, ledger (last 50), Odds for every game with pity counters.
+143. **Capsule and wheel.** Free pull, then a 100 pull: the capsule cracks in the rarity colour, VoiceOver says the rarity; Use now equips, Later keeps it. A duplicate converts to Terps. Kill the app mid-animation and relaunch: the same result shows, no new charge. Weekly wheel: the pointer lands on the booked segment; then 'This week's spin is used.'
+144. **Slots and scratch-offs.** Slots at 5/10/25: reels stop left to right with a sound and haptic each; the result matches the middle row; the balance counts up after the last reel; hold-to-spin works, there is no auto-spin. Scratch-off: scratch with a finger, and 'Reveal all' on another card; winning cells get a ring and check; the prize matches the Odds table.
+145. **Wagers.** Demo Quick vs a bot: on the pre-round card pick 50 ('Stake 50 → win pays N'), add a Clean-sheet prop, place it. Win: settlement line and a quiet 'Rematch, double or nothing (N)' option. Keep it close on, or a Ghost race: no wager card. More than 3 wagered matches in a day is refused.
+146. **Wager edge cases.** Real device, wagered match: walk out of range mid-round past the 15 s grace: the match ends with a 'Match ended' note and the stake comes back. Swipe-kill the app mid-match and reopen: the stake is forfeited (quitting by choice).
+147. **House switch.** Settings → 1v1 → The House off: the House rows on 1v1 and Home, the wager card and double-or-nothing all disappear; XP, stickers and level cosmetics still work.
+148. **Care pay rule.** Log a clean while the reminder is due: it pays once. A second clean within 7 days pays nothing. The Warm Q-tip routine pays nothing.
+149. **Demo isolation and backup.** Demo on, play a match, Demo off: real XP and balance unchanged. Back up now: the file says schemaVersion 3 with progression and economy sections; Reset (type RESET) then Restore: level, balance and owned cosmetics return without a restart.
+150. **Accessibility pass (v1.4).** VoiceOver on the lobby, Quests, Sticker book, Collection, House and result screens: labels read as one element; slot results and capsule rarity are spoken. Dynamic Type AX3–AX5: data rows stack, nothing clipped. Stop appears on House screens while a cycle runs.
+
 ## Wrap-up (optional, destructive, do last)
 
 103. **Reset app data.** Data & privacy → Reset → type RESET.
@@ -359,4 +385,5 @@ Open the **Lights** tab.
 | 103–104 Wrap-up | | |
 | 105–109 Ramp presets / calibration / sliders / start-flavor / dial rings | | |
 | 110–129 v1.0.1 stability (draw, reconnect, stop, care, backup, haptics) | | |
+| 130–150 v1.4 themes, moments, progression, House | | |
 | Failed step numbers | | |
