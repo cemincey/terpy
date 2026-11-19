@@ -20,6 +20,11 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Select the newest Xcode 26 (iOS 26 SDK; some images default to an older Xcode)
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          ls -d /Applications/Xcode*.app
       - name: Show toolchain
         run: xcodebuild -version && sw_vers && uname -m
       - name: Install XcodeGen
