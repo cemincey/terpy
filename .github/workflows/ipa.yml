@@ -4,6 +4,11 @@ name: Unsigned IPA
 # On a tag the IPA is also attached to a DRAFT release on this private repo (never published from CI).
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label (macos-latest is arm64; use macos-15-intel when arm64 capacity is short)"
+        default: macos-latest
+        required: false
   push:
     tags: ['v*']
 
@@ -12,9 +17,11 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Show toolchain
+        run: xcodebuild -version && sw_vers && uname -m
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Write Config/Secrets.xcconfig from the PUFFCO_ACCESS_KEY secret (never printed)
