@@ -9,7 +9,7 @@
 - **Offline assets:** licensed Cormorant Garamond, Cinzel and IBM Plex Mono; a public-domain plate and static sigil. Licenses and art provenance are in About. Alchemy icon, Ruled Instrument and Dither Dissolve are free accessories, not rewards for use.
 - **Accessibility:** optional faint CRT texture, forced off under Increase Contrast. Texture strength is lower than the style sheet to meet contrast floors; Rubedo metadata uses full ink.
 
-Device checks: ON_DEVICE_TESTS steps 195–205. Build/screenshot results and remaining limitations are recorded in STATUS and THEMES.
+**Not verified:** compiled on CI only. No screenshots, contrast measurement or device run have happened yet; the colour-contrast figures in THEMES are computed from the palettes. Check ON_DEVICE_TESTS steps 195–205 and the legacy-theme regression steps 190–194.
 
 
 ## v1.6.0 (build 6) — Heat and Ramp are two pages

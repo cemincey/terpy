@@ -194,6 +194,32 @@ shadows only darken the mesh, so they cannot lower these ratios.
 Glass surfaces are translucent, so their real contrast depends on the backdrop; the screenshot run is
 the check (see `docs/handoff/M2.md`).
 
+## Alchemy (v2 R4) · OPUS MAGNUM I.1 · 1.7.0
+
+Registered as the sixth theme (`ThemeID.alchemy`). Nine palettes (Citrinitas default, Nigredo, Albedo, Rubedo, Azoth, Mercurius, Viriditas, Vitriol, Saturnus) chosen under Settings → Palette; Albedo is the light appearance and any other palette the dark one, kept in step by `AppModel.setThemeVariant` / `setAppearance`. Built on the R3 engine tokens (no `if theme == .alchemy` in feature views): plate surfaces, stepped motion, dither heat fill, segmented meters, dither-breath loader, dissolve reveal and celebration, CRT overlay, glyph set, instrument dial (`instrumentDial`), `locksDuotone` (other equipped cosmetics cannot add hues, blur or movement). Ritual: Home, onboarding, theme picker, moments, empty states. Laboratory: everything else.
+
+Type: Cormorant Garamond (display, Ritual titles only), Cinzel (plate titles, dial phase), IBM Plex Mono (body, controls, numerals; also in the widget extension). All scale with Dynamic Type. Licences: Settings → About → Font licenses; art provenance: About → Art provenance. One public-domain plate (Maier, Atalanta fugiens, Emblem XXI; no credit required) and a sigil; no AI imagery. New resources about 1.27 MB; IPA grew 6.93 → 7.73 MB.
+
+### Contrast (computed, NOT yet measured on a render)
+
+Method: WCAG 2 ratios from the palette hex values, worst case over independent scanline and grain pixels at the shipped CRT strength (scan 3 %, grain 0.5 %, capped in `CRTStyle.levels` from `OpusContrastPolicy`; the sheet's nominal 5–10 % scanlines and 3.5–6 % grain pushed some pairs under the floors in my estimates, e.g. Nigredo alarm and Rubedo secondary, so Terpy ships weaker texture). Enforced by `AlchemyContrastTests`. Floors: ink ≥ 7, secondary ≥ 4.5, alarm ≥ 4.5. Rubedo's ink-72 tint misses 4.5 under texture, so its secondary text is promoted to full ink. Stop label is base on the alarm fill.
+
+| Palette | Ink | Secondary | Alarm on base | Base on alarm (Stop label) |
+|---|---|---|---|---|
+| Citrinitas | 9.4 | 5.3 | 5.0 | 5.0 |
+| Nigredo | 10.2 | 5.7 | 4.5 | 4.5 |
+| Albedo | 12.3 | 5.4 | 4.9 | 4.9 |
+| Rubedo | 7.3 | 7.3 (full ink) | 16.0 | 16.0 |
+| Azoth | 8.4 | 4.7 | 5.6 | 5.6 |
+| Mercurius | 9.9 | 5.6 | 5.1 | 5.1 |
+| Viriditas | 10.8 | 6.0 | 5.8 | 5.8 |
+| Vitriol | 8.7 | 5.0 | 6.2 | 6.2 |
+| Saturnus | 8.1 | 4.7 | 4.9 | 4.9 |
+
+Rubedo's alarm is the light opposite and is drawn as an inverted band, so its alarm-on-base figure is high by design. Antialiased glyph edges, the real display, brightness and Increase Contrast were not measured: the owner skipped the R4 screenshot run, so these remain unverified until the owner's phone test. `scripts/alchemy-contrast.py` measures real captures (`-screen contrast -variant <palette>`) if a run is ever made.
+
+Closest to a floor: Nigredo and Saturnus alarm (4.5 / 4.9), Azoth and Saturnus secondary (4.7). Other limits: dither art and the plate are drawn at integer scale only; the Dynamic Island inverts a light palette onto its black ground.
+
 ## R3 engine capabilities (not a sixth shipping theme)
 
 `Theme.opus` is an internal OPUS MAGNUM fixture for the token engine. The existing factories opt into none of the new capability defaults. Use `-demo -screenshotMode -plate-engine-preview` to resolve it in the simulator; the screenshot harness forces reduced motion. `-appearance light` resolves Albedo; dark uses `-variant <name>` or Citrinitas by default.
