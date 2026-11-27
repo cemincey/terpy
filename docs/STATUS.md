@@ -19,7 +19,7 @@ v1.4.0 runs well on the owner's Proxy (owner, 2026-11-27). R1 sits on top of it;
 
 ### Verification record (R1)
 - All Swift files in `App/` and `Extensions/` pass `swiftc -parse` (syntax only); `check-spacing.ps1` and `check-haptics.ps1` exit 0. TerpyKit was not touched (557 tests unchanged, not re-run this session).
-- **CI:** the unsigned IPA compiled green on the merged R1 code (run 45949510588, `r1` @ `cde56c2`, 6.7 MB); one screenshot run inspected (run 45950429819, 69 shots; findings in DECISIONS). A follow-up commit fixed a duplicate Stop on Home/Heat and see-through strip glass; it was compile-checked by a second IPA run (below).
+- **CI:** the unsigned IPA compiled green on the merged R1 code (run 45949510588, `r1` @ `cde56c2`, 6.7 MB); one screenshot run inspected (run 45950429819, 69 shots; findings in DECISIONS). A follow-up commit fixed a duplicate Stop on Home/Heat and see-through strip glass; the second IPA run (45952015423, `r1` @ `561319e`, 6.7 MB) compiled green. **Sideload `build-output/r1b/Terpy-unsigned-ipa/Terpy-1.4.0-unsigned.ipa`** (the earlier `build-output/r1` IPA lacks the fix).
 - Not on hardware. Screens outside the shot set (match flow, House, Care, Stats, Profiles, sheets, overlay, widgets) were not seen.
 
 ### Next
