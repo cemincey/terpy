@@ -16,7 +16,7 @@ struct ThemePickerGrid: View {
             Array(ids[start..<min(start + perRow, ids.count)])
         }
         // `Grid` (not LazyVGrid) so both tiles in a row share the taller one's height.
-        Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 12) {
+        Grid(alignment: .topLeading, horizontalSpacing: Space.m, verticalSpacing: Space.m) {
             ForEach(rows, id: \.first) { row in
                 GridRow {
                     ForEach(row) { id in

@@ -91,11 +91,11 @@ struct RewardsContent: View {
     private var xpCard: some View {
         let p = theme.palette
         return TCard {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveRow(spacing: Space.s, alignment: .firstTextBaseline) {
                 Text("XP")
                     .font(theme.type.headline)
                     .foregroundStyle(p.textPrimary)
-                Spacer(minLength: Space.s)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text("+\(summary.xpGained)")
                     .font(theme.type.numerals)
                     .foregroundStyle(p.accentText)
@@ -109,12 +109,12 @@ struct RewardsContent: View {
                     .foregroundStyle(p.textSecondary)
             }
             ForEach(rows) { row in
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                AdaptiveRow(spacing: Space.s, alignment: .firstTextBaseline) {
                     Text(row.label)
                         .font(theme.type.callout)
                         .foregroundStyle(p.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: Space.s)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text("+\(row.amount)")
                         .font(theme.type.numeralsSmall)
                         .foregroundStyle(p.textPrimary)
