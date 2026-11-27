@@ -57,10 +57,18 @@ struct BackgroundSettingsSection: View {
             AdaptiveRow(alignment: .firstTextBaseline) {
                 Text(title).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
                 Spacer(minLength: Space.m)
-                Text(value)
-                    .font(theme.type.body)
-                    .foregroundStyle(urgent ? theme.palette.danger : theme.palette.textSecondary)
-                    .multilineTextAlignment(.trailing)
+                HStack(spacing: Space.xs) {
+                    // Urgency is a glyph plus words, never colour alone.
+                    if urgent {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(theme.palette.danger)
+                            .accessibilityHidden(true)
+                    }
+                    Text(value)
+                        .font(theme.type.body)
+                        .foregroundStyle(urgent ? theme.palette.danger : theme.palette.textSecondary)
+                        .multilineTextAlignment(.trailing)
+                }
             }
             .frame(minHeight: 44)
             .accessibilityElement(children: .combine)

@@ -326,7 +326,7 @@ struct HouseValueRow: View {
                     .foregroundStyle(p.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !ax { Spacer(minLength: 8) }
+            if !ax { Spacer(minLength: Space.s) }
             Text(value)
                 .font(theme.type.numeralsSmall)
                 .foregroundStyle(p.textPrimary)

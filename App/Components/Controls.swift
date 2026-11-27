@@ -248,7 +248,7 @@ struct TSlider: View {
                     .lineLimit(ax ? 3 : 1)
                     .minimumScaleFactor(ax ? 1 : 0.8)
                     .layoutPriority(0)
-                if !ax { Spacer(minLength: 8) }
+                if !ax { Spacer(minLength: Space.s) }
                 VStack(alignment: ax ? .leading : .trailing, spacing: 0) {
                     Text(format(value))
                         .font(theme.type.numeralsSmall)

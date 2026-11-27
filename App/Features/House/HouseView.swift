@@ -301,7 +301,7 @@ struct HouseLedgerRow: View {
                     .font(theme.type.caption)
                     .foregroundStyle(p.textSecondary)
             }
-            if !ax { Spacer(minLength: 8) }
+            if !ax { Spacer(minLength: Space.s) }
             VStack(alignment: ax ? .leading : .trailing, spacing: Space.xs) {
                 Text(HouseFormat.signed(entry.amount))
                     .font(theme.type.numeralsSmall)

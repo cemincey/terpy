@@ -66,11 +66,7 @@ struct HeatView: View {
             HeatActionArea()
 
             // N3 cycle recap: inline under the controls, so it never covers Stop or the readout.
-            if let recap = heat.recap, !dev.phase.isRunning {
-                CycleRecapCard(recap: recap, useCelsius: celsius) { heat.dismissRecap() }
-                    .transition(theme.reduceMotion ? AnyTransition.opacity
-                                                   : AnyTransition.move(edge: .top).combined(with: .opacity))
-            }
+            CycleRecapSlot(live: heat.recap, running: dev.phase.isRunning, useCelsius: celsius) { heat.dismissRecap() }
 
             if dev.isDemo && !model.screenshotMode && model.deviceAvailable {
                 TCard {
