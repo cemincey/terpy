@@ -16,7 +16,7 @@ struct ScratchOffView: View {
     var body: some View {
         let economy = EconomyHub.store(for: model)
         let card = cardID.flatMap { id in economy.scratchCards.first { $0.id == id } }
-        TScreen(id: "house.scratch", title: "Scratch-offs", subtitle: "Match three to win that prize", showsNavBar: true) {
+        TScreen(id: "house.scratch", title: "Scratch-offs", subtitle: "Match three to win that prize", showsNavBar: true, mode: .laboratory) {
             if economy.houseEnabled {
                 HouseBalanceLine(balance: heldBalance ?? economy.balance)
                 if let card {
@@ -101,7 +101,7 @@ struct ScratchOffView: View {
             saveNote = "The card is revealed, but saving that didn't work (\(HouseErrorText.message(error))). It may show as unscratched next time."
         }
         heldBalance = nil
-        if card.prize > 0 { Haptics.play(.win) }
+        if card.prize > 0 { MomentFeedback.pattern(.win) }
         HouseFeedback.announce(ScratchText.result(card))
     }
 }
@@ -143,7 +143,7 @@ struct ScratchCardView: View {
                     ScratchFoil(strokes: strokes, uncovered: uncovered, side: side)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
-                        .transition(.opacity)
+                        .transition(theme.revealTransition)
                 }
             }
             .frame(width: side, height: side)
@@ -183,14 +183,14 @@ struct ScratchCardView: View {
 
     private func reveal(_ i: Int) {
         guard !finished, !uncovered.contains(i) else { return }
-        withAnimation(theme.reduceMotion ? nil : .easeOut(duration: 0.2)) { _ = uncovered.insert(i) }
+        withAnimation(theme.reduceMotion ? nil : theme.motion.ease(0.2)) { _ = uncovered.insert(i) }
         HouseFeedback.scratch()
         if uncovered.count >= 9 { complete() }
     }
 
     private func revealAll() {
         guard !finished else { return }
-        withAnimation(theme.reduceMotion ? nil : .easeOut(duration: 0.35)) { uncovered = Set(0..<9) }
+        withAnimation(theme.reduceMotion ? nil : theme.motion.ease(0.35)) { uncovered = Set(0..<9) }
         HouseFeedback.scratch()
         complete()
     }
@@ -253,7 +253,7 @@ private struct ScratchCell: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
             if winner {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: theme.featureRadius(12), style: .continuous)
                     .stroke(p.success, lineWidth: 4)
                     .padding(Space.xs)
                 Image(systemName: "checkmark.circle.fill")
@@ -289,9 +289,13 @@ private struct ScratchFoil: View {
         let cell = side / 3
         ZStack {
             Canvas { ctx, size in
-                ctx.fill(Path(CGRect(origin: .zero, size: size)),
-                         with: .linearGradient(Gradient(colors: [foilA, foilB]),
-                                               startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
+                if theme.surface == .plate {
+                    ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(p.accent))
+                } else {
+                    ctx.fill(Path(CGRect(origin: .zero, size: size)),
+                             with: .linearGradient(Gradient(colors: [foilA, foilB]),
+                                                   startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
+                }
                 ctx.blendMode = .clear
                 for stroke in strokes where stroke.count > 1 {
                     var path = Path()

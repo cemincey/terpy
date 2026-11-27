@@ -49,7 +49,9 @@ struct RootView: View {
             ? Theme.opus(id: model.themeID, ctx, palette: Theme.opusPalette(for: ctx))
             : Theme.make(model.themeID, ctx)
         ZStack {
-            if model.hasOnboarded {
+            if model.contrastProbe {
+                AlchemyContrastProbe()
+            } else if model.hasOnboarded {
                 ShellView()
                     .transition(theme.revealTransition)
             } else {
@@ -68,8 +70,12 @@ struct RootView: View {
             // switches it off, and CRTOverlay itself is empty under Increase Contrast.
             if model.crtEnabled { CRTOverlay(mode: model.screenMode).environment(\.theme, theme) }
         }
+        .font(theme.type.body)
         .tint(theme.palette.accentText)
         .preferredColorScheme(forced)
+        .onChange(of: theme.widget, initial: true) { _, palette in
+            BackgroundServices.shared?.updateWidgetPalette(palette)
+        }
         .background(theme.palette.background.ignoresSafeArea())
         .onChange(of: scenePhase) { _, phase in
             // Foreground: reconnect now with backoff. Background: pending connect only (§4, §5.3).

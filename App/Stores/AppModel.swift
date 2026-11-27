@@ -75,6 +75,7 @@ final class AppModel {
 
     let screenshotMode: Bool
     /// Internal simulator harness only: use the plate engine without registering a new theme.
+    let contrastProbe: Bool
     let plateEnginePreview: Bool
     /// Bluetooth: scan, claimed devices, transports (App/BLE).
     let connections: ConnectionManager
@@ -102,6 +103,7 @@ final class AppModel {
         }
         let shots = arguments.contains("-screenshotMode")
         screenshotMode = shots
+        contrastProbe = shots && arguments.contains("-demo") && arg("screen") == "contrast"
         plateEnginePreview = shots && arguments.contains("-demo") && arguments.contains("-plate-engine-preview")
 
         themeID = ThemeID(rawValue: arg("theme") ?? (shots ? "" : defaults.string(forKey: Key.theme) ?? "")) ?? .glassware
@@ -170,6 +172,7 @@ final class AppModel {
     /// Grandaddy Purp) are always dark.
     var forcedScheme: ColorScheme? {
         if !themeID.supportsLight { return .dark }
+        if themeID == .alchemy, themeVariant == "Albedo" { return .light }
         switch appearance {
         case .system: return nil
         case .light: return .light

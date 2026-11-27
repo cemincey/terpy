@@ -44,8 +44,12 @@ struct TerpyStatusWidget: Widget {
         StaticConfiguration(kind: kind, provider: SnapshotProvider()) { entry in
             StatusWidgetView(entry: entry)
                 .containerBackground(for: .widget) {
-                    LinearGradient(colors: WidgetStyle.containerColors,
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    if let p = entry.snapshot?.palette, p.usesPlate {
+                        Color(terpyHex: p.background)
+                    } else {
+                        LinearGradient(colors: WidgetStyle.containerColors,
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    }
                 }
         }
         .configurationDisplayName("Terpy")
@@ -60,11 +64,16 @@ struct StatusWidgetView: View {
 
     var body: some View {
         if let snap = entry.snapshot {
-            switch family {
-            case .systemMedium: MediumView(snap: snap, now: entry.date)
-            case .accessoryCircular: CircularView(snap: snap)
-            case .accessoryRectangular: RectangularView(snap: snap, now: entry.date)
-            default: SmallView(snap: snap, now: entry.date)
+            if let palette = snap.palette, palette.usesPlate {
+                PlateStatusView(snap: snap, now: entry.date, family: family,
+                                style: WidgetInstrumentStyle(palette: palette))
+            } else {
+                switch family {
+                case .systemMedium: MediumView(snap: snap, now: entry.date)
+                case .accessoryCircular: CircularView(snap: snap)
+                case .accessoryRectangular: RectangularView(snap: snap, now: entry.date)
+                default: SmallView(snap: snap, now: entry.date)
+                }
             }
         } else {
             EmptyStateView(family: family, groupAvailable: entry.groupAvailable)
@@ -261,5 +270,128 @@ enum WidgetFormat {
     static func duration(_ seconds: Int) -> String {
         let s = max(seconds, 0)
         return s >= 60 ? "\(s / 60) min \(s % 60) s" : "\(s) s"
+    }
+}
+
+// Capability-only branch: the five original widget layouts above are intentionally unchanged.
+private struct PlateStatusView: View {
+    var snap: WidgetSnapshot
+    var now: Date
+    var family: WidgetFamily
+    var style: WidgetInstrumentStyle
+
+    private var heating: Bool { ["preheat", "ready", "active"].contains(snap.phase) }
+    private var battery: String { snap.batteryPct.map { "\($0)%" } ?? "—" }
+
+    var body: some View {
+        Group {
+            switch family {
+            case .accessoryCircular:
+                VStack(spacing: Space.xs) {
+                    Text(snap.isDemo ? "DEMO" : "BATTERY").font(WidgetInstrumentStyle.mono(.caption2))
+                    Text(battery).font(WidgetInstrumentStyle.mono(.headline, weight: .semibold))
+                    meter
+                }
+                .padding(Space.xs)
+                .overlay { Rectangle().strokeBorder(style.ink, lineWidth: 1) }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel((snap.isDemo ? "Demo. " : "") + WidgetSpoken.battery(snap.batteryPct, charging: snap.charging))
+            case .accessoryRectangular:
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(snap.isDemo ? "TERPY · DEMO" : "TERPY").font(WidgetInstrumentStyle.mono(.caption2, weight: .semibold))
+                    Text("Battery \(battery)").font(WidgetInstrumentStyle.mono(.headline))
+                    Text(snap.statusLine(at: now)).font(WidgetInstrumentStyle.mono(.caption2)).lineLimit(1)
+                    meter
+                }
+            case .systemMedium where heating:
+                HStack(spacing: Space.m) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(snap.isDemo ? "\(snap.deviceName) · DEMO" : snap.deviceName)
+                            .font(WidgetInstrumentStyle.mono(.caption, weight: .semibold)).lineLimit(1)
+                        Text(snap.statusLine(at: now)).font(WidgetInstrumentStyle.mono(.caption2))
+                            .foregroundStyle(style.secondary).lineLimit(1)
+                        Text("Battery \(battery)").font(WidgetInstrumentStyle.mono(.caption))
+                        meter
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    WidgetPlateStopButton(style: style).frame(width: 112) // space-ok: dominant action width
+                }
+                .padding(Space.s)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { WidgetPlateFrame().stroke(style.ink.opacity(0.48), lineWidth: 1) }
+            case .systemSmall where heating:
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(snap.isDemo ? "\(snap.deviceName) · DEMO" : snap.deviceName)
+                        .font(WidgetInstrumentStyle.mono(.caption, weight: .semibold)).lineLimit(1)
+                    Text(snap.statusLine(at: now)).font(WidgetInstrumentStyle.mono(.caption2))
+                        .foregroundStyle(style.secondary).lineLimit(1)
+                    meter
+                    WidgetPlateStopButton(style: style)
+                }
+                .padding(Space.s)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { WidgetPlateFrame().stroke(style.ink.opacity(0.48), lineWidth: 1) }
+            default:
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    HStack {
+                        Text(snap.deviceName.uppercased()).lineLimit(1)
+                        Spacer(minLength: 0)
+                        if snap.isDemo { Text("DEMO").accessibilityLabel("Demo data") }
+                    }
+                    .font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+                    if family == .systemMedium {
+                        HStack(alignment: .top, spacing: Space.m) {
+                            session
+                            Spacer(minLength: 0)
+                            VStack(alignment: .trailing, spacing: Space.xs) {
+                                Text(battery).font(WidgetInstrumentStyle.mono(.title2, weight: .semibold))
+                                Text(snap.charging ? "Charging" : "Battery").font(WidgetInstrumentStyle.mono(.caption2))
+                                Text(snap.lastRipScore.map { "Rip \($0)" } ?? "No score")
+                                    .font(WidgetInstrumentStyle.mono(.caption))
+                            }
+                        }
+                    } else {
+                        Text(battery)
+                            .font(WidgetInstrumentStyle.mono(.largeTitle, weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                        Text(snap.charging ? "Battery · charging" : "Battery").font(WidgetInstrumentStyle.mono(.caption2))
+                    }
+                    meter
+                    Text(snap.statusLine(at: now))
+                        .font(WidgetInstrumentStyle.mono(.caption2))
+                        .foregroundStyle(style.secondary).lineLimit(1)
+                    if heating {
+                        // Never start heat. Even a stale snapshot keeps an explicit safe Stop affordance.
+                        WidgetPlateStopButton(style: style)
+                    }
+                }
+                .padding(Space.s)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .overlay { WidgetPlateFrame().stroke(style.ink.opacity(0.48), lineWidth: 1) }
+            }
+        }
+        .foregroundStyle(style.ink)
+    }
+
+    private var meter: some View {
+        WidgetPlateMeter(progress: Double(snap.batteryPct ?? 0) / 100, style: style)
+            .accessibilityLabel(WidgetSpoken.battery(snap.batteryPct, charging: snap.charging))
+    }
+
+    private var session: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text("LAST SESSION").font(WidgetInstrumentStyle.mono(.caption2)).foregroundStyle(style.secondary)
+            if let s = snap.lastSession {
+                HStack(spacing: Space.xs) {
+                    WidgetPlateSwatch(hex: s.colorHex, style: style)
+                    Text(s.profileName).font(WidgetInstrumentStyle.mono(.subheadline, weight: .semibold)).lineLimit(1)
+                }
+                Text("\(WidgetTemp.full(s.peakF, celsius: snap.celsius)) · \(WidgetFormat.duration(s.durationS))")
+                    .font(WidgetInstrumentStyle.mono(.caption)).lineLimit(1)
+            } else {
+                Text("No sessions yet").font(WidgetInstrumentStyle.mono(.caption))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

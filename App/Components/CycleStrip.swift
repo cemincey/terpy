@@ -55,8 +55,8 @@ struct CycleStrip: View {
             .padding(.horizontal, Space.m)   // same inset as the tab bar below it
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("cycleStrip")
-            .transition(theme.reduceMotion ? AnyTransition.opacity
-                                           : AnyTransition.move(edge: .bottom).combined(with: .opacity))
+            .transition(theme.plate != nil ? theme.revealTransition : (theme.reduceMotion ? AnyTransition.opacity
+                                           : AnyTransition.move(edge: .bottom).combined(with: .opacity)))
         }
     }
 
@@ -89,7 +89,7 @@ struct ActionErrorBanner: View {
             let p = theme.palette
             HStack(alignment: .top, spacing: Space.m) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(p.warning)
+                    .foregroundStyle(theme.plate == nil ? p.warning : p.danger)
                     .accessibilityHidden(true)
                 Text(err)
                     .font(theme.type.callout)
@@ -112,8 +112,8 @@ struct ActionErrorBanner: View {
             .padding(.horizontal, Space.m)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("actionError")
-            .transition(theme.reduceMotion ? AnyTransition.opacity
-                                           : AnyTransition.move(edge: .bottom).combined(with: .opacity))
+            .transition(theme.plate != nil ? theme.revealTransition : (theme.reduceMotion ? AnyTransition.opacity
+                                           : AnyTransition.move(edge: .bottom).combined(with: .opacity)))
         }
     }
 }

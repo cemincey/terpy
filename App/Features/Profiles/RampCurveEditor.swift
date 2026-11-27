@@ -91,9 +91,14 @@ struct RampCurveEditor: View {
                             set: { v in if i < curve.boosts.count { curve.boosts[i].atS = min(max(v.rounded(), 0), maxT) } }),
                                  in: 0...maxT, step: 1) { "\(Int($0)) s" }
                         Button { if i < curve.boosts.count { curve.boosts.remove(at: i) } } label: {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(p.danger)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
+                            HStack(spacing: Space.xs) {
+                                if theme.surface == .plate { Image(systemName: "exclamationmark.triangle.fill") }
+                                Image(systemName: "minus.circle.fill")
+                            }
+                            .font(theme.type.caption)
+                            .foregroundStyle(p.danger)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(TTapStyle())
                         .accessibilityLabel("Remove boost")

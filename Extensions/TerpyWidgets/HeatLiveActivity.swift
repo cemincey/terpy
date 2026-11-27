@@ -10,11 +10,21 @@ import WidgetKit
 struct HeatLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TerpyActivityAttributes.self) { context in
-            HeatLockScreenView(attributes: context.attributes, state: context.state, stale: context.isStale)
-                .activityBackgroundTint(WidgetStyle.activityTint)
-                .activitySystemActionForegroundColor(.white)
+            let p = context.state.palette ?? WidgetStyle.palette
+            Group {
+                if p.usesPlate {
+                    PlateHeatLockScreenView(attributes: context.attributes, state: context.state,
+                                            stale: context.isStale, style: WidgetInstrumentStyle(palette: p))
+                } else {
+                    HeatLockScreenView(attributes: context.attributes, state: context.state, stale: context.isStale)
+                }
+            }
+            .activityBackgroundTint(p.usesPlate ? Color(terpyHex: p.background) : WidgetStyle.activityTint)
+            .activitySystemActionForegroundColor(p.usesPlate ? Color(terpyHex: p.text) : .white)
         } dynamicIsland: { context in
             let s = context.state
+            let p = s.palette ?? WidgetStyle.palette
+            if p.usesPlate { return plateHeatIsland(context, palette: p) }
             let tint = Color(terpyHex: s.profileColorHex)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -219,4 +229,89 @@ extension TerpyActivityAttributes.ContentState {
         if let b = batteryPct { return "Battery \(b) percent" }
         return "No reading"
     }
+}
+
+private struct PlateHeatLockScreenView: View {
+    var attributes: TerpyActivityAttributes
+    var state: TerpyActivityAttributes.ContentState
+    var stale: Bool
+    var style: WidgetInstrumentStyle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text(state.phaseLabel).font(WidgetInstrumentStyle.mono(.headline, weight: .semibold))
+                Spacer(minLength: 0)
+                Text(state.headline).font(WidgetInstrumentStyle.mono(.title2, weight: .semibold))
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityLabel(state.spokenHeadline)
+            }
+            HStack(spacing: Space.xs) {
+                WidgetPlateSwatch(hex: state.profileColorHex, style: style)
+                Text(state.profileName).lineLimit(1)
+                Text("· \(attributes.deviceName)").lineLimit(1)
+                Spacer(minLength: 0)
+                if let endsAt = state.endsAt, endsAt > Date() {
+                    Text(timerInterval: Date()...endsAt, countsDown: true).monospacedDigit()
+                        .frame(maxWidth: 60) // space-ok: countdown width, not a tap target
+                }
+            }
+            .font(WidgetInstrumentStyle.mono(.caption))
+            .foregroundStyle(style.secondary)
+            if state.isRunning {
+                WidgetPlateMeter(progress: state.progress, style: style, cells: 16)
+                    .accessibilityLabel("Cycle progress")
+                Text("Target \(WidgetTemp.full(state.targetF, celsius: state.celsius))")
+                    .font(WidgetInstrumentStyle.mono(.caption2)).foregroundStyle(style.secondary)
+            }
+            if stale || !state.connected {
+                Text(state.connected ? "Waiting for an update…" : state.statusText)
+                    .font(WidgetInstrumentStyle.mono(.caption)).foregroundStyle(style.secondary)
+            }
+            WidgetPlateHeatButtons(state: state, style: style)
+        }
+        .foregroundStyle(style.ink)
+        .padding(Space.m)
+        .overlay { WidgetPlateFrame().stroke(style.ink.opacity(0.48), lineWidth: 1).padding(Space.xs) }
+    }
+}
+
+@MainActor
+private func plateHeatIsland(_ context: ActivityViewContext<TerpyActivityAttributes>, palette: WidgetPalette) -> DynamicIsland {
+    let s = context.state
+    let style = WidgetInstrumentStyle(palette: palette).island
+    return DynamicIsland {
+        DynamicIslandExpandedRegion(.leading) {
+            Text(s.phaseLabel).font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+                .foregroundStyle(style.ink)
+        }
+        DynamicIslandExpandedRegion(.trailing) {
+            Text(s.headline).font(WidgetInstrumentStyle.mono(.headline, weight: .semibold))
+                .foregroundStyle(style.ink).accessibilityLabel(s.spokenHeadline)
+        }
+        DynamicIslandExpandedRegion(.center) {
+            HStack(spacing: Space.xs) {
+                WidgetPlateSwatch(hex: s.profileColorHex, style: style)
+                Text(s.profileName).font(WidgetInstrumentStyle.mono(.caption)).lineLimit(1)
+                    .foregroundStyle(style.ink)
+            }
+        }
+        DynamicIslandExpandedRegion(.bottom) {
+            VStack(spacing: Space.s) {
+                WidgetPlateMeter(progress: s.progress, style: style, cells: 16)
+                    .accessibilityLabel("Cycle progress")
+                WidgetPlateHeatButtons(state: s, style: style)
+            }
+        }
+    } compactLeading: {
+        WidgetPlateMeter(progress: s.progress, style: style, cells: 4).frame(width: 24)
+            .accessibilityLabel("Cycle progress")
+    } compactTrailing: {
+        Text(s.headline).font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+            .foregroundStyle(style.ink).accessibilityLabel(s.spokenHeadline)
+    } minimal: {
+        Text(s.headline).font(WidgetInstrumentStyle.mono(.caption2, weight: .semibold))
+            .foregroundStyle(style.ink).accessibilityLabel(s.spokenHeadline)
+    }
+    .keylineTint(style.ink)
 }

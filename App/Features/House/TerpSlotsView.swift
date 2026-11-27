@@ -23,7 +23,7 @@ struct TerpSlotsView: View {
     var body: some View {
         let economy = EconomyHub.store(for: model)
         let reels = economy.config.slots.reels
-        TScreen(id: "house.slots", title: "Terp Slots", subtitle: "Three reels · one payline", showsNavBar: true) {
+        TScreen(id: "house.slots", title: "Terp Slots", subtitle: "Three reels · one payline", showsNavBar: true, mode: .laboratory) {
             if economy.houseEnabled {
                 HouseBalanceLine(balance: heldBalance ?? economy.balance)
                 SlotMachineWindow(reels: reels, stops: stops, spinning: spinningReels,
@@ -188,7 +188,7 @@ private struct SlotMachineWindow: View {
         .padding(Space.m)
         .overlay {
             // The payline across the middle row.
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: theme.featureRadius(10), style: .continuous)
                 .stroke(winning ? p.success : p.accentText, lineWidth: winning ? 4 : 2)
                 .frame(height: 64)
                 .padding(.horizontal, Space.xs)
@@ -216,7 +216,7 @@ private struct SlotReelColumn: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Space.xs)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(p.surfaceRaised.opacity(0.6)))
+        .background(RoundedRectangle(cornerRadius: theme.featureRadius(10), style: .continuous).fill(p.surfaceRaised.opacity(0.6)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Reel \(index + 1)")
         .accessibilityValue(spinning ? "Spinning" : symbol(at: 0).map { $0.houseGlyph.name } ?? "")
@@ -233,7 +233,7 @@ private struct SlotReelColumn: View {
         if let s = symbol(at: offset) {
             HouseGlyph(kind: s.houseGlyph, size: offset == 0 ? 52 : 34)
                 .frame(height: offset == 0 ? 56 : 38)
-                .blur(radius: spinning && !theme.reduceMotion ? 1.5 : 0)
+                .blur(radius: spinning && theme.featureMoves ? 1.5 : 0)
         } else {
             Color.clear.frame(height: offset == 0 ? 56 : 38)
         }
@@ -265,6 +265,7 @@ private struct SlotResultLine: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(minHeight: 24, alignment: .leading)
         .accessibilityLabel(result.map { SlotText.spoken($0) } ?? "")
+        .environment(\.screenMode, .ritual)
     }
 }
 

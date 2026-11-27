@@ -81,7 +81,7 @@ struct DialSkinRing: View {
         case .dashed:
             let p = period(13)
             return StrokeStyle(lineWidth: width, lineCap: .butt, dash: [p * 0.64, p * 0.36])
-        case .solid, .cometTail, .tapered, .braided:
+        case .solid, .cometTail, .tapered, .braided, .instrument:
             return nil
         }
     }

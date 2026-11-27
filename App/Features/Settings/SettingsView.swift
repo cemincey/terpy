@@ -12,7 +12,7 @@ struct SettingsView: View {
     var body: some View {
         let p = theme.palette
         let settings = M8Hub.settings(model)
-        TScreen(id: "settings", title: "Settings", showsNavBar: true) {
+        TScreen(id: "settings", title: "Settings", showsNavBar: true, mode: .laboratory) {
             TSectionLabel(text: "Your data")
             TCard {
                 SettingsLinkRow(title: "Stats & history", detail: "Sessions, charts, export", systemImage: "chart.bar.xaxis",
@@ -23,6 +23,7 @@ struct SettingsView: View {
 
             TSectionLabel(text: "Theme")
             ThemePickerGrid(selection: model.themeID) { model.setTheme($0) }
+                .environment(\.screenMode, .ritual)
             ThemeVariantPicker()
             TCard {
                 Text("Appearance")
@@ -236,7 +237,7 @@ struct LicensesView: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        TScreen(id: "licenses", title: "Font licenses", subtitle: "SIL Open Font License 1.1", showsNavBar: true) {
+        TScreen(id: "licenses", title: "Font licenses", subtitle: "SIL Open Font License 1.1", showsNavBar: true, mode: .laboratory) {
             ForEach(TerpyFonts.licenses, id: \.file) { item in
                 TCard {
                     Text(item.family)

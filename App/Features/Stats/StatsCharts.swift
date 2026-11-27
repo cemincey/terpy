@@ -52,6 +52,7 @@ struct AvgTempChart: View {
         let color = theme.palette.accent2
         if points.isEmpty {
             SettingsNote("No counted dabs in this range.")
+                    .environment(\.screenMode, .ritual)
         } else {
             Chart(points) { pt in
                 LineMark(x: .value("Date", pt.date), y: .value("Temp", pt.value))
@@ -90,14 +91,20 @@ struct ProfileUsageChart: View {
     var body: some View {
         let p = theme.palette
         VStack(alignment: .leading, spacing: Space.s) {
-            Chart(usage, id: \.key) { u in
-                SectorMark(angle: .value("Dabs", u.dabs), innerRadius: .ratio(0.55), angularInset: 1.5)
-                    .foregroundStyle(by: .value("Profile", u.name))
+            if theme.surface != .plate {
+                Chart(usage, id: \.key) { u in
+                    SectorMark(angle: .value("Dabs", u.dabs), innerRadius: .ratio(0.55), angularInset: 1.5)
+                        .foregroundStyle(by: .value("Profile", u.name))
+                }
+                .frame(height: 170)
+                .accessibilityLabel("Profile usage")
             }
-            .frame(height: 170)
-            .accessibilityLabel("Profile usage")
             ForEach(usage, id: \.key) { u in
                 SettingsValueRow(u.name, "\(u.dabs) · \(Int((u.share * 100).rounded())) %")
+                if theme.surface == .plate {
+                    TMeter(fraction: u.share, height: 8, emptyShowsMin: false)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .foregroundStyle(p.textPrimary)
@@ -144,7 +151,7 @@ struct HeatMapGrid: View {
             HStack(spacing: Space.xs) {
                 Text("Less").font(theme.type.caption).foregroundStyle(p.textSecondary)
                 ForEach(0..<5, id: \.self) { level in
-                    RoundedRectangle(cornerRadius: 2).fill(color(level)).frame(width: 12, height: 12)
+                    RoundedRectangle(cornerRadius: theme.featureRadius(2)).fill(color(level)).frame(width: 12, height: 12)
                 }
                 Text("More").font(theme.type.caption).foregroundStyle(p.textSecondary)
             }
@@ -156,7 +163,7 @@ struct HeatMapGrid: View {
     @ViewBuilder
     private func cell(_ c: HeatMapCell?) -> some View {
         if let c {
-            RoundedRectangle(cornerRadius: 2)
+            RoundedRectangle(cornerRadius: theme.featureRadius(2))
                 .fill(color(c.level))
                 .frame(width: 13, height: 13)
         } else {

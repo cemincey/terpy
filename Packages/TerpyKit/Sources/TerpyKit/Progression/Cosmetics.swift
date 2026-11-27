@@ -251,6 +251,10 @@ enum CosmeticDefaults {
         out.append(make("icon.gold-leaf", .appIcon, "Gold Leaf", .epic, .level(42), "gold-leaf"))
         out.append(make("icon.resin-drop", .appIcon, "Resin Drop", .epic, .capsule, "resin-drop", capsule: true))
 
+        // R4: theme accessories are free starters, never earned by consumption or capsule wagers.
+        out.append(make("dial.instrument", .dialSkin, "Ruled Instrument", .common, .level(0), "instrument"))
+        out.append(make("effect.dither-dissolve", .winEffect, "Dither Dissolve", .common, .level(0), "dissolve"))
+        out.append(make("icon.alchemy", .appIcon, "Alchemy", .common, .level(0), "alchemy"))
         return out
     }
 

@@ -40,7 +40,7 @@ struct ProfileEditorView: View {
         let celsius = model.units == .celsius
         let p = theme.palette
         let bytes = ProfileName.byteCount(draft.name)
-        TScreen(id: "profileEditor", title: isNew ? "New profile" : "Edit profile", showsNavBar: true) {
+        TScreen(id: "profileEditor", title: isNew ? "New profile" : "Edit profile", showsNavBar: true, mode: .laboratory) {
             TCard {
                 TextField("Name", text: $draft.name)
                     .font(theme.type.headline)
@@ -111,11 +111,13 @@ struct ProfileEditorView: View {
             TCard {
                 Text("Tags and notes").font(theme.type.headline).foregroundStyle(p.textPrimary)
                 TextField("Tags, comma separated", text: $tagsText)
+                    .font(theme.type.body)
                     .textInputAutocapitalization(.never)
                     .padding(.horizontal, Space.m)
                     .frame(minHeight: 44)
                     .themedSurface(.control)
                 TextField("Notes", text: $draft.notes, axis: .vertical)
+                    .font(theme.type.body)
                     .lineLimit(2...5)
                     .padding(Space.m)
                     .frame(minHeight: 44)

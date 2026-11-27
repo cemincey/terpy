@@ -11,7 +11,7 @@ struct FaceoffRosterView: View {
 
     var body: some View {
         let p = theme.palette
-        TScreen(id: "faceoff.roster", title: mode.title, subtitle: mode.blurb, showsNavBar: true) {
+        TScreen(id: "faceoff.roster", title: mode.title, subtitle: mode.blurb, showsNavBar: true, mode: .laboratory) {
             ForEach(store.tiers, id: \.self) { tier in
                 let bots = store.roster.personas(inTier: tier)
                 let isBoss = bots.contains { $0.isFinalBoss }
@@ -142,14 +142,7 @@ private struct BotDetail: View {
                         .font(theme.type.caption)
                         .foregroundStyle(theme.palette.textSecondary)
                         .frame(width: 92, alignment: .leading)
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(theme.palette.track)
-                            Capsule().fill(theme.palette.accent)
-                                .frame(width: geo.size.width * Double(item.1) / 100)
-                        }
-                    }
-                    .frame(height: 8)
+                    TMeter(fraction: Double(item.1) / 100, height: 8, emptyShowsMin: false)
                     Text("\(item.1)")
                         .font(theme.type.numeralsSmall)
                         .foregroundStyle(theme.palette.textPrimary)

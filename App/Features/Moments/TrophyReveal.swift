@@ -45,14 +45,16 @@ struct TrophyReveal: View {
                     .accessibilityIdentifier("faceoff.trophyReveal.shelf")
             }
         }
-        .scaleEffect(shown || theme.reduceMotion ? 1 : 0.88)
-        .opacity(shown ? 1 : 0)
+        .scaleEffect(shown || !theme.featureMoves ? 1 : 0.88)
+        .opacity(theme.motion.stepped != nil || shown ? 1 : 0)
+        .modifier(DitherDissolveEffect(progress: theme.featureRevealProgress(shown), cell: 4))
         .onAppear {
-            withAnimation(theme.reduceMotion ? .easeIn(duration: 0.3) : theme.spring.delay(0.2)) { shown = true }
+            withAnimation((theme.motion.stepped == nil && !theme.reduceMotion ? theme.spring.delay(0.2) : theme.spring)) { shown = true }
         }
         .accessibilityElement(children: onSeeShelf == nil ? .combine : .contain)
         .accessibilityLabel(spoken)
         .accessibilityIdentifier("faceoff.trophyReveal")
+        .environment(\.screenMode, .ritual)
     }
 
     private var spoken: String {
@@ -84,7 +86,7 @@ struct PersonalBestCallout: View {
                 ForEach(Array(shown.enumerated()), id: \.offset) { _, e in
                     HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                         Image(systemName: "star.fill")
-                            .font(.caption)
+                            .font(theme.type.caption)
                             .foregroundStyle(p.accentText)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: Space.xs) {
@@ -103,6 +105,7 @@ struct PersonalBestCallout: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("faceoff.personalBest")
+            .environment(\.screenMode, .ritual)
         }
     }
 

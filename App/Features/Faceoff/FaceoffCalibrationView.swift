@@ -12,7 +12,7 @@ struct FaceoffCalibrationView: View {
     var body: some View {
         let p = theme.palette
         let dev = model.device
-        TScreen(id: "faceoff.calibration", title: "Calibrate", subtitle: "Tune draw detection to your device", showsNavBar: true) {
+        TScreen(id: "faceoff.calibration", title: "Calibrate", subtitle: "Tune draw detection to your device", showsNavBar: true, mode: .laboratory) {
             TCard {
                 Text("How it works")
                     .font(theme.type.headline)
@@ -84,7 +84,7 @@ struct FaceoffCalibrationView: View {
                 }
             }
             if let e = store.calibrationError {
-                Text(e).font(theme.type.callout).foregroundStyle(p.danger)
+                Label(e, systemImage: "exclamationmark.triangle.fill").font(theme.type.callout).foregroundStyle(p.danger)
             }
 
             if store.calibration == nil || store.calibration?.stage == .done || store.calibration?.stage == .failed {

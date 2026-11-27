@@ -111,14 +111,14 @@ struct ThemeVariantPicker: View {
     var body: some View {
         let variants = theme.variants
         if variants.count > 1 {
-            let current: String? = model.themeVariant ?? theme.variantID
+            let current: String? = theme.variantID ?? model.themeVariant
             TSectionLabel(text: "Palette")
             TCard {
                 ForEach(variants) { v in
                     row(v, selected: v.id == current || (current == nil && v.id == variants.first?.id))
                 }
                 if model.themeID.supportsLight {
-                    Text("Light appearance always uses the light palette.")
+                    Text("Albedo is the light palette. Choosing another palette switches to dark appearance.")
                         .font(theme.type.caption)
                         .foregroundStyle(theme.palette.textSecondary)
                 }
@@ -130,6 +130,7 @@ struct ThemeVariantPicker: View {
         let p = theme.palette
         return Button {
             model.setThemeVariant(v.id)
+            model.setAppearance(v.id == "Albedo" ? .light : .dark)
             Haptics.selection()
         } label: {
             HStack(spacing: Space.m) {

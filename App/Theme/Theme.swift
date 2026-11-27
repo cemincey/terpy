@@ -6,7 +6,7 @@ import TerpyKit
 // motion only from `Theme` via `@Environment(\.theme)` — never hard-coded values.
 
 enum ThemeID: String, CaseIterable, Identifiable, Sendable {
-    case glassware, softClay, tagged, sage, grandaddyPurp
+    case glassware, softClay, tagged, sage, grandaddyPurp, alchemy
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum ThemeID: String, CaseIterable, Identifiable, Sendable {
         case .tagged: "Tagged"
         case .sage: "Sage"
         case .grandaddyPurp: "Grandaddy Purp"
+        case .alchemy: "Alchemy"
         }
     }
 
@@ -27,6 +28,7 @@ enum ThemeID: String, CaseIterable, Identifiable, Sendable {
         case .tagged: "Night street-art wall, gallery-clean data"
         case .sage: "A greenhouse at dusk, frosted and quiet"
         case .grandaddyPurp: "Smoked glass lit from inside by violet"
+        case .alchemy: "A ruled instrument · gold on soot"
         }
     }
 
@@ -256,6 +258,11 @@ struct Theme: Sendable {
     var glyphs: GlyphSet? = nil             // semantic state glyph assets
     var variants: [ThemeVariant] = []       // sub-palettes (picker shown when more than one)
     var variantID: String? = nil            // the sub-palette this theme was resolved with
+    var instrumentDial = false              // ruled, segmented thermal instrument
+    var locksDuotone = false                // cosmetics cannot inject extra hues, blur or moving ornaments
+    var plateTitleFont: Font? = nil          // short inscriptional headings
+    var phaseFont: Font? = nil               // named instrument phase
+    var ritualTitleFont: Font? = nil         // expressive titles, never a control font
 
     var colorScheme: ColorScheme { isDark ? .dark : .light }
 }
@@ -282,6 +289,7 @@ extension Theme {
         case .tagged: Theme.tagged(ctx)
         case .sage: Theme.sage(ctx)
         case .grandaddyPurp: Theme.grandaddyPurp(ctx)
+        case .alchemy: Theme.opus(id: .alchemy, ctx, palette: Theme.opusPalette(for: ctx))
         }
         return base.applyingCosmetics(ctx.cosmetics)
     }

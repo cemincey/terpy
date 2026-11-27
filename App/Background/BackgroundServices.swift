@@ -56,6 +56,12 @@ final class BackgroundServices: TerpyIntentHandler {
     @ObservationIgnored private var lastBatteryPct: Int?
     /// Last widget palette written (theme changes force a widget reload).
     @ObservationIgnored private var lastWidgetPalette: WidgetPalette?
+    /// The root can publish its exact resolved palette, including system appearance changes.
+    /// Keys prevent a stale SwiftUI render from masking a subsequent theme/variant setting change.
+    @ObservationIgnored private var rootWidgetPalette: WidgetPalette?
+    @ObservationIgnored private var rootWidgetTheme: ThemeID?
+    @ObservationIgnored private var rootWidgetVariant: String?
+    @ObservationIgnored private var rootWidgetAppearance: AppearanceMode?
     @ObservationIgnored private var pendingPreheatAt: Date?
     /// Slot (0-based) a "Start <flavor>" request wants selected before its confirmation shows.
     @ObservationIgnored private var pendingPreheatSlot: Int?
@@ -185,6 +191,8 @@ final class BackgroundServices: TerpyIntentHandler {
         _ = d.source
         _ = model.themeID   // widget palette (v1.1 N2)
         _ = model.themeVariant   // …and its sub-palette (v2 R3)
+        _ = model.appearance     // light Albedo must not silently become a dark widget palette
+        _ = model.units
     }
 
     private func deviceChanged() {
@@ -211,12 +219,14 @@ final class BackgroundServices: TerpyIntentHandler {
             lastPhase = d.phase
         }
 
-        activities.deviceChanged(activityState(d, now: now), deviceName: d.deviceName, available: available,
+        let palette = resolvedWidgetPalette()
+        activities.setWidgetPalette(palette)
+        activities.deviceChanged(activityState(d, now: now, palette: palette), deviceName: d.deviceName, available: available,
                                  foreground: foreground, cycleStarted: started,
                                  cycleEnded: ended)
         // A theme change alters only the palette, which SnapshotWriter's reload fingerprint doesn't
         // cover, so force the write + timeline reload when it changes.
-        let snap = snapshot(d, now: now, available: available)
+        let snap = snapshot(d, now: now, available: available, palette: palette)
         let paletteChanged = snap.palette != lastWidgetPalette
         lastWidgetPalette = snap.palette
         snapshots.update(snap, force: paletteChanged)
@@ -227,7 +237,38 @@ final class BackgroundServices: TerpyIntentHandler {
         }
     }
 
-    private func activityState(_ d: DeviceStore, now: Date) -> TerpyActivityAttributes.ContentState {
+    /// Called by the root's `onChange(of: theme.widget, initial: true)`. This is the authoritative
+    /// path for system light/dark changes while idle; UIKit resolution below is only a launch fallback.
+    func updateWidgetPalette(_ palette: WidgetPalette) {
+        guard !model.screenshotMode else { return }
+        guard rootWidgetPalette != palette || rootWidgetTheme != model.themeID
+            || rootWidgetVariant != model.themeVariant || rootWidgetAppearance != model.appearance else { return }
+        rootWidgetPalette = palette
+        rootWidgetTheme = model.themeID
+        rootWidgetVariant = model.themeVariant
+        rootWidgetAppearance = model.appearance
+        if started { deviceChanged() }
+    }
+
+    /// Preserve the original five themes' dark widget palettes. Plate themes resolve against the
+    /// actual app appearance, not ThemeCatalog's deliberately dark cache (Albedo must survive).
+    private func resolvedWidgetPalette() -> WidgetPalette {
+        if let p = rootWidgetPalette, p.usesPlate,
+           rootWidgetTheme == model.themeID, rootWidgetVariant == model.themeVariant,
+           rootWidgetAppearance == model.appearance { return p }
+        let original = ThemeCatalog.widgetPalette(model.themeID, variant: model.themeVariant)
+        guard original.usesPlate else { return original }
+        let systemStyle = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first(where: { $0.activationState == .foregroundActive })?
+            .windows.first(where: { $0.isKeyWindow })?.traitCollection.userInterfaceStyle
+            ?? UITraitCollection.current.userInterfaceStyle
+        var context = ThemeContext(dark: model.forcedScheme.map { $0 == .dark } ?? (systemStyle != .light))
+        context.variant = model.themeVariant
+        return Theme.make(model.themeID, context).widget
+    }
+
+    private func activityState(_ d: DeviceStore, now: Date, palette: WidgetPalette) -> TerpyActivityAttributes.ContentState {
         let counting = (d.phase == .active || d.phase == .ready) && d.timeRemaining > 0
         let endsAt = counting
             ? Date(timeIntervalSince1970: now.addingTimeInterval(Double(d.timeRemaining)).timeIntervalSince1970.rounded())
@@ -236,10 +277,10 @@ final class BackgroundServices: TerpyIntentHandler {
                      progress: d.progress, endsAt: endsAt, profileName: d.activeProfile.name,
                      profileColorHex: d.activeProfile.colorHex, batteryPct: lastBatteryPct,
                      connected: d.link.isConnected, statusText: d.link.label, boosts: d.boostCount,
-                     celsius: model.units == .celsius)
+                     celsius: model.units == .celsius, palette: palette)
     }
 
-    private func snapshot(_ d: DeviceStore, now: Date, available: Bool) -> WidgetSnapshot {
+    private func snapshot(_ d: DeviceStore, now: Date, available: Bool, palette: WidgetPalette) -> WidgetSnapshot {
         let status: String
         if !available { status = "No device" }
         else if d.link.isConnected { status = d.phase == .idle ? "Connected" : d.phase.label }
@@ -255,7 +296,7 @@ final class BackgroundServices: TerpyIntentHandler {
                               batteryPct: lastBatteryPct, charging: d.isCharging, lastSession: last,
                               lastRipScore: rip, rankName: nil, rating: nil,
                               todayCycles: recorder.todayCount(now: now, demo: d.isDemo),
-                              palette: ThemeCatalog.widgetPalette(model.themeID, variant: model.themeVariant),
+                              palette: palette,
                               celsius: model.units == .celsius)
     }
 

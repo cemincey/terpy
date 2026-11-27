@@ -11,7 +11,7 @@ struct LightsView: View {
 
     var body: some View {
         let store = model.device.lighting
-        TScreen(id: "lights", title: "Lights", subtitle: "Lighting Studio", showsGear: true) {
+        TScreen(id: "lights", title: "Lights", subtitle: "Lighting Studio", showsGear: true, mode: .laboratory) {
             LightingStatusCard(store: store, touched: touched)
             TSectionLabel(text: "Lantern")
             LightingLanternCard(store: store, touched: $touched)
@@ -317,17 +317,18 @@ struct LightingStudioCard: View {
             ForEach(Array(store.colors.enumerated()), id: \.offset) { i, c in
                 let selected = i == store.selectedColor
                 Button { store.selectedColor = i } label: {
-                    Circle()
+                    theme.featureCapsule
                         .fill(c.color)
                         .frame(width: 36, height: 36)   // space-ok: swatch inside a 44 pt target
-                        .overlay(Circle().stroke(p.stroke, lineWidth: theme.surface == .sticker ? 3 : 1))
+                        .overlay(theme.featureCapsule.stroke(theme.surface == .plate ? p.textSecondary : p.stroke, lineWidth: theme.surface == .sticker ? 3 : 1))
                         .padding(Space.xs)
-                        .overlay(Circle().stroke(selected ? p.accentText : .clear, lineWidth: 2))
+                        .overlay(theme.featureCapsule.stroke(selected ? p.accentText : .clear, lineWidth: 2))
                         .overlay {
                             if selected {
                                 Image(systemName: "checkmark")
-                                    .font(.caption.weight(.black))
-                                    .foregroundStyle(Color(hex: 0x101010))
+                                    .font(theme.type.caption.weight(.black))
+                                    .foregroundStyle(theme.surface == .plate ? p.textPrimary : Color(hex: 0x101010))
+                                    .background(theme.surface == .plate ? p.background : .clear)
                             }
                         }
                         .frame(width: 44, height: 44)
@@ -348,7 +349,7 @@ struct LightingStudioCard: View {
     private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.body.weight(theme.symbolWeight))
+                .font(theme.type.body.weight(theme.symbolWeight))
                 .foregroundStyle(theme.palette.textPrimary)
                 .frame(width: 44, height: 44)
                 .themedSurface(.circle)
@@ -367,19 +368,20 @@ struct LightingStudioCard: View {
                     touched = .studio
                     store.setColor(swatch.color, at: store.selectedColor)
                 } label: {
-                    Circle()
+                    theme.featureCapsule
                         .fill(swatch.color.color)
                         .frame(width: 44, height: 44)
-                        .overlay(Circle().stroke(p.stroke, lineWidth: theme.surface == .sticker ? 3 : 1))
+                        .overlay(theme.featureCapsule.stroke(theme.surface == .plate ? p.textSecondary : p.stroke, lineWidth: theme.surface == .sticker ? 3 : 1))
                         .overlay {
                             if selected {
                                 Image(systemName: "checkmark")
-                                    .font(.body.weight(.black))
-                                    .foregroundStyle(Color(hex: 0x101010))
+                                    .font(theme.type.body.weight(.black))
+                                    .foregroundStyle(theme.surface == .plate ? p.textPrimary : Color(hex: 0x101010))
+                                    .background(theme.surface == .plate ? p.background : .clear)
                             }
                         }
                         .padding(Space.xs)
-                        .overlay(Circle().stroke(selected ? p.accentText : .clear, lineWidth: 2))
+                        .overlay(theme.featureCapsule.stroke(selected ? p.accentText : .clear, lineWidth: 2))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(TTapStyle())
@@ -439,12 +441,12 @@ struct LightingLooksRow: View {
                         VStack(spacing: Space.xs) {
                             LightingGradientStrip(colors: look.colors)
                                 .frame(width: 72, height: 40)   // space-ok: swatch preview
-                                .overlay(Capsule().stroke(selected ? p.accentText : p.stroke, lineWidth: selected ? 2 : 1))
+                                .overlay(theme.featureCapsule.stroke(selected ? p.accentText : p.stroke, lineWidth: selected ? 2 : 1))
                                 .overlay(alignment: .topTrailing) {
                                     // Not colour alone: the chosen look also carries a check.
                                     if selected {
                                         Image(systemName: "checkmark.circle.fill")
-                                            .font(.footnote)
+                                            .font(theme.type.caption)
                                             .foregroundStyle(p.accentText, p.background)
                                             .accessibilityHidden(true)
                                     }
@@ -539,6 +541,7 @@ struct LightingPresetsCard: View {
                 Text("Save the studio's colors, mood, brightness and phase set as a preset to reuse it.")
                     .font(theme.type.callout)
                     .foregroundStyle(p.textSecondary)
+                    .environment(\.screenMode, .ritual)
             }
             ForEach(store.savedPresets) { preset in
                 HStack(spacing: Space.m) {
@@ -616,9 +619,18 @@ struct LightingGradientStrip: View {
 
     var body: some View {
         let cs = colors.isEmpty ? [theme.palette.track] : colors.map(\.color)
-        Capsule()
-            .fill(LinearGradient(colors: cs.count == 1 ? [cs[0], cs[0]] : cs, startPoint: .leading, endPoint: .trailing))
-            .accessibilityHidden(true)
+        Group {
+            if theme.surface == .plate {
+                HStack(spacing: 0) {
+                    ForEach(cs.indices, id: \.self) { i in Rectangle().fill(cs[i]) }
+                }
+                .overlay(Rectangle().stroke(theme.palette.textSecondary, lineWidth: theme.shape.hairline))
+            } else {
+                theme.featureCapsule
+                    .fill(LinearGradient(colors: cs.count == 1 ? [cs[0], cs[0]] : cs, startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -652,6 +664,23 @@ struct LightOrb: View {
     var brightness: Double
 
     var body: some View {
+        Group {
+            if theme.surface == .plate {
+                VStack(spacing: Space.s) {
+                    Rectangle().fill(color)
+                        .frame(width: 44, height: 32)
+                        .overlay(Rectangle().stroke(theme.palette.textSecondary, lineWidth: theme.shape.hairline))
+                    TMeter(fraction: brightness, height: 8, emptyShowsMin: false)
+                }
+                .padding(Space.s)
+            } else {
+                legacyOrb
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var legacyOrb: some View {
         ZStack {
             Circle()
                 .fill(theme.palette.track)

@@ -32,9 +32,11 @@ struct TButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
-                if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
+                if theme.plate != nil && kind == .destructive {
+                    StateGlyphView(glyph: .alarm, fallbackSymbol: "exclamationmark.triangle")
+                } else if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
                 // Wraps at accessibility sizes instead of truncating.
-                Text(title)
+                Text(theme.plate == nil ? title : title.uppercased())
                     .lineLimit(dynamicType.isAccessibilitySize ? 3 : 1)
                     .minimumScaleFactor(0.8)
                     .multilineTextAlignment(.center)
@@ -57,7 +59,15 @@ struct TButtonStyle: ButtonStyle {
     var kind: TButtonKind
     var isSelected = false
 
-    func makeBody(configuration: Configuration) -> some View {
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if theme.plate != nil {
+            plateButton(configuration)
+        } else {
+            legacyButton(configuration)
+        }
+    }
+
+    private func legacyButton(_ configuration: Configuration) -> some View {
         let p = theme.palette
         let filled = kind == .primary || kind == .destructive || (kind == .chip && isSelected)
         let fill: Color? = switch kind {
@@ -98,6 +108,28 @@ struct TButtonStyle: ButtonStyle {
                 }
             }
     }
+    private func plateButton(_ configuration: Configuration) -> some View {
+        let p = theme.palette
+        let emphasis = kind == .primary || kind == .destructive || (kind == .chip && isSelected)
+        let inverted = emphasis != configuration.isPressed
+        let ink = kind == .destructive ? p.danger : p.textPrimary
+        return configuration.label
+            .font(theme.type.label)
+            .tracking(0.8)
+            .foregroundStyle(inverted ? p.background : ink)
+            .padding(.horizontal, kind == .chip ? Space.m : Space.l)
+            .padding(.vertical, Space.s)
+            .frame(minHeight: kind == .chip ? 44 : 54)
+            .background(inverted ? ink : p.background)
+            .overlay(Rectangle().stroke(ink, lineWidth: theme.shape.hairline))
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : 0.45)
+            .animation(theme.spring, value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if pressed { Haptics.tick(theme) }
+            }
+    }
+
 }
 
 /// Plain press style for tappable cards, rows and tiles that are not `TButton`s: a quick dim plus the
@@ -106,7 +138,7 @@ struct TTapStyle: ButtonStyle {
     @Environment(\.theme) private var theme
 
     func makeBody(configuration: Configuration) -> some View {
-        let dim: Animation? = theme.reduceMotion ? nil : .easeOut(duration: 0.08)
+        let dim: Animation? = theme.reduceMotion ? nil : theme.motion.ease(0.08)
         return configuration.label
             .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(dim, value: configuration.isPressed)
@@ -134,6 +166,14 @@ struct TToggleStyle: ToggleStyle {
                     .font(theme.type.body)
                     .foregroundStyle(p.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if theme.plate != nil {
+                    HStack(spacing: 0) {
+                        toggleCell("checkmark", selected: on)
+                        toggleCell("xmark", selected: !on)
+                    }
+                    .overlay(Rectangle().stroke(p.textPrimary, lineWidth: 1))
+                    .accessibilityHidden(true)
+                } else {
                 ZStack(alignment: on ? .trailing : .leading) {
                     Capsule()
                         .fill(on ? p.accent : p.track)
@@ -153,6 +193,7 @@ struct TToggleStyle: ToggleStyle {
                         .accessibilityHidden(true)
                         .padding(Space.xs)
                 }
+                }
                 .animation(theme.spring, value: on)
             }
             .frame(minHeight: 44)
@@ -163,6 +204,14 @@ struct TToggleStyle: ToggleStyle {
         .accessibilityValue(on ? "On" : "Off")
         .accessibilityAddTraits(.isToggle)
     }
+    private func toggleCell(_ symbol: String, selected: Bool) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 14, weight: .medium))
+            .frame(width: 32, height: 32)
+            .foregroundStyle(selected ? theme.palette.background : theme.palette.textPrimary)
+            .background(selected ? theme.palette.textPrimary : theme.palette.background)
+    }
+
 }
 
 struct TToggle: View {
@@ -242,7 +291,7 @@ struct TSlider: View {
             Capsule().fill(LinearGradient(colors: theme.palette.heatStops, startPoint: .leading, endPoint: .trailing))
         case .dither(let cell):
             DitherBarFill(cell: cell, ink: theme.palette.accent)
-                .clipShape(Capsule())
+                .clipped()
         }
     }
 
@@ -267,7 +316,7 @@ struct TSlider: View {
                         .foregroundStyle(p.accentText)
                         .lineLimit(1)
                         .fixedSize()
-                        .contentTransition(.numericText())
+                        .contentTransition(theme.motion.stepped == nil ? .numericText() : .identity)
                     if let detail {
                         Text(detail(value))
                             .font(theme.type.caption)
@@ -289,13 +338,20 @@ struct TSlider: View {
                     // carry a themed surface: a glass blob on Glassware, an inset shadow wider than
                     // the 8 pt track on Soft Clay, and an offset hard shadow on Tagged, so the fill
                     // and thumb looked misaligned with the track.)
-                    Capsule().fill(p.track)
+                    theme.surfaceShape(.capsule).fill(p.track)
                         .frame(height: trackH)
                     sliderFill
                         .frame(width: max(thumb / 2, (w - thumb) * fraction + thumb / 2), height: trackH)
-                    Capsule()
-                        .stroke(sticker ? p.stroke : p.stroke.opacity(0.5), lineWidth: sticker ? 1.5 : 0.5)
+                    theme.surfaceShape(.capsule)
+                        .stroke(theme.plate != nil ? p.textPrimary : (sticker ? p.stroke : p.stroke.opacity(0.5)), lineWidth: sticker ? 1.5 : 0.5)
                         .frame(height: trackH)
+                    if theme.plate != nil {
+                        LedgerTicks(divisions: max(1, min(24, Int((range.upperBound - range.lowerBound) / max(step, 0.01))))).stroke(p.textSecondary, lineWidth: 1).frame(height: 20)
+                        Rectangle().fill(p.background)
+                            .overlay(Rectangle().stroke(p.textPrimary, lineWidth: 2))
+                            .frame(width: thumb, height: thumb)
+                            .offset(x: (w - thumb) * fraction)
+                    } else {
                     Circle()
                         .fill(sticker ? p.textPrimary : Color.white)
                         .overlay(Circle().stroke(sticker ? p.accent : Color.black.opacity(0.12),
@@ -304,6 +360,7 @@ struct TSlider: View {
                         .themeGlow(theme, active: isEnabled)
                         .frame(width: thumb, height: thumb)
                         .offset(x: (w - thumb) * fraction)
+                    }
                 }
                 .frame(width: w, height: 44)
                 .contentShape(Rectangle())
@@ -461,8 +518,8 @@ struct TBadge: View {
         case .danger: p.danger
         }
         HStack(spacing: Space.xs) {
-            if let glyph, theme.glyphs != nil {
-                StateGlyphView(glyph: glyph, fallbackSymbol: systemImage)
+            if theme.glyphs != nil {
+                StateGlyphView(glyph: glyph ?? semanticGlyph, fallbackSymbol: systemImage)
             } else if let systemImage {
                 Image(systemName: systemImage).font(.caption.weight(theme.symbolWeight))
             }
@@ -475,12 +532,36 @@ struct TBadge: View {
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.xs)
         .background(
-            Capsule().fill(theme.surface == .sticker ? p.background : color.opacity(theme.isDark ? 0.16 : 0.12))
+            theme.surfaceShape(.capsule).fill(theme.plate != nil || theme.surface == .sticker ? p.background : color.opacity(theme.isDark ? 0.16 : 0.12))
         )
         .overlay(
-            Capsule().stroke(theme.surface == .sticker ? color : Color.clear, lineWidth: 2)
+            theme.surfaceShape(.capsule).stroke(theme.plate != nil || theme.surface == .sticker ? color : Color.clear, lineWidth: theme.plate != nil ? 1 : 2)
         )
         .rotationEffect(.degrees(theme.decorated && tone == .accent ? -2 : 0))
         .accessibilityElement(children: .combine)
+    }
+    private var semanticGlyph: StateGlyph {
+        switch tone {
+        case .neutral: .info
+        case .accent: .live
+        case .success: .done
+        case .warning, .danger: .alarm
+        }
+    }
+
+}
+
+
+/// Fixed ruler divisions for square sliders. Marks show the snap grid without changing values.
+private struct LedgerTicks: Shape {
+    var divisions: Int
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for i in 0...divisions {
+            let x = rect.minX + rect.width * CGFloat(i) / CGFloat(divisions)
+            path.move(to: CGPoint(x: x, y: rect.midY - 4))
+            path.addLine(to: CGPoint(x: x, y: rect.midY + (i % 3 == 0 ? 8 : 4)))
+        }
+        return path
     }
 }

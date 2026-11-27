@@ -21,7 +21,9 @@ struct WinEffectBurst: View {
     }
 
     var body: some View {
-        if effect == .leafBurst {
+        if effect == .dissolve {
+            DissolveBurst(importance: importance)
+        } else if effect == .leafBurst {
             ParticleBurst(kind: .leaves, importance: importance)
         } else {
             custom
@@ -70,7 +72,7 @@ struct WinEffectBurst: View {
         case .emberRain: 30
         case .pollenDrift: 26
         case .bubblePop: 12
-        case .leafBurst, .smokeRing, .auroraWash, .prismFlash, .goldenBloom: 8
+        case .leafBurst, .smokeRing, .auroraWash, .prismFlash, .goldenBloom, .dissolve: 8
         }
         let count = Int((Double(base) * importance.density).rounded())
         var rng = FaceoffRandom(seed: 0x51F7_C0DE)
@@ -94,6 +96,7 @@ struct WinEffectBurst: View {
 enum WinEffectRenderer {
     static func colors(_ effect: WinEffect, _ p: ThemePalette) -> [Color] {
         switch effect {
+        case .dissolve: return [p.accent]
         case .leafBurst: return [p.accent, p.success, p.accent2]
         case .smokeRing: return [p.textSecondary, p.accent]
         case .sparkle: return [p.accent, p.accent2, p.warning]
@@ -116,7 +119,7 @@ enum WinEffectRenderer {
                      particles: [BurstParticle], colors: [Color], progress: Double, reach: Double) {
         guard !colors.isEmpty, size.width > 0, size.height > 0 else { return }
         switch effect {
-        case .leafBurst: break   // drawn by ParticleBurst
+        case .leafBurst, .dissolve: break   // drawn by dedicated themed views
         case .smokeRing: smokeRing(&ctx, size, colors, progress, reach)
         case .sparkle: sparkle(&ctx, size, particles, colors, progress)
         case .emberRain: emberRain(&ctx, size, particles, colors, progress)

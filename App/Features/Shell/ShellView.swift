@@ -26,6 +26,10 @@ struct ShellView: View {
             }
         }
         .onChange(of: model.selectedTab) { _, _ in model.showSettings = false }
+        .onChange(of: theme.surface == .plate, initial: true) { _, plate in
+            SoundService.dryMechanical = plate
+            MomentFeedback.instrumentFeedback = plate
+        }
         .heatToasts(model)   // one host for every tab: emergency stop / refusal toasts show anywhere
         // The safe-area inset alone doesn't reach scroll content inside the per-tab NavigationStacks,
         // so the last controls on a screen ended up under the bar and couldn't be tapped. Every

@@ -300,6 +300,7 @@ struct AboutView: View {
             }
             TCard {
                 SettingsLinkRow(title: "Font licenses", detail: "SIL Open Font License 1.1", systemImage: "textformat") { LicensesView() }
+                SettingsLinkRow(title: "Art provenance", detail: "Public-domain engraving and original geometry", systemImage: "doc.text.image") { AlchemyArtProvenanceView() }
                 SettingsLinkRow(title: "Bot photo credits", detail: "Wikimedia Commons, CC BY / BY-SA", systemImage: "photo") { BotPhotoCreditsView() }
             }
             TSectionLabel(text: "Disclaimers")

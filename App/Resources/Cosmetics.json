@@ -1,954 +1,990 @@
 {
-  "items" : [
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.martha-stewart",
-      "kind" : "lightingLook",
-      "name" : "Hostess Lights",
-      "obtainedBy" : {
-        "ref" : "martha-stewart",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Common",
-      "setID" : "set.tier-1",
-      "value" : "persona.martha-stewart"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.martha-stewart",
-      "kind" : "accentColor",
-      "name" : "Hostess Accent",
-      "obtainedBy" : {
-        "ref" : "martha-stewart",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Common",
-      "setID" : "set.tier-1",
-      "value" : "#7FA88B"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.seth-rogen",
-      "kind" : "lightingLook",
-      "name" : "Ceramicist Lights",
-      "obtainedBy" : {
-        "ref" : "seth-rogen",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Common",
-      "setID" : "set.tier-1",
-      "value" : "persona.seth-rogen"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.seth-rogen",
-      "kind" : "accentColor",
-      "name" : "Ceramicist Accent",
-      "obtainedBy" : {
-        "ref" : "seth-rogen",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Common",
-      "setID" : "set.tier-1",
-      "value" : "#C9774B"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.kid-cudi",
-      "kind" : "lightingLook",
-      "name" : "Night Rider Lights",
-      "obtainedBy" : {
-        "ref" : "kid-cudi",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Common",
-      "setID" : "set.tier-2",
-      "value" : "persona.kid-cudi"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.kid-cudi",
-      "kind" : "accentColor",
-      "name" : "Night Rider Accent",
-      "obtainedBy" : {
-        "ref" : "kid-cudi",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Common",
-      "setID" : "set.tier-2",
-      "value" : "#9AD1D4"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.curren-y",
-      "kind" : "lightingLook",
-      "name" : "Smooth Pilot Lights",
-      "obtainedBy" : {
-        "ref" : "curren-y",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Common",
-      "setID" : "set.tier-2",
-      "value" : "persona.curren-y"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.curren-y",
-      "kind" : "accentColor",
-      "name" : "Smooth Pilot Accent",
-      "obtainedBy" : {
-        "ref" : "curren-y",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Common",
-      "setID" : "set.tier-2",
-      "value" : "#1F6F8B"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.berner",
-      "kind" : "lightingLook",
-      "name" : "Connoisseur Lights",
-      "obtainedBy" : {
-        "ref" : "berner",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Common",
-      "setID" : "set.tier-2",
-      "value" : "persona.berner"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.berner",
-      "kind" : "accentColor",
-      "name" : "Connoisseur Accent",
-      "obtainedBy" : {
-        "ref" : "berner",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Common",
-      "setID" : "set.tier-2",
-      "value" : "#2E6B4F"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.tommy-chong",
-      "kind" : "lightingLook",
-      "name" : "Original Lights",
-      "obtainedBy" : {
-        "ref" : "tommy-chong",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Rare",
-      "setID" : "set.tier-3",
-      "value" : "persona.tommy-chong"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.tommy-chong",
-      "kind" : "accentColor",
-      "name" : "Original Accent",
-      "obtainedBy" : {
-        "ref" : "tommy-chong",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Rare",
-      "setID" : "set.tier-3",
-      "value" : "#8C6D46"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.mike-tyson",
-      "kind" : "lightingLook",
-      "name" : "Iron Lungs Lights",
-      "obtainedBy" : {
-        "ref" : "mike-tyson",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Rare",
-      "setID" : "set.tier-3",
-      "value" : "persona.mike-tyson"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.mike-tyson",
-      "kind" : "accentColor",
-      "name" : "Iron Lungs Accent",
-      "obtainedBy" : {
-        "ref" : "mike-tyson",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Rare",
-      "setID" : "set.tier-3",
-      "value" : "#B22222"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.b-real",
-      "kind" : "lightingLook",
-      "name" : "Cloud Architect Lights",
-      "obtainedBy" : {
-        "ref" : "b-real",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Rare",
-      "setID" : "set.tier-3",
-      "value" : "persona.b-real"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.b-real",
-      "kind" : "accentColor",
-      "name" : "Cloud Architect Accent",
-      "obtainedBy" : {
-        "ref" : "b-real",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Rare",
-      "setID" : "set.tier-3",
-      "value" : "#4A6FA5"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.wiz-khalifa",
-      "kind" : "lightingLook",
-      "name" : "Quick-Draw Lights",
-      "obtainedBy" : {
-        "ref" : "wiz-khalifa",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Epic",
-      "setID" : "set.tier-4",
-      "value" : "persona.wiz-khalifa"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.wiz-khalifa",
-      "kind" : "accentColor",
-      "name" : "Quick-Draw Accent",
-      "obtainedBy" : {
-        "ref" : "wiz-khalifa",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Epic",
-      "setID" : "set.tier-4",
-      "value" : "#F2C14E"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.willie-nelson",
-      "kind" : "lightingLook",
-      "name" : "Outlaw OG Lights",
-      "obtainedBy" : {
-        "ref" : "willie-nelson",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Epic",
-      "setID" : "set.tier-4",
-      "value" : "persona.willie-nelson"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.willie-nelson",
-      "kind" : "accentColor",
-      "name" : "Outlaw OG Accent",
-      "obtainedBy" : {
-        "ref" : "willie-nelson",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Epic",
-      "setID" : "set.tier-4",
-      "value" : "#D4A373"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.snoop-dogg",
-      "kind" : "lightingLook",
-      "name" : "Smooth Operator Lights",
-      "obtainedBy" : {
-        "ref" : "snoop-dogg",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Epic",
-      "setID" : "set.tier-4",
-      "value" : "persona.snoop-dogg"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.snoop-dogg",
-      "kind" : "accentColor",
-      "name" : "Smooth Operator Accent",
-      "obtainedBy" : {
-        "ref" : "snoop-dogg",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Epic",
-      "setID" : "set.tier-4",
-      "value" : "#5B3A8C"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.method-man-redman",
-      "kind" : "lightingLook",
-      "name" : "Tag Team Lights",
-      "obtainedBy" : {
-        "ref" : "method-man-redman",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Epic",
-      "setID" : "set.tier-4",
-      "value" : "persona.method-man-redman"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.method-man-redman",
-      "kind" : "accentColor",
-      "name" : "Tag Team Accent",
-      "obtainedBy" : {
-        "ref" : "method-man-redman",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Epic",
-      "setID" : "set.tier-4",
-      "value" : "#FCBF49"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "persona.chief-keef",
-      "kind" : "lightingLook",
-      "name" : "Lungs of Steel Lights",
-      "obtainedBy" : {
-        "ref" : "chief-keef",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Legendary",
-      "setID" : "set.tier-5",
-      "value" : "persona.chief-keef"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.chief-keef",
-      "kind" : "accentColor",
-      "name" : "Lungs of Steel Accent",
-      "obtainedBy" : {
-        "ref" : "chief-keef",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Legendary",
-      "setID" : "set.tier-5",
-      "value" : "#A8B2BD"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "icon.lungs-of-steel",
-      "kind" : "appIcon",
-      "name" : "Lungs of Steel Icon",
-      "obtainedBy" : {
-        "ref" : "chief-keef",
-        "type" : "botTrophy"
-      },
-      "rarity" : "Legendary",
-      "setID" : "set.tier-5",
-      "value" : "lungs-of-steel"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.seedling",
-      "kind" : "title",
-      "name" : "Seedling",
-      "obtainedBy" : {
-        "level" : 5,
-        "type" : "level"
-      },
-      "rarity" : "Common",
-      "value" : "Seedling"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.sprout",
-      "kind" : "title",
-      "name" : "Sprout",
-      "obtainedBy" : {
-        "level" : 10,
-        "type" : "level"
-      },
-      "rarity" : "Common",
-      "value" : "Sprout"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.green-thumb",
-      "kind" : "title",
-      "name" : "Green Thumb",
-      "obtainedBy" : {
-        "level" : 15,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "Green Thumb"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.trimmer",
-      "kind" : "title",
-      "name" : "Trimmer",
-      "obtainedBy" : {
-        "level" : 20,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "Trimmer"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.cultivar",
-      "kind" : "title",
-      "name" : "Cultivar",
-      "obtainedBy" : {
-        "level" : 25,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "Cultivar"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.terp-nerd",
-      "kind" : "title",
-      "name" : "Terp Nerd",
-      "obtainedBy" : {
-        "level" : 30,
-        "type" : "level"
-      },
-      "rarity" : "Epic",
-      "value" : "Terp Nerd"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.resin-reader",
-      "kind" : "title",
-      "name" : "Resin Reader",
-      "obtainedBy" : {
-        "level" : 35,
-        "type" : "level"
-      },
-      "rarity" : "Epic",
-      "value" : "Resin Reader"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.hash-historian",
-      "kind" : "title",
-      "name" : "Hash Historian",
-      "obtainedBy" : {
-        "level" : 40,
-        "type" : "level"
-      },
-      "rarity" : "Epic",
-      "value" : "Hash Historian"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.master-grower",
-      "kind" : "title",
-      "name" : "Master Grower",
-      "obtainedBy" : {
-        "level" : 45,
-        "type" : "level"
-      },
-      "rarity" : "Legendary",
-      "value" : "Master Grower"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.garden-legend",
-      "kind" : "title",
-      "name" : "Garden Legend",
-      "obtainedBy" : {
-        "level" : 50,
-        "type" : "level"
-      },
-      "rarity" : "Legendary",
-      "value" : "Garden Legend"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.featherweight",
-      "kind" : "title",
-      "name" : "Featherweight",
-      "obtainedBy" : {
-        "ref" : "feather",
-        "type" : "sticker"
-      },
-      "rarity" : "Rare",
-      "value" : "Featherweight"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "title.metronome",
-      "kind" : "title",
-      "name" : "Metronome",
-      "obtainedBy" : {
-        "ref" : "clockwork",
-        "type" : "sticker"
-      },
-      "rarity" : "Rare",
-      "value" : "Metronome"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "dial.solid",
-      "kind" : "dialSkin",
-      "name" : "Solid",
-      "obtainedBy" : {
-        "level" : 0,
-        "type" : "level"
-      },
-      "rarity" : "Common",
-      "setID" : "set.dials",
-      "value" : "solid"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "dial.segmented",
-      "kind" : "dialSkin",
-      "name" : "Segmented",
-      "obtainedBy" : {
-        "level" : 2,
-        "type" : "level"
-      },
-      "rarity" : "Common",
-      "setID" : "set.dials",
-      "value" : "segmented"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "dial.dotted",
-      "kind" : "dialSkin",
-      "name" : "Dotted",
-      "obtainedBy" : {
-        "level" : 4,
-        "type" : "level"
-      },
-      "rarity" : "Common",
-      "setID" : "set.dials",
-      "value" : "dotted"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "dial.comet-tail",
-      "kind" : "dialSkin",
-      "name" : "Comet Tail",
-      "obtainedBy" : {
-        "level" : 8,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "setID" : "set.dials",
-      "value" : "cometTail"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "dial.tapered",
-      "kind" : "dialSkin",
-      "name" : "Tapered",
-      "obtainedBy" : {
-        "level" : 22,
-        "type" : "level"
-      },
-      "rarity" : "Epic",
-      "setID" : "set.dials",
-      "value" : "tapered"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "dial.ticked",
-      "kind" : "dialSkin",
-      "name" : "Ticked",
-      "obtainedBy" : {
-        "ref" : "clockwork",
-        "type" : "sticker"
-      },
-      "rarity" : "Rare",
-      "setID" : "set.dials",
-      "value" : "ticked"
-    },
-    {
-      "capsuleEligible" : true,
-      "id" : "dial.dashed",
-      "kind" : "dialSkin",
-      "name" : "Dashed",
-      "obtainedBy" : {
-        "type" : "capsule"
-      },
-      "rarity" : "Common",
-      "setID" : "set.dials",
-      "value" : "dashed"
-    },
-    {
-      "capsuleEligible" : true,
-      "id" : "dial.braided",
-      "kind" : "dialSkin",
-      "name" : "Braided",
-      "obtainedBy" : {
-        "type" : "capsule"
-      },
-      "rarity" : "Epic",
-      "setID" : "set.dials",
-      "value" : "braided"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "effect.leaf-burst",
-      "kind" : "winEffect",
-      "name" : "Leaf Burst",
-      "obtainedBy" : {
-        "level" : 3,
-        "type" : "level"
-      },
-      "rarity" : "Common",
-      "value" : "leafBurst"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "effect.smoke-ring",
-      "kind" : "winEffect",
-      "name" : "Smoke Ring",
-      "obtainedBy" : {
-        "level" : 7,
-        "type" : "level"
-      },
-      "rarity" : "Common",
-      "value" : "smokeRing"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "effect.sparkle",
-      "kind" : "winEffect",
-      "name" : "Sparkle",
-      "obtainedBy" : {
-        "level" : 12,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "sparkle"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "effect.ember-rain",
-      "kind" : "winEffect",
-      "name" : "Ember Rain",
-      "obtainedBy" : {
-        "level" : 17,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "emberRain"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "effect.aurora-wash",
-      "kind" : "winEffect",
-      "name" : "Aurora Wash",
-      "obtainedBy" : {
-        "level" : 28,
-        "type" : "level"
-      },
-      "rarity" : "Epic",
-      "value" : "auroraWash"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "effect.pollen-drift",
-      "kind" : "winEffect",
-      "name" : "Pollen Drift",
-      "obtainedBy" : {
-        "ref" : "feather",
-        "type" : "sticker"
-      },
-      "rarity" : "Rare",
-      "value" : "pollenDrift"
-    },
-    {
-      "capsuleEligible" : true,
-      "id" : "effect.bubble-pop",
-      "kind" : "winEffect",
-      "name" : "Bubble Pop",
-      "obtainedBy" : {
-        "type" : "capsule"
-      },
-      "rarity" : "Common",
-      "value" : "bubblePop"
-    },
-    {
-      "capsuleEligible" : true,
-      "id" : "effect.prism-flash",
-      "kind" : "winEffect",
-      "name" : "Prism Flash",
-      "obtainedBy" : {
-        "type" : "capsule"
-      },
-      "rarity" : "Epic",
-      "value" : "prismFlash"
-    },
-    {
-      "capsuleEligible" : true,
-      "id" : "effect.golden-bloom",
-      "kind" : "winEffect",
-      "name" : "Golden Bloom",
-      "obtainedBy" : {
-        "type" : "capsule"
-      },
-      "rarity" : "Legendary",
-      "value" : "goldenBloom"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.fresh-leaf",
-      "kind" : "accentColor",
-      "name" : "Fresh Leaf",
-      "obtainedBy" : {
-        "level" : 1,
-        "type" : "level"
-      },
-      "rarity" : "Common",
-      "value" : "#58A65C"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.sky-hit",
-      "kind" : "accentColor",
-      "name" : "Sky Hit",
-      "obtainedBy" : {
-        "level" : 6,
-        "type" : "level"
-      },
-      "rarity" : "Common",
-      "value" : "#4FA3D9"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.lime-zest",
-      "kind" : "accentColor",
-      "name" : "Lime Zest",
-      "obtainedBy" : {
-        "level" : 9,
-        "type" : "level"
-      },
-      "rarity" : "Common",
-      "value" : "#A7C957"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.rose-hash",
-      "kind" : "accentColor",
-      "name" : "Rose Hash",
-      "obtainedBy" : {
-        "level" : 11,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "#D4728C"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.amber-resin",
-      "kind" : "accentColor",
-      "name" : "Amber Resin",
-      "obtainedBy" : {
-        "level" : 14,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "#D98E04"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.ice-water",
-      "kind" : "accentColor",
-      "name" : "Ice Water",
-      "obtainedBy" : {
-        "level" : 19,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "#7FD6E0"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.purple-haze",
-      "kind" : "accentColor",
-      "name" : "Purple Haze",
-      "obtainedBy" : {
-        "level" : 24,
-        "type" : "level"
-      },
-      "rarity" : "Epic",
-      "value" : "#8E5BD6"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.ember",
-      "kind" : "accentColor",
-      "name" : "Ember",
-      "obtainedBy" : {
-        "level" : 32,
-        "type" : "level"
-      },
-      "rarity" : "Epic",
-      "value" : "#E4572E"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.starlit-violet",
-      "kind" : "accentColor",
-      "name" : "Starlit Violet",
-      "obtainedBy" : {
-        "level" : 46,
-        "type" : "level"
-      },
-      "rarity" : "Legendary",
-      "value" : "#B388FF"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "accent.perfect-teal",
-      "kind" : "accentColor",
-      "name" : "Perfect Teal",
-      "obtainedBy" : {
-        "ref" : "perfect-round",
-        "type" : "sticker"
-      },
-      "rarity" : "Epic",
-      "value" : "#2EC4B6"
-    },
-    {
-      "capsuleEligible" : true,
-      "id" : "accent.ash-grey",
-      "kind" : "accentColor",
-      "name" : "Ash Grey",
-      "obtainedBy" : {
-        "type" : "capsule"
-      },
-      "rarity" : "Common",
-      "value" : "#9AA0A6"
-    },
-    {
-      "capsuleEligible" : true,
-      "id" : "accent.magma",
-      "kind" : "accentColor",
-      "name" : "Magma",
-      "obtainedBy" : {
-        "type" : "capsule"
-      },
-      "rarity" : "Rare",
-      "value" : "#FF5E3A"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "look.golden-hour",
-      "kind" : "lightingLook",
-      "name" : "Golden Hour",
-      "obtainedBy" : {
-        "level" : 16,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "look.golden-hour"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "look.deep-forest",
-      "kind" : "lightingLook",
-      "name" : "Deep Forest",
-      "obtainedBy" : {
-        "level" : 21,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "look.deep-forest"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "look.northern-lights",
-      "kind" : "lightingLook",
-      "name" : "Northern Lights",
-      "obtainedBy" : {
-        "level" : 36,
-        "type" : "level"
-      },
-      "rarity" : "Epic",
-      "value" : "look.northern-lights"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "look.clear-glass",
-      "kind" : "lightingLook",
-      "name" : "Clear Glass",
-      "obtainedBy" : {
-        "ref" : "fresh-glass",
-        "type" : "sticker"
-      },
-      "rarity" : "Common",
-      "value" : "look.clear-glass"
-    },
-    {
-      "capsuleEligible" : true,
-      "id" : "look.ember-glow",
-      "kind" : "lightingLook",
-      "name" : "Ember Glow",
-      "obtainedBy" : {
-        "type" : "capsule"
-      },
-      "rarity" : "Rare",
-      "value" : "look.ember-glow"
-    },
-    {
-      "capsuleEligible" : true,
-      "id" : "look.starfield",
-      "kind" : "lightingLook",
-      "name" : "Starfield",
-      "obtainedBy" : {
-        "type" : "capsule"
-      },
-      "rarity" : "Legendary",
-      "value" : "look.starfield"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "icon.kief",
-      "kind" : "appIcon",
-      "name" : "Kief",
-      "obtainedBy" : {
-        "level" : 26,
-        "type" : "level"
-      },
-      "rarity" : "Rare",
-      "value" : "kief"
-    },
-    {
-      "capsuleEligible" : false,
-      "id" : "icon.gold-leaf",
-      "kind" : "appIcon",
-      "name" : "Gold Leaf",
-      "obtainedBy" : {
-        "level" : 42,
-        "type" : "level"
-      },
-      "rarity" : "Epic",
-      "value" : "gold-leaf"
-    },
-    {
-      "capsuleEligible" : true,
-      "id" : "icon.resin-drop",
-      "kind" : "appIcon",
-      "name" : "Resin Drop",
-      "obtainedBy" : {
-        "type" : "capsule"
-      },
-      "rarity" : "Epic",
-      "value" : "resin-drop"
+  "items": [
+    {
+      "capsuleEligible": false,
+      "id": "persona.martha-stewart",
+      "kind": "lightingLook",
+      "name": "Hostess Lights",
+      "obtainedBy": {
+        "ref": "martha-stewart",
+        "type": "botTrophy"
+      },
+      "rarity": "Common",
+      "setID": "set.tier-1",
+      "value": "persona.martha-stewart"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.martha-stewart",
+      "kind": "accentColor",
+      "name": "Hostess Accent",
+      "obtainedBy": {
+        "ref": "martha-stewart",
+        "type": "botTrophy"
+      },
+      "rarity": "Common",
+      "setID": "set.tier-1",
+      "value": "#7FA88B"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.seth-rogen",
+      "kind": "lightingLook",
+      "name": "Ceramicist Lights",
+      "obtainedBy": {
+        "ref": "seth-rogen",
+        "type": "botTrophy"
+      },
+      "rarity": "Common",
+      "setID": "set.tier-1",
+      "value": "persona.seth-rogen"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.seth-rogen",
+      "kind": "accentColor",
+      "name": "Ceramicist Accent",
+      "obtainedBy": {
+        "ref": "seth-rogen",
+        "type": "botTrophy"
+      },
+      "rarity": "Common",
+      "setID": "set.tier-1",
+      "value": "#C9774B"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.kid-cudi",
+      "kind": "lightingLook",
+      "name": "Night Rider Lights",
+      "obtainedBy": {
+        "ref": "kid-cudi",
+        "type": "botTrophy"
+      },
+      "rarity": "Common",
+      "setID": "set.tier-2",
+      "value": "persona.kid-cudi"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.kid-cudi",
+      "kind": "accentColor",
+      "name": "Night Rider Accent",
+      "obtainedBy": {
+        "ref": "kid-cudi",
+        "type": "botTrophy"
+      },
+      "rarity": "Common",
+      "setID": "set.tier-2",
+      "value": "#9AD1D4"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.curren-y",
+      "kind": "lightingLook",
+      "name": "Smooth Pilot Lights",
+      "obtainedBy": {
+        "ref": "curren-y",
+        "type": "botTrophy"
+      },
+      "rarity": "Common",
+      "setID": "set.tier-2",
+      "value": "persona.curren-y"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.curren-y",
+      "kind": "accentColor",
+      "name": "Smooth Pilot Accent",
+      "obtainedBy": {
+        "ref": "curren-y",
+        "type": "botTrophy"
+      },
+      "rarity": "Common",
+      "setID": "set.tier-2",
+      "value": "#1F6F8B"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.berner",
+      "kind": "lightingLook",
+      "name": "Connoisseur Lights",
+      "obtainedBy": {
+        "ref": "berner",
+        "type": "botTrophy"
+      },
+      "rarity": "Common",
+      "setID": "set.tier-2",
+      "value": "persona.berner"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.berner",
+      "kind": "accentColor",
+      "name": "Connoisseur Accent",
+      "obtainedBy": {
+        "ref": "berner",
+        "type": "botTrophy"
+      },
+      "rarity": "Common",
+      "setID": "set.tier-2",
+      "value": "#2E6B4F"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.tommy-chong",
+      "kind": "lightingLook",
+      "name": "Original Lights",
+      "obtainedBy": {
+        "ref": "tommy-chong",
+        "type": "botTrophy"
+      },
+      "rarity": "Rare",
+      "setID": "set.tier-3",
+      "value": "persona.tommy-chong"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.tommy-chong",
+      "kind": "accentColor",
+      "name": "Original Accent",
+      "obtainedBy": {
+        "ref": "tommy-chong",
+        "type": "botTrophy"
+      },
+      "rarity": "Rare",
+      "setID": "set.tier-3",
+      "value": "#8C6D46"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.mike-tyson",
+      "kind": "lightingLook",
+      "name": "Iron Lungs Lights",
+      "obtainedBy": {
+        "ref": "mike-tyson",
+        "type": "botTrophy"
+      },
+      "rarity": "Rare",
+      "setID": "set.tier-3",
+      "value": "persona.mike-tyson"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.mike-tyson",
+      "kind": "accentColor",
+      "name": "Iron Lungs Accent",
+      "obtainedBy": {
+        "ref": "mike-tyson",
+        "type": "botTrophy"
+      },
+      "rarity": "Rare",
+      "setID": "set.tier-3",
+      "value": "#B22222"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.b-real",
+      "kind": "lightingLook",
+      "name": "Cloud Architect Lights",
+      "obtainedBy": {
+        "ref": "b-real",
+        "type": "botTrophy"
+      },
+      "rarity": "Rare",
+      "setID": "set.tier-3",
+      "value": "persona.b-real"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.b-real",
+      "kind": "accentColor",
+      "name": "Cloud Architect Accent",
+      "obtainedBy": {
+        "ref": "b-real",
+        "type": "botTrophy"
+      },
+      "rarity": "Rare",
+      "setID": "set.tier-3",
+      "value": "#4A6FA5"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.wiz-khalifa",
+      "kind": "lightingLook",
+      "name": "Quick-Draw Lights",
+      "obtainedBy": {
+        "ref": "wiz-khalifa",
+        "type": "botTrophy"
+      },
+      "rarity": "Epic",
+      "setID": "set.tier-4",
+      "value": "persona.wiz-khalifa"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.wiz-khalifa",
+      "kind": "accentColor",
+      "name": "Quick-Draw Accent",
+      "obtainedBy": {
+        "ref": "wiz-khalifa",
+        "type": "botTrophy"
+      },
+      "rarity": "Epic",
+      "setID": "set.tier-4",
+      "value": "#F2C14E"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.willie-nelson",
+      "kind": "lightingLook",
+      "name": "Outlaw OG Lights",
+      "obtainedBy": {
+        "ref": "willie-nelson",
+        "type": "botTrophy"
+      },
+      "rarity": "Epic",
+      "setID": "set.tier-4",
+      "value": "persona.willie-nelson"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.willie-nelson",
+      "kind": "accentColor",
+      "name": "Outlaw OG Accent",
+      "obtainedBy": {
+        "ref": "willie-nelson",
+        "type": "botTrophy"
+      },
+      "rarity": "Epic",
+      "setID": "set.tier-4",
+      "value": "#D4A373"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.snoop-dogg",
+      "kind": "lightingLook",
+      "name": "Smooth Operator Lights",
+      "obtainedBy": {
+        "ref": "snoop-dogg",
+        "type": "botTrophy"
+      },
+      "rarity": "Epic",
+      "setID": "set.tier-4",
+      "value": "persona.snoop-dogg"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.snoop-dogg",
+      "kind": "accentColor",
+      "name": "Smooth Operator Accent",
+      "obtainedBy": {
+        "ref": "snoop-dogg",
+        "type": "botTrophy"
+      },
+      "rarity": "Epic",
+      "setID": "set.tier-4",
+      "value": "#5B3A8C"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.method-man-redman",
+      "kind": "lightingLook",
+      "name": "Tag Team Lights",
+      "obtainedBy": {
+        "ref": "method-man-redman",
+        "type": "botTrophy"
+      },
+      "rarity": "Epic",
+      "setID": "set.tier-4",
+      "value": "persona.method-man-redman"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.method-man-redman",
+      "kind": "accentColor",
+      "name": "Tag Team Accent",
+      "obtainedBy": {
+        "ref": "method-man-redman",
+        "type": "botTrophy"
+      },
+      "rarity": "Epic",
+      "setID": "set.tier-4",
+      "value": "#FCBF49"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "persona.chief-keef",
+      "kind": "lightingLook",
+      "name": "Lungs of Steel Lights",
+      "obtainedBy": {
+        "ref": "chief-keef",
+        "type": "botTrophy"
+      },
+      "rarity": "Legendary",
+      "setID": "set.tier-5",
+      "value": "persona.chief-keef"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.chief-keef",
+      "kind": "accentColor",
+      "name": "Lungs of Steel Accent",
+      "obtainedBy": {
+        "ref": "chief-keef",
+        "type": "botTrophy"
+      },
+      "rarity": "Legendary",
+      "setID": "set.tier-5",
+      "value": "#A8B2BD"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "icon.lungs-of-steel",
+      "kind": "appIcon",
+      "name": "Lungs of Steel Icon",
+      "obtainedBy": {
+        "ref": "chief-keef",
+        "type": "botTrophy"
+      },
+      "rarity": "Legendary",
+      "setID": "set.tier-5",
+      "value": "lungs-of-steel"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.seedling",
+      "kind": "title",
+      "name": "Seedling",
+      "obtainedBy": {
+        "level": 5,
+        "type": "level"
+      },
+      "rarity": "Common",
+      "value": "Seedling"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.sprout",
+      "kind": "title",
+      "name": "Sprout",
+      "obtainedBy": {
+        "level": 10,
+        "type": "level"
+      },
+      "rarity": "Common",
+      "value": "Sprout"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.green-thumb",
+      "kind": "title",
+      "name": "Green Thumb",
+      "obtainedBy": {
+        "level": 15,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "Green Thumb"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.trimmer",
+      "kind": "title",
+      "name": "Trimmer",
+      "obtainedBy": {
+        "level": 20,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "Trimmer"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.cultivar",
+      "kind": "title",
+      "name": "Cultivar",
+      "obtainedBy": {
+        "level": 25,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "Cultivar"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.terp-nerd",
+      "kind": "title",
+      "name": "Terp Nerd",
+      "obtainedBy": {
+        "level": 30,
+        "type": "level"
+      },
+      "rarity": "Epic",
+      "value": "Terp Nerd"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.resin-reader",
+      "kind": "title",
+      "name": "Resin Reader",
+      "obtainedBy": {
+        "level": 35,
+        "type": "level"
+      },
+      "rarity": "Epic",
+      "value": "Resin Reader"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.hash-historian",
+      "kind": "title",
+      "name": "Hash Historian",
+      "obtainedBy": {
+        "level": 40,
+        "type": "level"
+      },
+      "rarity": "Epic",
+      "value": "Hash Historian"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.master-grower",
+      "kind": "title",
+      "name": "Master Grower",
+      "obtainedBy": {
+        "level": 45,
+        "type": "level"
+      },
+      "rarity": "Legendary",
+      "value": "Master Grower"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.garden-legend",
+      "kind": "title",
+      "name": "Garden Legend",
+      "obtainedBy": {
+        "level": 50,
+        "type": "level"
+      },
+      "rarity": "Legendary",
+      "value": "Garden Legend"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.featherweight",
+      "kind": "title",
+      "name": "Featherweight",
+      "obtainedBy": {
+        "ref": "feather",
+        "type": "sticker"
+      },
+      "rarity": "Rare",
+      "value": "Featherweight"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "title.metronome",
+      "kind": "title",
+      "name": "Metronome",
+      "obtainedBy": {
+        "ref": "clockwork",
+        "type": "sticker"
+      },
+      "rarity": "Rare",
+      "value": "Metronome"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "dial.solid",
+      "kind": "dialSkin",
+      "name": "Solid",
+      "obtainedBy": {
+        "level": 0,
+        "type": "level"
+      },
+      "rarity": "Common",
+      "setID": "set.dials",
+      "value": "solid"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "dial.segmented",
+      "kind": "dialSkin",
+      "name": "Segmented",
+      "obtainedBy": {
+        "level": 2,
+        "type": "level"
+      },
+      "rarity": "Common",
+      "setID": "set.dials",
+      "value": "segmented"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "dial.dotted",
+      "kind": "dialSkin",
+      "name": "Dotted",
+      "obtainedBy": {
+        "level": 4,
+        "type": "level"
+      },
+      "rarity": "Common",
+      "setID": "set.dials",
+      "value": "dotted"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "dial.comet-tail",
+      "kind": "dialSkin",
+      "name": "Comet Tail",
+      "obtainedBy": {
+        "level": 8,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "setID": "set.dials",
+      "value": "cometTail"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "dial.tapered",
+      "kind": "dialSkin",
+      "name": "Tapered",
+      "obtainedBy": {
+        "level": 22,
+        "type": "level"
+      },
+      "rarity": "Epic",
+      "setID": "set.dials",
+      "value": "tapered"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "dial.ticked",
+      "kind": "dialSkin",
+      "name": "Ticked",
+      "obtainedBy": {
+        "ref": "clockwork",
+        "type": "sticker"
+      },
+      "rarity": "Rare",
+      "setID": "set.dials",
+      "value": "ticked"
+    },
+    {
+      "capsuleEligible": true,
+      "id": "dial.dashed",
+      "kind": "dialSkin",
+      "name": "Dashed",
+      "obtainedBy": {
+        "type": "capsule"
+      },
+      "rarity": "Common",
+      "setID": "set.dials",
+      "value": "dashed"
+    },
+    {
+      "capsuleEligible": true,
+      "id": "dial.braided",
+      "kind": "dialSkin",
+      "name": "Braided",
+      "obtainedBy": {
+        "type": "capsule"
+      },
+      "rarity": "Epic",
+      "setID": "set.dials",
+      "value": "braided"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "effect.leaf-burst",
+      "kind": "winEffect",
+      "name": "Leaf Burst",
+      "obtainedBy": {
+        "level": 3,
+        "type": "level"
+      },
+      "rarity": "Common",
+      "value": "leafBurst"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "effect.smoke-ring",
+      "kind": "winEffect",
+      "name": "Smoke Ring",
+      "obtainedBy": {
+        "level": 7,
+        "type": "level"
+      },
+      "rarity": "Common",
+      "value": "smokeRing"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "effect.sparkle",
+      "kind": "winEffect",
+      "name": "Sparkle",
+      "obtainedBy": {
+        "level": 12,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "sparkle"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "effect.ember-rain",
+      "kind": "winEffect",
+      "name": "Ember Rain",
+      "obtainedBy": {
+        "level": 17,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "emberRain"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "effect.aurora-wash",
+      "kind": "winEffect",
+      "name": "Aurora Wash",
+      "obtainedBy": {
+        "level": 28,
+        "type": "level"
+      },
+      "rarity": "Epic",
+      "value": "auroraWash"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "effect.pollen-drift",
+      "kind": "winEffect",
+      "name": "Pollen Drift",
+      "obtainedBy": {
+        "ref": "feather",
+        "type": "sticker"
+      },
+      "rarity": "Rare",
+      "value": "pollenDrift"
+    },
+    {
+      "capsuleEligible": true,
+      "id": "effect.bubble-pop",
+      "kind": "winEffect",
+      "name": "Bubble Pop",
+      "obtainedBy": {
+        "type": "capsule"
+      },
+      "rarity": "Common",
+      "value": "bubblePop"
+    },
+    {
+      "capsuleEligible": true,
+      "id": "effect.prism-flash",
+      "kind": "winEffect",
+      "name": "Prism Flash",
+      "obtainedBy": {
+        "type": "capsule"
+      },
+      "rarity": "Epic",
+      "value": "prismFlash"
+    },
+    {
+      "capsuleEligible": true,
+      "id": "effect.golden-bloom",
+      "kind": "winEffect",
+      "name": "Golden Bloom",
+      "obtainedBy": {
+        "type": "capsule"
+      },
+      "rarity": "Legendary",
+      "value": "goldenBloom"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.fresh-leaf",
+      "kind": "accentColor",
+      "name": "Fresh Leaf",
+      "obtainedBy": {
+        "level": 1,
+        "type": "level"
+      },
+      "rarity": "Common",
+      "value": "#58A65C"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.sky-hit",
+      "kind": "accentColor",
+      "name": "Sky Hit",
+      "obtainedBy": {
+        "level": 6,
+        "type": "level"
+      },
+      "rarity": "Common",
+      "value": "#4FA3D9"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.lime-zest",
+      "kind": "accentColor",
+      "name": "Lime Zest",
+      "obtainedBy": {
+        "level": 9,
+        "type": "level"
+      },
+      "rarity": "Common",
+      "value": "#A7C957"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.rose-hash",
+      "kind": "accentColor",
+      "name": "Rose Hash",
+      "obtainedBy": {
+        "level": 11,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "#D4728C"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.amber-resin",
+      "kind": "accentColor",
+      "name": "Amber Resin",
+      "obtainedBy": {
+        "level": 14,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "#D98E04"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.ice-water",
+      "kind": "accentColor",
+      "name": "Ice Water",
+      "obtainedBy": {
+        "level": 19,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "#7FD6E0"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.purple-haze",
+      "kind": "accentColor",
+      "name": "Purple Haze",
+      "obtainedBy": {
+        "level": 24,
+        "type": "level"
+      },
+      "rarity": "Epic",
+      "value": "#8E5BD6"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.ember",
+      "kind": "accentColor",
+      "name": "Ember",
+      "obtainedBy": {
+        "level": 32,
+        "type": "level"
+      },
+      "rarity": "Epic",
+      "value": "#E4572E"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.starlit-violet",
+      "kind": "accentColor",
+      "name": "Starlit Violet",
+      "obtainedBy": {
+        "level": 46,
+        "type": "level"
+      },
+      "rarity": "Legendary",
+      "value": "#B388FF"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "accent.perfect-teal",
+      "kind": "accentColor",
+      "name": "Perfect Teal",
+      "obtainedBy": {
+        "ref": "perfect-round",
+        "type": "sticker"
+      },
+      "rarity": "Epic",
+      "value": "#2EC4B6"
+    },
+    {
+      "capsuleEligible": true,
+      "id": "accent.ash-grey",
+      "kind": "accentColor",
+      "name": "Ash Grey",
+      "obtainedBy": {
+        "type": "capsule"
+      },
+      "rarity": "Common",
+      "value": "#9AA0A6"
+    },
+    {
+      "capsuleEligible": true,
+      "id": "accent.magma",
+      "kind": "accentColor",
+      "name": "Magma",
+      "obtainedBy": {
+        "type": "capsule"
+      },
+      "rarity": "Rare",
+      "value": "#FF5E3A"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "look.golden-hour",
+      "kind": "lightingLook",
+      "name": "Golden Hour",
+      "obtainedBy": {
+        "level": 16,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "look.golden-hour"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "look.deep-forest",
+      "kind": "lightingLook",
+      "name": "Deep Forest",
+      "obtainedBy": {
+        "level": 21,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "look.deep-forest"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "look.northern-lights",
+      "kind": "lightingLook",
+      "name": "Northern Lights",
+      "obtainedBy": {
+        "level": 36,
+        "type": "level"
+      },
+      "rarity": "Epic",
+      "value": "look.northern-lights"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "look.clear-glass",
+      "kind": "lightingLook",
+      "name": "Clear Glass",
+      "obtainedBy": {
+        "ref": "fresh-glass",
+        "type": "sticker"
+      },
+      "rarity": "Common",
+      "value": "look.clear-glass"
+    },
+    {
+      "capsuleEligible": true,
+      "id": "look.ember-glow",
+      "kind": "lightingLook",
+      "name": "Ember Glow",
+      "obtainedBy": {
+        "type": "capsule"
+      },
+      "rarity": "Rare",
+      "value": "look.ember-glow"
+    },
+    {
+      "capsuleEligible": true,
+      "id": "look.starfield",
+      "kind": "lightingLook",
+      "name": "Starfield",
+      "obtainedBy": {
+        "type": "capsule"
+      },
+      "rarity": "Legendary",
+      "value": "look.starfield"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "icon.kief",
+      "kind": "appIcon",
+      "name": "Kief",
+      "obtainedBy": {
+        "level": 26,
+        "type": "level"
+      },
+      "rarity": "Rare",
+      "value": "kief"
+    },
+    {
+      "capsuleEligible": false,
+      "id": "icon.gold-leaf",
+      "kind": "appIcon",
+      "name": "Gold Leaf",
+      "obtainedBy": {
+        "level": 42,
+        "type": "level"
+      },
+      "rarity": "Epic",
+      "value": "gold-leaf"
+    },
+    {
+      "capsuleEligible": true,
+      "id": "icon.resin-drop",
+      "kind": "appIcon",
+      "name": "Resin Drop",
+      "obtainedBy": {
+        "type": "capsule"
+      },
+      "rarity": "Epic",
+      "value": "resin-drop"
+    },
+    {
+      "id": "dial.instrument",
+      "kind": "dialSkin",
+      "name": "Ruled Instrument",
+      "value": "instrument",
+      "rarity": "Common",
+      "capsuleEligible": false,
+      "obtainedBy": {
+        "type": "level",
+        "level": 0
+      }
+    },
+    {
+      "id": "effect.dither-dissolve",
+      "kind": "winEffect",
+      "name": "Dither Dissolve",
+      "value": "dissolve",
+      "rarity": "Common",
+      "capsuleEligible": false,
+      "obtainedBy": {
+        "type": "level",
+        "level": 0
+      }
+    },
+    {
+      "id": "icon.alchemy",
+      "kind": "appIcon",
+      "name": "Alchemy",
+      "value": "alchemy",
+      "rarity": "Common",
+      "capsuleEligible": false,
+      "obtainedBy": {
+        "type": "level",
+        "level": 0
+      }
     }
   ],
-  "version" : 1
+  "version": 1
 }

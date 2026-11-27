@@ -8,7 +8,7 @@ import TerpyKit
 
 /// The dial's arc style. Geometry, hit area and readability are the same for every skin.
 enum DialSkin: String, CaseIterable, Sendable {
-    case solid, segmented, dotted, cometTail, tapered, ticked, dashed, braided
+    case solid, segmented, dotted, cometTail, tapered, ticked, dashed, braided, instrument
 
     var displayName: String {
         switch self {
@@ -20,13 +20,14 @@ enum DialSkin: String, CaseIterable, Sendable {
         case .ticked: "Ticked"
         case .dashed: "Dashed"
         case .braided: "Braided"
+        case .instrument: "Ruled instrument"
         }
     }
 }
 
 /// A win celebration that replaces the theme's own (`Theme.celebration`).
 enum WinEffect: String, CaseIterable, Sendable {
-    case leafBurst, smokeRing, sparkle, emberRain, auroraWash, pollenDrift, bubblePop, prismFlash, goldenBloom
+    case leafBurst, smokeRing, sparkle, emberRain, auroraWash, pollenDrift, bubblePop, prismFlash, goldenBloom, dissolve
 
     var displayName: String {
         switch self {
@@ -39,6 +40,7 @@ enum WinEffect: String, CaseIterable, Sendable {
         case .bubblePop: "Bubble pop"
         case .prismFlash: "Prism flash"
         case .goldenBloom: "Golden bloom"
+        case .dissolve: "Dither dissolve"
         }
     }
 }
@@ -86,7 +88,7 @@ extension Theme {
     /// is the accent lightened (darkened on a light theme) until it reaches 4.5:1 on this theme's surface
     /// and background, and `onAccent` is black or white by contrast.
     func applyingCosmetics(_ c: ThemeCosmetics) -> Theme {
-        if c.isEmpty { return self }
+        if c.isEmpty || locksDuotone { return self }
         var t = self
         t.dialSkin = c.dialSkin
         t.winEffect = c.winEffect

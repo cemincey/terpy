@@ -35,6 +35,24 @@ struct ReadyBloom: View {
         let headX: CGFloat = radius * CGFloat(cos(angle))
         let headY: CGFloat = radius * CGFloat(sin(angle))
         ZStack {
+            if theme.surface == .plate {
+                DialArc(from: 0, to: Swift.max(f, 0.02), capDegrees: 0)
+                    .stroke(p.accent, style: StrokeStyle(lineWidth: 2, lineCap: .butt, dash: [2, 6]))
+                    .padding(ringInset)
+                    .opacity(flash)
+            } else {
+                legacyBloom(p: p, fraction: f, headX: headX, headY: headY)
+            }
+        }
+        .frame(width: diameter, height: diameter)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .environment(\.screenMode, .ritual)
+        .task(id: moment?.id) { await play() }
+    }
+
+    private func legacyBloom(p: ThemePalette, fraction f: Double, headX: CGFloat, headY: CGFloat) -> some View {
+        ZStack {
             DialArc(from: 0, to: Swift.max(f, 0.02), capDegrees: capDegrees)
                 .stroke(
                     theme.heatShapeStyle(fallback: p.heatStops.isEmpty ? [tint] : p.heatStops,
@@ -58,19 +76,26 @@ struct ReadyBloom: View {
         .frame(width: diameter, height: diameter)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .task(id: moment?.id) { await play() }
     }
 
     private func play() async {
         // Only a fresh moment plays (coming back to Home later doesn't replay it).
         guard let moment, Date().timeIntervalSince(moment.at) < 2 else { return }
-        if theme.reduceMotion {
-            withAnimation(.easeIn(duration: 0.25)) { flash = 0.7 }
-            try? await Task.sleep(for: .milliseconds(450))
-            withAnimation(.easeOut(duration: 0.6)) { flash = 0 }
+        if theme.motion.stepped != nil {
+            guard !theme.reduceMotion else { flash = 0; return }
+            // A single ink confirmation frame; no luminous bloom or head movement on an instrument.
+            flash = 1
+            try? await Task.sleep(for: .milliseconds(120))
+            flash = 0
             return
         }
-        withAnimation(.easeOut(duration: 0.18)) {
+        if theme.reduceMotion {
+            withAnimation(theme.motion.ease(0.25)) { flash = 0.7 }
+            try? await Task.sleep(for: .milliseconds(450))
+            withAnimation(theme.motion.ease(0.6)) { flash = 0 }
+            return
+        }
+        withAnimation(theme.motion.ease(0.18)) {
             flash = 1
             headOpacity = 1
             headScale = 1.8
@@ -78,8 +103,8 @@ struct ReadyBloom: View {
         try? await Task.sleep(for: .milliseconds(220))
         guard !Task.isCancelled else { return }
         withAnimation(theme.motion.springLike(response: 0.45, damping: 0.55)) { headScale = 1 }
-        withAnimation(.easeOut(duration: 0.9)) { flash = 0 }
+        withAnimation(theme.motion.ease(0.9)) { flash = 0 }
         try? await Task.sleep(for: .milliseconds(500))
-        withAnimation(.easeOut(duration: 0.4)) { headOpacity = 0 }
+        withAnimation(theme.motion.ease(0.4)) { headOpacity = 0 }
     }
 }

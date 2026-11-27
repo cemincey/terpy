@@ -2,30 +2,64 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// Bundled fonts for the Tagged theme (§8.4). Both are SIL OFL 1.1, shipped unmodified from the
-/// official google/fonts repository with their license files (`App/Resources/Fonts/*-OFL.txt`).
+/// Offline Tagged and Alchemy fonts. Every shipped font is unmodified and licensed under
+/// SIL OFL 1.1; all license texts are available in Settings → About → Font licenses.
 @MainActor
 enum TerpyFonts {
     static let displayPostScript = "SedgwickAveDisplay-Regular"
     /// Space Grotesk ships as one variable font (wght 300–700); its default instance is Light.
     static let groteskPostScript = "SpaceGrotesk-Light"
 
-    static let files = ["SedgwickAveDisplay-Regular", "SpaceGrotesk[wght]"]
+    static let files = [
+        "SedgwickAveDisplay-Regular", "SpaceGrotesk[wght]",
+        "CormorantGaramondLight", "CormorantGaramondRegular", "CormorantGaramondMedium",
+        "CinzelRegular", "CinzelMedium", "IBMPlexMonoRegular", "IBMPlexMonoMedium",
+    ]
     static let licenses: [(family: String, file: String)] = [
         ("Sedgwick Ave Display", "SedgwickAveDisplay-OFL"),
         ("Space Grotesk", "SpaceGrotesk-OFL"),
+        ("Cormorant Garamond", "OFL-cormorantgaramond"),
+        ("Cinzel", "OFL-cinzel"),
+        ("IBM Plex Mono", "OFL-ibmplexmono"),
     ]
 
-    /// Registers the bundled fonts for this process. Safe to call more than once.
+    private static var registered = false
+
+    /// Registers all bundled faces once. Legacy Tagged PostScript names stay unchanged.
     static func register() {
+        guard !registered else { return }
+        registered = true
         for name in files {
-            guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
+            guard let url = resourceURL(name, extension: "ttf") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
     }
 
+    /// XcodeGen may flatten ordinary resources or preserve a folder reference.
+    static func resourceURL(_ name: String, extension ext: String) -> URL? {
+        for directory: String? in [nil, "Fonts", "Resources/Fonts", "Alchemy", "Resources/Alchemy"] {
+            if let url = Bundle.main.url(forResource: name, withExtension: ext, subdirectory: directory) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    /// A registered static face, scaled once with UIFontMetrics and explicit Dynamic Type traits.
+    /// Plex Mono remains the fallback for functional text; display fallbacks are serif only.
+    static func alchemy(_ postScript: String, size: CGFloat, relativeTo style: UIFont.TextStyle,
+                        _ dt: DynamicTypeSize, monospace: Bool = false) -> Font {
+        register()
+        let fallback: UIFont = monospace
+            ? .monospacedSystemFont(ofSize: size, weight: .regular)
+            : UIFont(descriptor: UIFont.systemFont(ofSize: size).fontDescriptor.withDesign(.serif)
+                     ?? UIFont.systemFont(ofSize: size).fontDescriptor, size: size)
+        let base = UIFont(name: postScript, size: size) ?? fallback
+        return Font(scaled(base, style, dt) as CTFont)
+    }
+
     static func licenseText(_ file: String) -> String {
-        guard let url = Bundle.main.url(forResource: file, withExtension: "txt"),
+        guard let url = resourceURL(file, extension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else {
             return "License file missing from the bundle."
         }

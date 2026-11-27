@@ -24,7 +24,7 @@ struct TMeter: View {
     var body: some View {
         let p = theme.palette
         let f: Double = fraction.isFinite ? Swift.min(Swift.max(fraction, 0), 1) : 0
-        let fillColor: Color = fill ?? p.accent
+        let fillColor: Color = theme.locksDuotone ? p.accent : (fill ?? p.accent)
         let trackColor: Color = track ?? p.track
         GeometryReader { geo in
             if let seg = theme.segmented {

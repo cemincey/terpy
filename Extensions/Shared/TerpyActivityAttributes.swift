@@ -33,6 +33,8 @@ struct TerpyActivityAttributes: ActivityAttributes {
         /// (nil = Fahrenheit, which is what they were drawn in). `tempF` / `targetF` stay °F; the
         /// extension converts for display with `WidgetTemp`.
         var celsius: Bool? = nil
+        /// Resolved presentation travels with the activity; no dependence on extension file timing.
+        var palette: WidgetPalette? = nil
 
         var isRunning: Bool { phase != "idle" }
 
@@ -64,6 +66,8 @@ struct FaceoffActivityAttributes: ActivityAttributes {
         /// The bot's latest line (original parody text from TerpyKit's personas).
         var botLine: String
         var lastRipScore: Int?
+        /// Optional for activities created before R4.
+        var palette: WidgetPalette? = nil
     }
 
     var botName: String

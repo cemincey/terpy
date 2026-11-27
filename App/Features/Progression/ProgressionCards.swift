@@ -225,7 +225,7 @@ struct ProgressionLobbyEntries: View {
 
     private var chevron: some View {
         Image(systemName: "chevron.right")
-            .font(.footnote.weight(.bold))
+            .font(theme.type.caption.weight(.bold))
             .foregroundStyle(theme.palette.textSecondary)
             .accessibilityHidden(true)
     }

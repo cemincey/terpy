@@ -15,7 +15,7 @@ struct HouseView: View {
 
     var body: some View {
         let economy = EconomyHub.store(for: model)
-        TScreen(id: "house", title: "The House", subtitle: "Play money. No cash value.", showsNavBar: true) {
+        TScreen(id: "house", title: "The House", subtitle: "Play money. No cash value.", showsNavBar: true, mode: .laboratory) {
             if economy.houseEnabled {
                 HouseBalanceCard(economy: economy)
                 HouseEarnTodayCard(economy: economy)
@@ -245,6 +245,7 @@ private struct HouseLedgerSection: View {
                 Text("Nothing yet.")
                     .font(theme.type.callout)
                     .foregroundStyle(theme.palette.textSecondary)
+                    .environment(\.screenMode, .ritual)
             }
             NavigationLink { HouseLedgerView() } label: {
                 HStack {
@@ -272,7 +273,7 @@ struct HouseLedgerView: View {
         let economy = EconomyHub.store(for: model)
         let entries = economy.recentLedger(50)
         TScreen(id: "house.ledger", title: "Ledger", subtitle: "Last \(entries.count) entries · balance after each",
-                showsNavBar: true) {
+                showsNavBar: true, mode: .laboratory) {
             TCard {
                 ForEach(entries) { entry in
                     HouseLedgerRow(entry: entry)

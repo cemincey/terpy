@@ -74,12 +74,12 @@ private struct CollectionUnlockedButton: View {
             VStack(spacing: Space.xs) {
                 LightingGradientStrip(colors: look?.colors ?? [])
                     .frame(width: 72, height: 40)
-                    .overlay(Capsule().stroke(selected ? p.accentText : p.stroke, lineWidth: selected ? 2 : 1))
+                    .overlay(theme.featureCapsule.stroke(selected ? p.accentText : p.stroke, lineWidth: selected ? 2 : 1))
                     .overlay(alignment: .topTrailing) {
                         // A check as well as the heavier outline, so the chosen look isn't colour-only.
                         if selected {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.footnote)
+                                .font(theme.type.caption)
                                 .foregroundStyle(p.accentText)
                                 .accessibilityHidden(true)
                         }

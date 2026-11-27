@@ -10,11 +10,21 @@ import WidgetKit
 struct FaceoffLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FaceoffActivityAttributes.self) { context in
-            FaceoffLockScreenView(attributes: context.attributes, state: context.state)
-                .activityBackgroundTint(WidgetStyle.activityTint)
-                .activitySystemActionForegroundColor(.white)
+            let p = context.state.palette ?? WidgetStyle.palette
+            Group {
+                if p.usesPlate {
+                    PlateFaceoffLockScreenView(attributes: context.attributes, state: context.state,
+                                               style: WidgetInstrumentStyle(palette: p))
+                } else {
+                    FaceoffLockScreenView(attributes: context.attributes, state: context.state)
+                }
+            }
+            .activityBackgroundTint(p.usesPlate ? Color(terpyHex: p.background) : WidgetStyle.activityTint)
+            .activitySystemActionForegroundColor(p.usesPlate ? Color(terpyHex: p.text) : .white)
         } dynamicIsland: { context in
             let s = context.state
+            let p = s.palette ?? WidgetStyle.palette
+            if p.usesPlate { return plateFaceoffIsland(context, palette: p) }
             let bot = Color(terpyHex: context.attributes.botColorHex)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -110,4 +120,77 @@ struct FaceoffStopButton: View {
         .tint(WidgetStyle.low)
         .accessibilityLabel("Stop heat")
     }
+}
+
+private struct PlateFaceoffLockScreenView: View {
+    var attributes: FaceoffActivityAttributes
+    var state: FaceoffActivityAttributes.ContentState
+    var style: WidgetInstrumentStyle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack {
+                Text("1v1 · \(attributes.mode)").lineLimit(1)
+                Spacer(minLength: 0)
+                Text("Round \(state.round) / \(state.bestOf)")
+            }
+            .font(WidgetInstrumentStyle.mono(.caption)).foregroundStyle(style.secondary)
+            HStack(spacing: Space.s) {
+                Text("You \(state.playerScore)")
+                Text("—").accessibilityHidden(true)
+                WidgetPlateSwatch(hex: attributes.botColorHex, style: style)
+                Text("\(state.botScore) \(attributes.botName)").lineLimit(1)
+            }
+            .font(WidgetInstrumentStyle.mono(.headline, weight: .semibold))
+            Text(state.status).font(WidgetInstrumentStyle.mono(.caption)).lineLimit(1)
+            Text("“\(state.botLine)”").font(WidgetInstrumentStyle.mono(.caption2))
+                .foregroundStyle(style.secondary).lineLimit(1)
+            // No reliable heating phase is in the faceoff payload. Keep Stop available throughout.
+            WidgetPlateStopButton(style: style)
+        }
+        .foregroundStyle(style.ink)
+        .padding(Space.m)
+        .overlay { WidgetPlateFrame().stroke(style.ink.opacity(0.48), lineWidth: 1).padding(Space.xs) }
+    }
+}
+
+@MainActor
+private func plateFaceoffIsland(_ context: ActivityViewContext<FaceoffActivityAttributes>, palette: WidgetPalette) -> DynamicIsland {
+    let s = context.state
+    let style = WidgetInstrumentStyle(palette: palette).island
+    return DynamicIsland {
+        DynamicIslandExpandedRegion(.leading) {
+            Text("You \(s.playerScore)").font(WidgetInstrumentStyle.mono(.headline, weight: .semibold))
+                .foregroundStyle(style.ink)
+        }
+        DynamicIslandExpandedRegion(.trailing) {
+            HStack(spacing: Space.xs) {
+                WidgetPlateSwatch(hex: context.attributes.botColorHex, style: style)
+                Text("\(context.attributes.botName) \(s.botScore)")
+                    .font(WidgetInstrumentStyle.mono(.caption, weight: .semibold)).lineLimit(1)
+            }
+            .foregroundStyle(style.ink)
+        }
+        DynamicIslandExpandedRegion(.center) {
+            Text("Round \(s.round) / \(s.bestOf)").font(WidgetInstrumentStyle.mono(.caption))
+                .foregroundStyle(style.ink)
+        }
+        DynamicIslandExpandedRegion(.bottom) {
+            VStack(spacing: Space.s) {
+                Text(s.status).font(WidgetInstrumentStyle.mono(.caption)).foregroundStyle(style.ink).lineLimit(1)
+                WidgetPlateStopButton(style: style)
+            }
+        }
+    } compactLeading: {
+        Text("\(s.playerScore)").font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+            .foregroundStyle(style.ink).accessibilityLabel("You \(s.playerScore)")
+    } compactTrailing: {
+        Text("\(s.botScore)").font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+            .foregroundStyle(style.ink).accessibilityLabel("\(context.attributes.botName) \(s.botScore)")
+    } minimal: {
+        Text("\(s.playerScore)–\(s.botScore)").font(WidgetInstrumentStyle.mono(.caption2, weight: .semibold))
+            .foregroundStyle(style.ink)
+            .accessibilityLabel("You \(s.playerScore), \(context.attributes.botName) \(s.botScore)")
+    }
+    .keylineTint(style.ink)
 }

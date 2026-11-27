@@ -45,7 +45,7 @@ struct RampView: View {
     @State private var renameText = ""
 
     var body: some View {
-        TScreen(id: "ramp", title: "Ramp", subtitle: "Shape the heat", showsGear: true) {
+        TScreen(id: "ramp", title: "Ramp", subtitle: "Shape the heat", showsGear: true, mode: .laboratory) {
             if !model.deviceAvailable {
                 TCard {
                     OfflineActions(message: "Ramps need your Proxy, or Demo mode, to arm and run.")
@@ -63,6 +63,7 @@ struct RampView: View {
         .navigationDestination(item: $editID) { id in RampEditorScreen(profileID: id) }
         .alert("Rename ramp", isPresented: Binding(get: { renameID != nil }, set: { if !$0 { renameID = nil } })) {
             TextField("Name", text: $renameText)
+                .font(theme.type.body)
             Button("Rename") {
                 if let id = renameID { ProfilesHub.store(for: model).rename(id, to: renameText) }
                 renameID = nil
@@ -188,7 +189,7 @@ struct RampCurveSection: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.bold))
+                            .font(theme.type.caption.weight(.bold))
                             .foregroundStyle(theme.palette.textSecondary)
                             .accessibilityHidden(true)
                     }
@@ -218,6 +219,7 @@ struct RampMySection: View {
             if mine.isEmpty {
                 Text("Ramps you make or arm are saved here with their profile.")
                     .font(theme.type.callout).foregroundStyle(theme.palette.textSecondary)
+                    .environment(\.screenMode, .ritual)
             } else {
                 ForEach(mine) { p in row(p, store: store) }
             }
@@ -253,7 +255,7 @@ struct RampMySection: View {
                 Button("Remove ramp", systemImage: "trash", role: .destructive) { remove(p, store: store) }
             } label: {
                 Image(systemName: "ellipsis.circle")
-                    .font(.title3)
+                    .font(theme.type.headline)
                     .foregroundStyle(theme.palette.textPrimary)
                     .frame(width: 44, height: 44)
             }
@@ -404,7 +406,7 @@ struct RampHintLine: View {
                         .lineLimit(2)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.bold))
+                        .font(theme.type.caption.weight(.bold))
                         .foregroundStyle(theme.palette.textSecondary)
                         .accessibilityHidden(true)
                 }

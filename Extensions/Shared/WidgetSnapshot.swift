@@ -63,12 +63,27 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
 }
 
 /// Theme colours the widgets and Live Activities draw with, as 0xRRGGBB. The app writes the
-/// chosen theme's (dark) values into the snapshot; the extension can't compile App/Theme.
-struct WidgetPalette: Codable, Equatable, Sendable {
+/// chosen theme's resolved values into the snapshot, including light palettes; the extension can't compile App/Theme.
+struct WidgetPalette: Codable, Equatable, Hashable, Sendable {
     var background: UInt32
     var text: UInt32
     var accent: UInt32
     var accent2: UInt32
+    /// Drawing capabilities, not theme identifiers. Nil preserves all pre-R4 rendering.
+    var plateStyle: Bool? = nil
+    /// Reserved for destructive actions, always accompanied by △ and a plain-text label.
+    var alarm: UInt32? = nil
+    /// The resolved sub-palette, including Albedo (not a drawing switch).
+    var variantID: String? = nil
+
+    var usesPlate: Bool { plateStyle == true }
+
+    /// Pure, extension-local meter maths: never show completion before 1; tolerate bad data.
+    static func filledCells(progress: Double, count: Int) -> Int {
+        guard count > 0, progress.isFinite else { return 0 }
+        if progress >= 1 { return count }
+        return Int((max(0, progress) * Double(count)).rounded(.down))
+    }
 
     /// Today's (pre-v1.1) fixed widget colours: dark plum/ember background, white text, Ember, Ice.
     static let fallback = WidgetPalette(background: 0x1A1420, text: 0xFFFFFF, accent: 0xFF8A3D, accent2: 0x7FE3FF)

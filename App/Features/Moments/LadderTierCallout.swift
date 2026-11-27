@@ -32,12 +32,14 @@ struct LadderTierCallout: View {
             TButton("See roster", systemImage: "person.3.fill", fullWidth: true, action: onSeeRoster)
                 .accessibilityIdentifier("faceoff.tierOpened.roster")
         }
-        .opacity(shown ? 1 : 0)
-        .offset(y: shown || theme.reduceMotion ? 0 : 12)
+        .opacity(theme.motion.stepped != nil || shown ? 1 : 0)
+        .modifier(DitherDissolveEffect(progress: theme.featureRevealProgress(shown), cell: 4))
+        .offset(y: shown || !theme.featureMoves ? 0 : 12)
         .onAppear {
-            withAnimation(theme.reduceMotion ? .easeIn(duration: 0.3) : theme.spring.delay(0.3)) { shown = true }
+            withAnimation((theme.motion.stepped == nil && !theme.reduceMotion ? theme.spring.delay(0.3) : theme.spring)) { shown = true }
         }
         .accessibilityElement(children: .contain)
+        .environment(\.screenMode, .ritual)
         .accessibilityLabel("\(title): \(names.joined(separator: ", "))")
     }
 

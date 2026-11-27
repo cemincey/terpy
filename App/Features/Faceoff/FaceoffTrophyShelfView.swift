@@ -8,7 +8,7 @@ struct FaceoffTrophyShelfView: View {
 
     var body: some View {
         let p = theme.palette
-        TScreen(id: "faceoff.trophies", title: "Trophy shelf", subtitle: "\(store.rating.rank.displayName) · \(Int(store.rating.rating.rounded()))", showsNavBar: true) {
+        TScreen(id: "faceoff.trophies", title: "Trophy shelf", subtitle: "\(store.rating.rank.displayName) · \(Int(store.rating.rating.rounded()))", showsNavBar: true, mode: .laboratory) {
             if store.progress.trophies.isEmpty {
                 TCard(sticker: true, stickerShadow: p.accent2) {
                     Image(systemName: "trophy")
@@ -21,6 +21,7 @@ struct FaceoffTrophyShelfView: View {
                         .font(theme.type.callout)
                         .foregroundStyle(p.textSecondary)
                 }
+                .environment(\.screenMode, .ritual)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: Space.m)], spacing: Space.m) {
                     ForEach(store.progress.trophies, id: \.self) { id in
@@ -66,6 +67,7 @@ struct FaceoffTrophyShelfView: View {
                 Text("No matches yet.")
                     .font(theme.type.callout)
                     .foregroundStyle(p.textSecondary)
+                    .environment(\.screenMode, .ritual)
             } else {
                 TCard {
                     ForEach(store.history.prefix(15)) { m in

@@ -42,6 +42,12 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background { ThemedBackdrop(animated: !model.screenshotMode).ignoresSafeArea() }
+        .environment(\.screenMode, .ritual)
+        .onAppear { model.screenMode = .ritual }
+        .onChange(of: theme.surface == .plate, initial: true) { _, plate in
+            SoundService.dryMechanical = plate
+            MomentFeedback.instrumentFeedback = plate
+        }
         .onDisappear { OnboardingEntry.fromApp = false }
     }
 
@@ -62,7 +68,7 @@ struct OnboardingView: View {
                 withAnimation(theme.spring) { model.onboardingStep = steps[max(index - 1, 0)] }
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.body.weight(.bold))
+                    .font(theme.type.body.weight(.bold))
                     .foregroundStyle(theme.palette.textPrimary)
                     .frame(width: 44, height: 44)
             }
@@ -73,7 +79,7 @@ struct OnboardingView: View {
             Spacer()
             HStack(spacing: Space.xs) {
                 ForEach(0..<steps.count, id: \.self) { i in
-                    Capsule()
+                    theme.featureCapsule
                         .fill(i == index ? theme.palette.accentText : theme.palette.track)
                         .frame(width: i == index ? 22 : 8, height: 8)
                 }
@@ -131,10 +137,12 @@ private struct WelcomeStep: View {
         let p = theme.palette
         StepLayout(id: "welcome") {
             Spacer(minLength: 40)
-            TerpyMark(size: 132)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Space.xl)
-            TScreenHeader(title: "Terpy", subtitle: nil)
+            Group {
+                if theme.plate != nil { AlchemyArtView() } else { TerpyMark(size: 132) }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Space.xl)
+            TScreenHeader(title: "Terpy", subtitle: theme.plate != nil ? "Prima materia. Begin the Work." : nil)
             Text("Full, local control of your own Puffco. No account, no cloud, no feed.")
                 .font(theme.type.title)
                 .foregroundStyle(p.textPrimary)
@@ -158,7 +166,7 @@ private struct WelcomeStep: View {
     private func bullet(_ symbol: String, _ text: String) -> some View {
         HStack(spacing: Space.m) {
             Image(systemName: symbol)
-                .font(.body.weight(theme.symbolWeight))
+                .font(theme.type.body.weight(theme.symbolWeight))
                 .foregroundStyle(theme.palette.accentText)
                 .frame(width: 28)
             Text(text)
@@ -175,6 +183,18 @@ struct TerpyMark: View {
 
     var body: some View {
         let p = theme.palette
+        Group {
+            if theme.plate != nil {
+                AlchemyArtView(.sigil)
+            } else {
+                legacyMark(p)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    private func legacyMark(_ p: ThemePalette) -> some View {
         ZStack {
             Circle()
                 .fill(p.surface)
@@ -411,7 +431,7 @@ private struct ConnectStep: View {
             }
             if dev.link.isConnected {
                 TextField("Device name", text: $name)
-                    .font(theme.type.title)
+                    .font(theme.type.body)
                     .foregroundStyle(p.textPrimary)
                     .textInputAutocapitalization(.words)
                     .submitLabel(.done)
@@ -482,7 +502,7 @@ struct SignalBars: View {
         VStack(alignment: .trailing, spacing: Space.xs) {
             HStack(alignment: .bottom, spacing: Space.xs) {
                 ForEach(0..<4, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 1.5)
+                    RoundedRectangle(cornerRadius: theme.featureRadius(1.5))
                         .fill(i < bars ? theme.palette.textPrimary : theme.palette.track)
                         .frame(width: 5, height: CGFloat(6 + i * 4))
                 }

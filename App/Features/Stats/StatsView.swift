@@ -17,6 +17,11 @@ struct StatsView: View {
     /// Empty history: say why, and offer the next step (connect, try Demo, or go run a cycle).
     @ViewBuilder private var emptyCard: some View {
         TCard {
+            if theme.plate != nil {
+                AlchemyArtView(.sigil)
+                Text("No sessions yet · the vessel is empty")
+                    .font(theme.type.title).foregroundStyle(theme.palette.textPrimary)
+            }
             SettingsNote("No sessions yet. Every heat cycle (from Terpy or the device button) is logged here.")
             if model.deviceAvailable {
                 TButton("Go to Heat", systemImage: "flame", fullWidth: true) { model.selectedTab = .heat }
@@ -27,6 +32,7 @@ struct StatsView: View {
                 }
             }
         }
+        .environment(\.screenMode, .ritual)
     }
 
     /// With a claimed device: retry the link. Without one: Settings, where the Device card claims it.
@@ -44,7 +50,7 @@ struct StatsView: View {
         let agg = stats.aggregator
         let summary = agg.summary(in: range)
         let unit = model.units
-        TScreen(id: "stats", title: "Stats & history", subtitle: model.device.isDemo ? "Demo history" : nil, showsNavBar: true) {
+        TScreen(id: "stats", title: "Stats & history", subtitle: model.device.isDemo ? "Demo history" : nil, showsNavBar: true, mode: .laboratory) {
             TSegmented(StatsStore.Span.allCases, selection: $span, groupLabel: "Date range") { $0.label }
 
             StatsSummaryCard(summary: summary, unit: unit)
@@ -104,7 +110,7 @@ struct StatsView: View {
             TSectionLabel(text: "Sessions")
             TCard {
                 let list = stats.newestFirst
-                if list.isEmpty { SettingsNote("Nothing yet.") }
+                if list.isEmpty { SettingsNote("Nothing yet.").environment(\.screenMode, .ritual) }
                 ForEach(showAll ? list : Array(list.prefix(15))) { r in
                     SessionRowLink(record: r, cycle: stats.cyclesByID[r.id])
                 }
@@ -204,7 +210,7 @@ struct SessionRowLink: View {
                 }
                 Spacer()
                 Text(M8Format.temp(record.peakTempF, model.units)).font(theme.type.numeralsSmall).foregroundStyle(p.textSecondary)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(p.textSecondary)
+                Image(systemName: "chevron.right").font(theme.type.caption.weight(.bold)).foregroundStyle(p.textSecondary)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: 44)

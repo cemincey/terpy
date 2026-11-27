@@ -12,7 +12,7 @@ struct WarmQtipView: View {
         let p = theme.palette
         let care = M8Hub.care(model)
         let dev = model.device
-        TScreen(id: "care.qtip", title: "Warm Q-tip", subtitle: phaseText(care.qtipPhase), showsNavBar: true) {
+        TScreen(id: "care.qtip", title: "Warm Q-tip", subtitle: phaseText(care.qtipPhase), showsNavBar: true, mode: .laboratory) {
             TCard {
                 ForEach(Array(care.qtipCues.enumerated()), id: \.offset) { _, cue in
                     cueView(cue)
@@ -20,8 +20,10 @@ struct WarmQtipView: View {
                 if care.qtipCues.isEmpty {
                     Text("Have a cotton swab ready. Terpy watches your next cycle and tells you when to swab. It never starts heat on its own.")
                         .font(theme.type.callout).foregroundStyle(p.textPrimary)
+                        .environment(\.screenMode, .ritual)
                 }
             }
+            .environment(\.screenMode, care.qtipCues.isEmpty ? .ritual : .laboratory)
 
             if dev.isConnected {
                 TCard {

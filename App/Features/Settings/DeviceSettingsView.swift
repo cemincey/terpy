@@ -60,7 +60,7 @@ struct DeviceSettingsView: View {
         let p = theme.palette
         let dev = model.device
         let settings = M8Hub.settings(model)
-        TScreen(id: "settings.device", title: "Device settings", subtitle: dev.deviceName, showsNavBar: true) {
+        TScreen(id: "settings.device", title: "Device settings", subtitle: dev.deviceName, showsNavBar: true, mode: .laboratory) {
             capsCard(settings)
 
             if dev.settingsSession == nil {

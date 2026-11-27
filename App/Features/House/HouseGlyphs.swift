@@ -78,7 +78,7 @@ struct HouseGlyph: View {
 
     private func detail(_ p: ThemePalette) -> Color {
         switch kind {
-        case .flame: p.danger
+        case .flame: theme.surface == .plate ? p.textPrimary : p.danger
         case .diamond: p.onAccent
         default: p.textPrimary
         }

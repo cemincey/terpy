@@ -55,7 +55,14 @@ final class ProgressionStore {
         }
         real = loaded
         persistBlocked = blocked
-        if !blocked { real.repairEquipped() }
+        if !blocked {
+            // Starter items added by an update are free for existing archives too. No XP or cycle
+            // event is synthesized and no equipped item changes.
+            for item in ProgressionArchive(catalog: catalog).owned where !real.isOwned(item.id) {
+                real.owned.append(item)
+            }
+            real.repairEquipped()
+        }
     }
 
     private static func loadCatalog() -> CosmeticCatalog {

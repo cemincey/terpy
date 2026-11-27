@@ -27,19 +27,19 @@ enum HouseFeedback {
         case .legendary: cue = .capsuleOpenLegendary
         }
         SoundService.shared.play(cue)
-        Haptics.play(.capsuleOpen)
+        MomentFeedback.pattern(.capsuleOpen)
     }
 
     /// One slot reel lands.
     static func reelStop() {
         SoundService.shared.play(.reelStop)
-        Haptics.play(.reelStop)
+        MomentFeedback.pattern(.reelStop)
     }
 
     /// A paying slot line (the 100× line gets the long pattern).
     static func slotWin(multiplier: Int) {
         SoundService.shared.play(.slotWin)
-        Haptics.play(multiplier >= 100 ? .jackpot : .win)
+        MomentFeedback.pattern(multiplier >= 100 ? .jackpot : .win)
     }
 
     /// A scratch-off cell uncovered.
@@ -226,7 +226,7 @@ struct HouseBalanceCounter: View {
     var body: some View {
         let value = shown ?? balance
         Text("\(value)")
-            .font(large ? theme.type.celebration : theme.type.numerals)
+            .font(large ? (theme.surface == .plate ? theme.type.numeralsHero : theme.type.celebration) : theme.type.numerals)
             .foregroundStyle(theme.palette.accentText)
             .monospacedDigit()
             .lineLimit(1)
@@ -250,10 +250,11 @@ struct HouseBalanceCounter: View {
             shown = end
             return
         }
-        let steps = Swift.min(18, end - start)
+        let steps = Swift.min(theme.motion.stepped?.frames ?? 18, end - start)
+        let interval = theme.motion.stepped.map { $0.duration / Double(Swift.max($0.frames, 1)) } ?? 0.035
         counting = Task { @MainActor in
             for i in 1...steps {
-                try? await Task.sleep(for: .milliseconds(35))
+                try? await Task.sleep(for: .seconds(interval))
                 if Task.isCancelled { break }
                 shown = start + (end - start) * i / steps
             }
@@ -347,7 +348,7 @@ struct HouseRarityBadge: View {
         let c = rarity.houseColor(p)
         HStack(spacing: Space.xs) {
             Image(systemName: rarity.houseSymbol)
-                .font(.caption.weight(theme.symbolWeight))
+                .font(theme.type.caption.weight(theme.symbolWeight))
                 .foregroundStyle(c)
                 .accessibilityHidden(true)
             Text(rarity.houseLabel)
@@ -357,8 +358,8 @@ struct HouseRarityBadge: View {
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.xs)
-        .background(Capsule().fill(c.opacity(theme.isDark ? 0.22 : 0.16)))
-        .overlay(Capsule().stroke(c, lineWidth: 1.5))
+        .background(theme.featureCapsule.fill(theme.surface == .plate ? p.background : c.opacity(theme.isDark ? 0.22 : 0.16)))
+        .overlay(theme.featureCapsule.stroke(c, lineWidth: 1.5))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(rarity.houseLabel) rarity")
     }

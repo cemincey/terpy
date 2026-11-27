@@ -22,7 +22,7 @@ struct SensorCheckView: View {
 
     var body: some View {
         let p = theme.palette
-        TScreen(id: "sensorCheck", title: "Sensor check", subtitle: "Draw sensor, live", showsNavBar: true) {
+        TScreen(id: "sensorCheck", title: "Sensor check", subtitle: "Draw sensor, live", showsNavBar: true, mode: .laboratory) {
             TCard {
                 Text("Take a few pulls while this screen is open. If the number below never moves, take a screenshot and send it with the diagnostics export.")
                     .font(theme.type.callout)

@@ -28,7 +28,7 @@ struct CapsuleMachineView: View {
     var body: some View {
         let economy = EconomyHub.store(for: model)
         TScreen(id: "house.capsule", title: "Capsule machine", subtitle: "Cosmetics for your collection",
-                showsNavBar: true) {
+                showsNavBar: true, mode: .laboratory) {
             if economy.houseEnabled {
                 HouseBalanceLine(balance: heldBalance ?? economy.balance)
                 CapsuleStage(phase: phase, rarity: reveal?.outcome.rarity)
@@ -138,19 +138,19 @@ struct CapsuleStage: View {
         let open = phase == .cracking || phase == .revealed
         let tint: Color = open ? (rarity?.houseColor(p) ?? p.accent) : p.textSecondary
         ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
+            RoundedRectangle(cornerRadius: theme.featureRadius(28), style: .continuous)
                 .fill(p.surfaceRaised.opacity(0.55))
-                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(p.stroke, lineWidth: 2))
+                .overlay(RoundedRectangle(cornerRadius: theme.featureRadius(28), style: .continuous).stroke(p.stroke, lineWidth: 2))
                 .frame(width: 200, height: 200)
             if open {
                 Circle()
                     .stroke(tint, lineWidth: 6)
                     .frame(width: 150, height: 150)
                     .opacity(phase == .revealed ? 0.5 : 0.9)
-                    .transition(.opacity)
+                    .transition(theme.revealTransition)
             }
             CapsuleBall(top: tint, open: open)
-                .offset(y: phase == .idle ? -170 : 10)
+                .offset(y: theme.featureMoves ? (phase == .idle ? -170 : 10) : 0)
                 .opacity(phase == .idle ? 0 : 1)
             if phase == .idle {
                 Image(systemName: "capsule.lefthalf.filled")
@@ -185,10 +185,10 @@ private struct CapsuleBall: View {
     var body: some View {
         ZStack {
             half(top, alignment: .top)
-                .offset(y: open ? -28 : 0)
-                .rotationEffect(.degrees(open ? -16 : 0))
+                .offset(y: open && theme.featureMoves ? -28 : 0)
+                .rotationEffect(.degrees(open && theme.featureMoves ? -16 : 0))
             half(theme.palette.surface, alignment: .bottom)
-                .offset(y: open ? 14 : 0)
+                .offset(y: open && theme.featureMoves ? 14 : 0)
         }
         .frame(width: diameter, height: diameter)
     }
@@ -276,6 +276,7 @@ private struct CapsuleRevealCard: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(CapsuleText.spoken(outcome, catalog: catalog))
+        .environment(\.screenMode, .ritual)
     }
 
     private var duplicateText: String {

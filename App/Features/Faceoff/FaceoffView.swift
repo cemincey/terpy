@@ -51,7 +51,7 @@ struct FaceoffMatchFlow: View {
             }
             if showRankUp, let result = store.result {
                 RankUpTakeover(from: result.rankBefore, to: result.rankAfter) { store.acknowledgeRankUp() }
-                    .transition(.opacity)
+                    .transition(theme.revealTransition)
                     .zIndex(1)
             }
         }
@@ -78,7 +78,7 @@ struct FaceoffLobbyView: View {
 
     var body: some View {
         let p = theme.palette
-        TScreen(id: "faceoff", title: "1v1", subtitle: "Technique faceoffs against local parody bots", showsGear: true) {
+        TScreen(id: "faceoff", title: "1v1", subtitle: "Technique faceoffs against local parody bots", showsGear: true, mode: .laboratory) {
             HouseEntryLink(accessibilityID: "faceoff.house")   // N5: the House (hidden while its switch is off)
             if !store.prefs.disclaimerSeen {
                 disclaimerCard
@@ -212,7 +212,7 @@ struct FaceoffLobbyView: View {
                         .font(theme.type.caption.weight(.semibold))
                         .foregroundStyle(p.textSecondary)
                     Text("\(Int(store.rating.rating.rounded()))")
-                        .font(theme.type.celebration)
+                        .font(theme.surface == .plate ? theme.type.numeralsHero : theme.type.celebration)
                         .foregroundStyle(p.accentText)
                         .monospacedDigit()
                 }

@@ -18,7 +18,7 @@ struct SettingsLinkRow<Destination: View>: View {
             HStack(spacing: Space.m) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.body.weight(theme.symbolWeight))
+                        .font(theme.type.body.weight(theme.symbolWeight))
                         .foregroundStyle(p.accentText)
                         .frame(width: 24)
                 }
@@ -30,7 +30,7 @@ struct SettingsLinkRow<Destination: View>: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.bold))
+                    .font(theme.type.caption.weight(.bold))
                     .foregroundStyle(p.textSecondary)
                     .accessibilityHidden(true)
             }
@@ -76,7 +76,7 @@ struct SettingsValueRow: View {
         let p = theme.palette
         if monospaced {
             Text(value)
-                .font(.system(.callout, design: .monospaced))
+                .font(theme.surface == .plate ? theme.type.callout : .system(.callout, design: .monospaced))
                 .foregroundStyle(p.textPrimary)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
