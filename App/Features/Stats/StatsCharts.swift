@@ -89,7 +89,7 @@ struct ProfileUsageChart: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Chart(usage, id: \.key) { u in
                 SectorMark(angle: .value("Dabs", u.dabs), innerRadius: .ratio(0.55), angularInset: 1.5)
                     .foregroundStyle(by: .value("Profile", u.name))
@@ -129,11 +129,11 @@ struct HeatMapGrid: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 3) {
+                HStack(alignment: .top, spacing: Space.xs) {
                     ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
-                        VStack(spacing: 3) {
+                        VStack(spacing: Space.xs) {
                             ForEach(0..<7, id: \.self) { d in
                                 cell(week[d])
                             }
@@ -141,7 +141,7 @@ struct HeatMapGrid: View {
                     }
                 }
             }
-            HStack(spacing: 4) {
+            HStack(spacing: Space.xs) {
                 Text("Less").font(theme.type.caption).foregroundStyle(p.textSecondary)
                 ForEach(0..<5, id: \.self) { level in
                     RoundedRectangle(cornerRadius: 2).fill(color(level)).frame(width: 12, height: 12)

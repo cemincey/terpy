@@ -20,21 +20,21 @@ struct HeatLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     HeatRing(progress: s.progress, color: tint, phase: s.phase)
                         .frame(width: 52, height: 52)
-                        .padding(.leading, 4)
+                        .padding(.leading, Space.xs)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("\(s.tempF)°").font(.title2.weight(.bold)).monospacedDigit()
-                        Text("of \(s.targetF)°F").font(.caption2).foregroundStyle(.secondary)
+                    VStack(alignment: .trailing, spacing: Space.xs) {
+                        Text(WidgetTemp.degrees(s.tempF, celsius: s.celsius)).font(.title2.weight(.bold)).monospacedDigit()
+                        Text("of \(WidgetTemp.full(s.targetF, celsius: s.celsius))").font(.caption2).foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(s.spokenTemperature)
-                    .padding(.trailing, 4)
+                    .padding(.trailing, Space.xs)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    VStack(spacing: 2) {
+                    VStack(spacing: Space.xs) {
                         Text(s.phaseLabel).font(.headline)
-                        HStack(spacing: 4) {
+                        HStack(spacing: Space.xs) {
                             Circle().fill(tint).frame(width: 7, height: 7).accessibilityHidden(true)
                             Text(s.profileName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             if let endsAt = s.endsAt, endsAt > Date() {
@@ -48,7 +48,7 @@ struct HeatLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HeatButtons(state: s)
-                        .padding(.top, 4)
+                        .padding(.top, Space.xs)
                 }
             } compactLeading: {
                 HeatRing(progress: s.progress, color: tint, phase: s.phase, lineWidth: 3)
@@ -75,12 +75,12 @@ struct HeatLockScreenView: View {
 
     var body: some View {
         let tint = Color(terpyHex: state.profileColorHex)
-        VStack(spacing: 10) {
-            HStack(spacing: 14) {
+        VStack(spacing: Space.s) {
+            HStack(spacing: Space.m) {
                 HeatRing(progress: state.progress, color: tint, phase: state.phase)
                     .frame(width: 56, height: 56)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    HStack(spacing: Space.xs) {
                         Text(state.phaseLabel).font(.headline)
                         if let endsAt = state.endsAt, endsAt > Date() {
                             Text(timerInterval: Date()...endsAt, countsDown: true)
@@ -88,7 +88,7 @@ struct HeatLockScreenView: View {
                                 .foregroundStyle(WidgetStyle.phaseColor(state.phase))
                         }
                     }
-                    HStack(spacing: 5) {
+                    HStack(spacing: Space.xs) {
                         Circle().fill(tint).frame(width: 8, height: 8).accessibilityHidden(true)
                         Text(state.profileName).font(.subheadline).lineLimit(1)
                         Text("· \(attributes.deviceName)").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
@@ -99,14 +99,14 @@ struct HeatLockScreenView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 2) {
+                VStack(alignment: .trailing, spacing: Space.xs) {
                     // Fixed size: Live Activities have a fixed height; the number shrinks rather than clips.
                     Text(verbatim: state.headline)
                         .font(.system(size: 30, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                    Text(state.isRunning ? "of \(state.targetF)°F" : "battery")
+                    Text(state.isRunning ? "of \(WidgetTemp.full(state.targetF, celsius: state.celsius))" : "battery")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .ignore)
@@ -117,42 +117,61 @@ struct HeatLockScreenView: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(14)
+        .padding(Space.m)
     }
 }
 
 /// Stop is always shown while a cycle runs (§12.1: one tap away). Boost only once heating.
+///
+/// Stop is the dominant control: it takes all the spare width, is the larger size and carries the
+/// destructive tint. Boost sits beside it as the smaller, secondary button. Both labels use the colour
+/// with the better contrast on their fill (`WidgetStyle.label(onHex:)`), never a fixed white. Neither
+/// intent starts heat: Stop stops, Boost only acts on a cycle that is already running.
 struct HeatButtons: View {
     var state: TerpyActivityAttributes.ContentState
 
     var body: some View {
         if ["preheat", "ready", "active"].contains(state.phase) {
-            HStack(spacing: 10) {
-                Button(intent: StopHeatIntent()) {
-                    Label("Stop", systemImage: "stop.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                }
-                .tint(WidgetStyle.low)
-                .accessibilityLabel("Stop heat")
-                if state.phase == "active" || state.phase == "ready" {
-                    Button(intent: BoostHeatIntent()) {
-                        Label(state.boosts > 0 ? "Boost ×\(state.boosts)" : "Boost", systemImage: "bolt.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .tint(WidgetStyle.ember)
-                    .accessibilityLabel(state.boosts > 0 ? "Boost, \(state.boosts) used" : "Boost")
-                    .accessibilityHint("Adds the profile's boost temperature and time")
-                }
+            HStack(spacing: Space.s) {
+                stopButton
+                if state.phase == "active" || state.phase == "ready" { boostButton }
             }
-            .buttonStyle(.borderedProminent)
         } else if state.phase == "cooldown" {
             Text("Heater off · cooling down").font(.caption).foregroundStyle(.secondary)
         } else {
-            Text(state.connected ? "Idle ·\(state.batteryPct.map { "\($0)%" } ?? "—") battery" : state.statusText)
+            Text(state.connected ? "Idle · \(state.batteryPct.map { "\($0)%" } ?? "—") battery" : state.statusText)
                 .font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    private var stopButton: some View {
+        Button(intent: StopHeatIntent()) {
+            Label("Stop", systemImage: "stop.fill")
+                .font(.headline.weight(.bold))
+                .foregroundStyle(WidgetStyle.label(onHex: WidgetStyle.lowHex))
+                .frame(maxWidth: .infinity, minHeight: 32)   // space-ok: tap target height
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(WidgetStyle.low)
+        .controlSize(.large)
+        .layoutPriority(2)
+        .accessibilityLabel("Stop heat")
+    }
+
+    private var boostButton: some View {
+        Button(intent: BoostHeatIntent()) {
+            Label(state.boosts > 0 ? "Boost ×\(state.boosts)" : "Boost", systemImage: "bolt.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(WidgetStyle.label(onHex: WidgetStyle.palette.accent))
+                .lineLimit(1)
+                .frame(minHeight: 24)   // space-ok: tap target height
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(WidgetStyle.ember)
+        .controlSize(.regular)
+        .layoutPriority(1)
+        .accessibilityLabel(state.boosts > 0 ? "Boost, \(state.boosts) used" : "Boost")
+        .accessibilityHint("Adds the profile's boost temperature and time")
     }
 }
 
@@ -184,19 +203,19 @@ struct HeatRing: View {
 extension TerpyActivityAttributes.ContentState {
     /// Temperature while running, battery when idle.
     var headline: String {
-        if isRunning { return "\(tempF)°" }
+        if isRunning { return WidgetTemp.degrees(tempF, celsius: celsius) }
         if let b = batteryPct { return "\(b)%" }
         return "—"
     }
 
     /// VoiceOver text for the temperature readout.
     var spokenTemperature: String {
-        "\(tempF) degrees, target \(targetF) degrees Fahrenheit"
+        "\(WidgetTemp.value(tempF, celsius: celsius)) degrees, target \(WidgetTemp.value(targetF, celsius: celsius)) degrees \(WidgetTemp.unitWord(celsius: celsius))"
     }
 
     /// VoiceOver text for `headline` (temperature while running, battery when idle).
     var spokenHeadline: String {
-        if isRunning { return "\(tempF) degrees Fahrenheit" }
+        if isRunning { return "\(WidgetTemp.value(tempF, celsius: celsius)) degrees \(WidgetTemp.unitWord(celsius: celsius))" }
         if let b = batteryPct { return "Battery \(b) percent" }
         return "No reading"
     }

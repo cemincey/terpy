@@ -13,10 +13,13 @@ struct FaceoffView: View {
         let store = FaceoffHub.store(for: model)
         FaceoffLobbyView(store: store)
             .onAppear { store.syncHomeStats() }
+            // The cover is only dismissed by the store leaving the match (every in-app exit asks first, see
+            // `QuitMatchDialog`); the setter is a safety net, not a user path.
             .fullScreenCover(isPresented: Binding(get: { store.stage != .lobby }, set: { if !$0 { store.quit() } })) {
                 FaceoffMatchFlow(store: store)
                     .environment(\.theme, theme)
                     .environment(model)
+                    .environment(\.tabBarClearance, 0)   // no tab bar under the cover, so no blank bottom margin
                     .preferredColorScheme(theme.colorScheme)
             }
     }
@@ -52,8 +55,17 @@ struct FaceoffMatchFlow: View {
                     .zIndex(1)
             }
         }
+        // The shell's cycle strip is hidden behind the cover, so the cover carries its own. The live
+        // round pins Stop in its own controls, so the strip waits for the other stages.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if store.stage != .live {
+                CycleStrip()
+                    .padding(.bottom, model.device.phase.isRunning ? Space.s : 0)
+            }
+        }
         .animation(theme.motion.crossfade, value: store.stage)
         .animation(theme.motion.crossfade, value: showRankUp)
+        .animation(theme.spring, value: model.device.phase.isRunning)
     }
 }
 
@@ -94,13 +106,13 @@ struct FaceoffLobbyView: View {
                         Text("Put back \(restore.previousName): \(Int(restore.previousTempF)) °F, \(Int(restore.previousSeconds)) s.")
                             .font(theme.type.callout)
                             .foregroundStyle(p.textSecondary)
-                        HStack {
-                            TButton("Restore", systemImage: "arrow.uturn.backward", kind: .primary) { store.restoreProfile() }
+                        AdaptiveRow(spacing: Space.s) {
+                            TButton("Restore", systemImage: "arrow.uturn.backward", kind: .primary, fullWidth: true) { store.restoreProfile() }
                                 .disabled(store.presetBusy)
-                            TButton("Keep it") { store.dismissRestore() }
+                            TButton("Keep it", fullWidth: true) { store.dismissRestore() }
                         }
                         if let e = store.presetError {
-                            Text(e).font(theme.type.caption).foregroundStyle(p.danger)
+                            TNote(e, tone: .error) { store.presetError = nil }
                         }
                     }
                 }
@@ -110,16 +122,14 @@ struct FaceoffLobbyView: View {
                         Label("No device connected", systemImage: "antenna.radiowaves.left.and.right.slash")
                             .font(theme.type.headline)
                             .foregroundStyle(p.textPrimary)
-                        Text("You can browse the roster now. Rounds need your Proxy, or Demo mode in Settings.")
-                            .font(theme.type.callout)
-                            .foregroundStyle(p.textSecondary)
+                        OfflineActions(message: "You can browse the roster now. Rounds need your Proxy, or Demo mode.")
                     }
                 }
 
                 if theme.decorated { DripDivider() }
 
                 TSectionLabel(text: "Modes")
-                VStack(spacing: 12) {
+                VStack(spacing: Space.m) {
                     ForEach(FaceoffMode.allCases, id: \.self) { mode in
                         modeRow(mode)
                     }
@@ -144,25 +154,25 @@ struct FaceoffLobbyView: View {
                 }
 
                 TSectionLabel(text: "More")
-                VStack(spacing: 12) {
+                VStack(spacing: Space.m) {
                     ProgressionLobbyEntries()
                     NavigationLink { FaceoffTrophyShelfView(store: store) } label: {
                         FaceoffRow(title: "Trophy shelf", subtitle: "\(store.progress.trophies.count) bots beaten",
                                    systemImage: "trophy.fill") { chevron }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TTapStyle())
                     NavigationLink { FaceoffCalibrationView(store: store) } label: {
                         FaceoffRow(title: "Calibrate draw sensor",
                                    subtitle: store.prefs.calibratedAt.map { "Last tuned \($0.formatted(date: .abbreviated, time: .omitted))" }
                                        ?? "Tunes draw detection to your device",
                                    systemImage: "dial.medium.fill") { chevron }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TTapStyle())
                     NavigationLink { FaceoffRosterSettingsView(store: store) } label: {
                         FaceoffRow(title: "Roster names", subtitle: "Rename bots · parody aliases",
                                    systemImage: "character.cursor.ibeam") { chevron }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TTapStyle())
                 }
 
                 scoringCard
@@ -170,11 +180,7 @@ struct FaceoffLobbyView: View {
         }
     }
 
-    private var chevron: some View {
-        Image(systemName: "chevron.right")
-            .font(.footnote.weight(.bold))
-            .foregroundStyle(theme.palette.textSecondary)
-    }
+    private var chevron: some View { RowChevron() }
 
     private var disclaimerCard: some View {
         let p = theme.palette
@@ -201,7 +207,7 @@ struct FaceoffLobbyView: View {
         let losses = store.history.filter { $0.outcome == .loss }.count
         return TCard(sticker: true, stickerShadow: p.accent2) {
             HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text("Terp Rating")
                         .font(theme.type.caption.weight(.semibold))
                         .foregroundStyle(p.textSecondary)
@@ -211,7 +217,7 @@ struct FaceoffLobbyView: View {
                         .monospacedDigit()
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 8) {
+                VStack(alignment: .trailing, spacing: Space.s) {
                     TBadge(store.rating.rank.displayName, systemImage: "rosette", tone: .accent)
                     Text("\(wins)–\(losses) record")
                         .font(theme.type.numeralsSmall)
@@ -245,7 +251,7 @@ struct FaceoffLobbyView: View {
                     } else if let bot { PersonaEmblem(persona: bot, size: 34) }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("faceoff.mode.daily")
         case .ghost:
             Button { store.begin(mode: .ghost) } label: {
@@ -256,18 +262,16 @@ struct FaceoffLobbyView: View {
                     if store.ghost == nil { TBadge("Locked", systemImage: "lock.fill") }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .disabled(store.ghost == nil)
             .accessibilityIdentifier("faceoff.mode.ghost")
         default:
             NavigationLink { FaceoffRosterView(store: store, mode: mode) } label: {
                 FaceoffRow(title: mode.title, subtitle: mode.blurb, systemImage: mode.symbol) {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(p.textSecondary)
+                    RowChevron()
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("faceoff.mode.\(mode.rawValue)")
         }
     }
@@ -281,7 +285,7 @@ struct FaceoffLobbyView: View {
                 .foregroundStyle(p.textPrimary)
             ForEach([("Timing", w.timing), ("Smoothness", w.smoothness), ("Consistency", w.consistency),
                      ("Temperature adherence", w.temperatureAdherence), ("Efficiency", w.efficiency)], id: \.0) { item in
-                HStack(spacing: 10) {
+                HStack(spacing: Space.m) {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(p.accentText)
                     Text(item.0).font(theme.type.callout).foregroundStyle(p.textPrimary)
                     Spacer()

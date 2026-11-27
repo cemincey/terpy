@@ -13,7 +13,11 @@ struct StickerBookView: View {
         let store = ProgressionHub.store(for: model)
         let earned: Set<String> = store.earnedStickerIDs
         TScreen(id: "progression.stickers", title: "Sticker book",
-                subtitle: "\(earned.count) of \(StickerBook.all.count) earned", showsNavBar: true) {
+                subtitle: "\(earned.count) of \(StickerBook.all.count) earned" + (store.isDemo ? " · Demo" : ""),
+                showsNavBar: true) {
+            if store.isDemo {
+                TBadge("Demo: these stickers are separate from your real ones", systemImage: "play.circle.fill", tone: .accent)
+            }
             ForEach(StickerGroup.allCases, id: \.self) { group in
                 StickerGroupSection(group: group, earned: earned, columns: columns) { selected = $0 }
             }
@@ -30,7 +34,7 @@ struct StickerBookView: View {
 
     private var columns: [GridItem] {
         let minimum: CGFloat = dynamicType.isAccessibilitySize ? 150 : 96
-        return [GridItem(.adaptive(minimum: minimum), spacing: 12)]
+        return [GridItem(.adaptive(minimum: minimum), spacing: Space.m)]
     }
 }
 
@@ -46,13 +50,13 @@ struct StickerGroupSection: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             TSectionLabel(text: "\(ProgressionCopy.groupTitle(group)) · \(earnedCount) of \(infos.count)")
             Text(ProgressionCopy.groupBlurb(group))
                 .font(theme.type.caption)
                 .foregroundStyle(p.textSecondary)
-                .padding(.horizontal, 4)
-            LazyVGrid(columns: columns, spacing: 12) {
+                .padding(.horizontal, Space.xs)
+            LazyVGrid(columns: columns, spacing: Space.m) {
                 ForEach(infos) { info in
                     StickerCell(info: info, earned: earned.contains(info.id)) { onSelect(info) }
                 }
@@ -88,7 +92,7 @@ struct StickerCell: View {
     var body: some View {
         let p = theme.palette
         Button(action: action) {
-            VStack(spacing: 6) {
+            VStack(spacing: Space.xs) {
                 StickerEmblem(id: info.id, group: info.group, state: state, size: 64)
                 Text(shownName)
                     .font(theme.type.caption.weight(.semibold))
@@ -101,12 +105,12 @@ struct StickerCell: View {
                     .foregroundStyle(earned ? p.success : p.textSecondary)
                     .labelStyle(.titleAndIcon)
             }
-            .padding(10)
+            .padding(Space.m)
             .frame(maxWidth: .infinity, minHeight: 44)
             .themedSurface(.control)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TTapStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
         .accessibilityHint("Opens details")
@@ -134,10 +138,10 @@ struct StickerDetail: View {
     var body: some View {
         let p = theme.palette
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(spacing: Space.l) {
                     StickerEmblem(id: info.id, group: info.group, state: emblemState, size: 104)
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Space.s) {
                         Text(showsHowTo ? info.name : "Hidden sticker")
                             .font(theme.type.title)
                             .foregroundStyle(p.textPrimary)
@@ -171,7 +175,7 @@ struct StickerDetail: View {
 
     private func detailBlock(title: String, text: String) -> some View {
         let p = theme.palette
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: Space.xs) {
             Text(title)
                 .font(theme.type.caption.weight(.semibold))
                 .foregroundStyle(p.textSecondary)

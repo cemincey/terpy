@@ -93,7 +93,7 @@ enum CollectionActions {
     static func use(_ item: Cosmetic, model: AppModel) async -> String? {
         let store = ProgressionHub.store(for: model)
         guard store.equip(item.id) != nil else { return "That item isn't in your collection yet." }
-        Haptics.selection()
+        // No haptic here: the Use button's press style already ticked on touch-down.
         switch item.kind {
         case .lightingLook:
             // Loads the look into the Studio. The Studio's own guards decide whether it is shown on the
@@ -108,13 +108,22 @@ enum CollectionActions {
         }
     }
 
+    /// What to tell the owner after a lighting look is used: it always loads into the Lights studio; the
+    /// studio only sends it to the device when connected and not heating.
+    static func lookResultText(model: AppModel) -> String {
+        if model.deviceAvailable && !model.device.phase.isRunning {
+            return "Loaded in Lights and applied to your device."
+        }
+        let why = model.deviceAvailable ? "a cycle is running" : "your device isn't connected"
+        return "Loaded in the Lights studio only: \(why), so it isn't on the device."
+    }
+
     /// Take the equipped item of a kind off. The theme goes back to its own look; an equipped app icon
     /// goes back to the theme's icon (or the Terpy T).
     static func remove(_ kind: CosmeticKind, model: AppModel) async {
         let store = ProgressionHub.store(for: model)
         let equippedID: String? = store.equipped.id(for: kind)
         store.unequip(kind)
-        Haptics.selection()
         guard kind == .appIcon, let id = equippedID, let item = store.catalog.item(id),
               let icon = AlternateIcons.Icon.forCosmeticValue(item.value),
               AlternateIcons.shared.current == icon else { return }

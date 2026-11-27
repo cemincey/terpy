@@ -31,7 +31,7 @@ struct TButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
                 // Wraps at accessibility sizes instead of truncating.
                 Text(title)
@@ -43,7 +43,7 @@ struct TButton: View {
                     Image(systemName: "arrow.right").accessibilityHidden(true)
                 }
             }
-            .padding(.vertical, dynamicType.isAccessibilitySize ? 8 : 0)
+            .padding(.vertical, dynamicType.isAccessibilitySize ? Space.s : 0)
             .frame(maxWidth: fullWidth ? .infinity : nil)
         }
         .buttonStyle(TButtonStyle(kind: kind, isSelected: isSelected))
@@ -70,7 +70,7 @@ struct TButtonStyle: ButtonStyle {
         return configuration.label
             .font(kind == .chip ? theme.type.callout.weight(.semibold) : theme.type.label)
             .foregroundStyle(filled ? (kind == .destructive && !theme.isDark ? Color.white : p.onAccent) : p.textPrimary)
-            .padding(.horizontal, kind == .chip ? 14 : 22)
+            .padding(.horizontal, kind == .chip ? Space.m : Space.xl)
             .frame(minHeight: kind == .chip ? 44 : 54)
             .contentShape(Capsule())
             .themedSurface(theme.surface == .sticker ? .control : .capsule,
@@ -86,6 +86,33 @@ struct TButtonStyle: ButtonStyle {
             .opacity(isEnabled ? 1 : 0.45)
             .scaleEffect(configuration.isPressed && theme.surface == .glass && !theme.reduceMotion ? 0.97 : 1)
             .animation(theme.spring, value: configuration.isPressed)
+            // Touch-down feedback inside the 100 ms budget, through the one Haptics service (Off is
+            // silent). Stop gets a firmer tap; chips a selection tick. Actions need no haptic of their
+            // own for the touch itself (they may still play a result haptic).
+            .onChange(of: configuration.isPressed) { _, pressed in
+                guard pressed else { return }
+                switch kind {
+                case .destructive: Haptics.impact(.rigid)
+                case .chip: Haptics.selection()
+                case .primary, .secondary: Haptics.tick(theme)
+                }
+            }
+    }
+}
+
+/// Plain press style for tappable cards, rows and tiles that are not `TButton`s: a quick dim plus the
+/// selection tick, so every tap answers. Replaces bare `.buttonStyle(.plain)` on things that act.
+struct TTapStyle: ButtonStyle {
+    @Environment(\.theme) private var theme
+
+    func makeBody(configuration: Configuration) -> some View {
+        let dim: Animation? = theme.reduceMotion ? nil : .easeOut(duration: 0.08)
+        return configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(dim, value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, pressed in
+                if pressed { Haptics.selection() }
+            }
     }
 }
 
@@ -102,7 +129,7 @@ struct TToggleStyle: ToggleStyle {
             configuration.isOn.toggle()
             Haptics.selection()
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 configuration.label
                     .font(theme.type.body)
                     .foregroundStyle(p.textPrimary)
@@ -124,7 +151,7 @@ struct TToggleStyle: ToggleStyle {
                                 .accessibilityHidden(true)
                         )
                         .accessibilityHidden(true)
-                        .padding(3)
+                        .padding(Space.xs)
                 }
                 .animation(theme.spring, value: on)
             }
@@ -211,9 +238,9 @@ struct TSlider: View {
     var body: some View {
         let p = theme.palette
         let ax = dynamicType.isAccessibilitySize
-        let header = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-        VStack(alignment: .leading, spacing: 8) {
+        let header = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.s))
+        VStack(alignment: .leading, spacing: Space.s) {
             header {
                 Text(title)
                     .font(theme.type.body)
@@ -221,7 +248,7 @@ struct TSlider: View {
                     .lineLimit(ax ? 3 : 1)
                     .minimumScaleFactor(ax ? 1 : 0.8)
                     .layoutPriority(0)
-                if !ax { Spacer(minLength: 8) }
+                if !ax { Spacer(minLength: Space.s) }
                 VStack(alignment: ax ? .leading : .trailing, spacing: 0) {
                     Text(format(value))
                         .font(theme.type.numeralsSmall)
@@ -317,18 +344,25 @@ struct TSegmented<Option: Hashable>: View {
     var options: [Option]
     @Binding var selection: Option
     var label: (Option) -> String
+    /// Spoken name of the whole control (VoiceOver reads "<group>, <option>, selected").
+    var groupLabel: String?
     @Environment(\.dynamicTypeSize) private var dynamicType
     @Namespace private var ns
 
-    init(_ options: [Option], selection: Binding<Option>, label: @escaping (Option) -> String) {
+    init(_ options: [Option], selection: Binding<Option>, groupLabel: String? = nil,
+         label: @escaping (Option) -> String) {
         self.options = options
         self._selection = selection
+        self.groupLabel = groupLabel
         self.label = label
     }
 
     var body: some View {
         let p = theme.palette
-        HStack(spacing: 4) {
+        // Segments stack at accessibility sizes instead of squeezing into one row.
+        let layout = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Space.xs))
+                                                     : AnyLayout(HStackLayout(spacing: Space.xs))
+        layout {
             ForEach(options, id: \.self) { option in
                 let selected = option == selection
                 Button {
@@ -340,7 +374,7 @@ struct TSegmented<Option: Hashable>: View {
                         .lineLimit(dynamicType.isAccessibilitySize ? 3 : 1)
                         .minimumScaleFactor(0.75)
                         .multilineTextAlignment(.center)
-                        .padding(.horizontal, 2)
+                        .padding(.horizontal, Space.xs)
                         .foregroundStyle(selected && theme.surface != .clay ? p.onAccent
                                          : (selected ? p.accentText : p.textSecondary))
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -357,9 +391,11 @@ struct TSegmented<Option: Hashable>: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(4)
+        .padding(Space.xs)
         .themedSurface(.control, state: theme.surface == .clay ? .pressed : .raised,
                        stickerShadow: p.accent2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(groupLabel ?? "")
     }
 
     @ViewBuilder private var selectedBackground: some View {
@@ -387,6 +423,7 @@ enum TBadgeTone: Sendable { case neutral, accent, success, warning, danger }
 /// Small status label. Always icon + text so state is never color-only.
 struct TBadge: View {
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicType
     var text: String
     var systemImage: String?
     var tone: TBadgeTone = .neutral
@@ -406,15 +443,18 @@ struct TBadge: View {
         case .warning: p.warning
         case .danger: p.danger
         }
-        HStack(spacing: 5) {
+        HStack(spacing: Space.xs) {
             if let systemImage {
                 Image(systemName: systemImage).font(.caption.weight(theme.symbolWeight))
             }
-            Text(text).font(theme.type.caption.weight(.semibold)).lineLimit(1)
+            // State text wraps at accessibility sizes instead of truncating.
+            Text(text).font(theme.type.caption.weight(.semibold))
+                .lineLimit(dynamicType.isAccessibilitySize ? 3 : 1)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(color)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.xs)
         .background(
             Capsule().fill(theme.surface == .sticker ? p.background : color.opacity(theme.isDark ? 0.16 : 0.12))
         )

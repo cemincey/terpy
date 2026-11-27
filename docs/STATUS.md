@@ -1,7 +1,33 @@
 # Terpy — Status
 
-_Updated 2026-11-19. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md and TERPY_V1_1_PROMPT.md)._
+_Updated 2026-11-27. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md, TERPY_V1_1_PROMPT.md and TERPY_V2_PROMPT.md)._
 
+## v2 R1 — flow, feel and UI fixes · on branch `r1` (pushed, not merged to `main`) · IPA green, not yet on the phone
+
+v1.4.0 runs well on the owner's Proxy (owner, 2026-11-27). R1 sits on top of it; branch `r1` is unmerged to `main`, no IPA built yet, no screenshot run yet.
+
+### What should now work
+- **Stop from any tab:** a live-cycle strip (phase, temperature, time left, Stop) above the tab bar while a cycle runs; action errors and heat toasts show on every tab.
+- **Touch feedback:** touch-down haptic in every `TButton` (Stop firmer), a press style for tappable cards; Haptics Off stays silent.
+- **One spacing scale** (4·8·12·16·24·32, `Space` + `theme.space`), checked by `scripts/check-spacing.ps1`.
+- **Home:** Stop/Start no longer pushed down by errors; presets disabled with a reason; dial adjust only where it can write; "Edit <profile>" button.
+- **1v1 / House:** scrolling live round with pinned controls, hold-to-start, confirmed exits, wager booked or warned on Ready, results and reasons beside controls.
+- **Honest states with buttons** on Heat, Stats, Presets, lobby, pre-round, Quests, House; preheat confirmation shows the block reason; settings guards while a cycle runs; slot-write sheet can't be closed mid-write.
+- **Care/Data/Collection:** results beside the control with Undo; 44 pt rows, steppers and fields; non-colour cues; accessibility-size layouts.
+- **Widgets / Live Activities:** dominant Stop, computed label contrast, unit carried, stale gating, Demo marker, Faceoff Stop.
+- Full list and the rest of the reasoning: `docs/UX_AUDIT.md`, DECISIONS 2026-11-27 (three entries).
+
+### Verification record (R1)
+- All Swift files in `App/` and `Extensions/` pass `swiftc -parse` (syntax only); `check-spacing.ps1` and `check-haptics.ps1` exit 0. TerpyKit was not touched (557 tests unchanged, not re-run this session).
+- **CI:** the unsigned IPA compiled green on the merged R1 code (run 45949510588, `r1` @ `cde56c2`, 6.7 MB); one screenshot run inspected (run 45950429819, 69 shots; findings in DECISIONS). A follow-up commit fixed a duplicate Stop on Home/Heat and see-through strip glass; the second IPA run (45952015423, `r1` @ `561319e`, 6.7 MB) compiled green. **Sideload `build-output/r1b/Terpy-unsigned-ipa/Terpy-1.4.0-unsigned.ipa`** (the earlier `build-output/r1` IPA lacks the fix).
+- Not on hardware. Screens outside the shot set (match flow, House, Care, Stats, Profiles, sheets, overlay, widgets) were not seen.
+
+### Next
+- Owner: approve pushing `r1`, one IPA build (CI) and the one R1 screenshot run (finds spacing faults, D2). Then sideload, run `ON_DEVICE_TESTS.md` Phase 14 (steps 160–176).
+- Deferred from R1: B5 keep-tab-state, C6 screen diet (Settings/Lights/House/Stats/Care restructure), `.widgetURL`, Control Center Stop, trophy-shelf link, preheat overlay above sheets.
+- Then R2 (Ramp page and the Settings gear).
+
+---
 ## v1.4.0 — N2–N5 built (themes, moments/sound/haptics, progression, The House) · IPA built · awaiting the owner's device test
 
 ### What should now work (all of it in Demo mode)

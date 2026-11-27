@@ -22,10 +22,10 @@ struct FaceoffTrophyShelfView: View {
                         .foregroundStyle(p.textSecondary)
                 }
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: Space.m)], spacing: Space.m) {
                     ForEach(store.progress.trophies, id: \.self) { id in
                         if let bot = store.roster.persona(id: id) {
-                            VStack(spacing: 6) {
+                            VStack(spacing: Space.xs) {
                                 PersonaEmblem(persona: bot, size: 58)
                                 Text(store.name(bot))
                                     .font(theme.type.caption.weight(.semibold))
@@ -36,7 +36,7 @@ struct FaceoffTrophyShelfView: View {
                                     .font(theme.type.caption)
                                     .foregroundStyle(p.textSecondary)
                             }
-                            .padding(10)
+                            .padding(Space.m)
                             .frame(maxWidth: .infinity)
                             .themedSurface(.control)
                             .accessibilityElement(children: .combine)
@@ -70,7 +70,7 @@ struct FaceoffTrophyShelfView: View {
                 TCard {
                     ForEach(store.history.prefix(15)) { m in
                         HStack {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.xs) {
                                 Text("\(m.mode.title) · \(m.opponentName)")
                                     .font(theme.type.callout)
                                     .foregroundStyle(p.textPrimary)
@@ -79,7 +79,7 @@ struct FaceoffTrophyShelfView: View {
                                     .foregroundStyle(p.textSecondary)
                             }
                             Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
+                            VStack(alignment: .trailing, spacing: Space.xs) {
                                 Text("\(m.outcome == .win ? "W" : m.outcome == .loss ? "L" : "D") \(m.playerWins)–\(m.opponentWins)")
                                     .font(theme.type.numeralsSmall)
                                     .foregroundStyle(m.outcome == .win ? p.success : p.textPrimary)

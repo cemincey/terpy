@@ -298,7 +298,7 @@ final class AppBackupStore {
             restartNeeded = restartNeeded || store.touchedOnDiskOnly
             pending = nil
             previews = [:]
-            status = applied.hasChanges ? "Restored (\(mode == .replace ? "replace" : "merge")). Device settings in the backup weren't written to the device; set them in Settings → Device."
+            status = applied.hasChanges ? "Restored (\(mode == .replace ? "replace" : "merge")). Device settings in the backup weren't written to the device; set them under Device settings in Settings."
                                         : "Nothing to change; this phone already matches the backup."
         } catch {
             errorText = "Restore stopped partway: \(m8ErrorText(error)). Your previous data may be partly replaced; restore again to finish."

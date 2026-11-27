@@ -154,6 +154,8 @@ final class FaceoffStore {
     }
     private(set) var presetBusy = false
     var presetError: String?
+    /// A result note for the pre-round card (UI only), e.g. a double-or-nothing that wasn't booked.
+    var wagerNotice: String?
 
     // Calibration
     private(set) var calibration: DrawCalibration?
@@ -300,6 +302,7 @@ final class FaceoffStore {
     func begin(mode: FaceoffMode, botID: String? = nil) {
         cancelLoops()
         presetError = nil
+        wagerNotice = nil
         let hour = Calendar.current.component(.hour, from: Date())
         let config: FaceoffMatchConfig
         switch mode {
@@ -441,6 +444,15 @@ final class FaceoffStore {
             self.notify(.success)
             self.startLive()
         }
+    }
+
+    /// Countdown "Back": return to the pre-round card without leaving the match, so nothing is
+    /// forfeited. (UI-facing; starts nothing and touches no device.)
+    func cancelCountdown() {
+        guard case .countdown = stage else { return }
+        countdownTask?.cancel()
+        countdownTask = nil
+        stage = .preRound
     }
 
     private var roundIntent: FaceoffProfileIntent {

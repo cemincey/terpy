@@ -22,9 +22,18 @@ struct SnapshotProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
-        let entry = SnapshotEntry(date: Date(), snapshot: SnapshotStore.read(), groupAvailable: AppGroup.isAvailable)
-        // The app reloads timelines when the snapshot changes; this refresh only keeps "x min ago" honest.
-        completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(30 * 60))))
+        let now = Date()
+        let snap = SnapshotStore.read()
+        let group = AppGroup.isAvailable
+        var entries = [SnapshotEntry(date: now, snapshot: snap, groupAvailable: group)]
+        // Flip to the "Last seen …" state on time: two minutes after the app last wrote, a widget must
+        // stop saying "Connected" / "Heating" even if nothing reloads it (the app may have been closed).
+        if let snap {
+            let staleAt = snap.updatedAt.addingTimeInterval(WidgetSnapshot.staleAfter + 1)
+            if staleAt > now { entries.append(SnapshotEntry(date: staleAt, snapshot: snap, groupAvailable: group)) }
+        }
+        // The app reloads timelines when the snapshot changes; the refresh keeps everything else honest.
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(30 * 60))))
     }
 }
 
@@ -52,10 +61,10 @@ struct StatusWidgetView: View {
     var body: some View {
         if let snap = entry.snapshot {
             switch family {
-            case .systemMedium: MediumView(snap: snap)
+            case .systemMedium: MediumView(snap: snap, now: entry.date)
             case .accessoryCircular: CircularView(snap: snap)
-            case .accessoryRectangular: RectangularView(snap: snap)
-            default: SmallView(snap: snap)
+            case .accessoryRectangular: RectangularView(snap: snap, now: entry.date)
+            default: SmallView(snap: snap, now: entry.date)
             }
         } else {
             EmptyStateView(family: family, groupAvailable: entry.groupAvailable)
@@ -77,7 +86,7 @@ private struct EmptyStateView: View {
                 Text("Open Terpy once").font(.caption)
             }
         default:
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Image(systemName: "flame.fill").foregroundStyle(WidgetStyle.ember)
                 Text("Terpy").font(.headline).foregroundStyle(.white)
                 Text(groupAvailable ? "Open Terpy near your Puffco to fill this in."
@@ -90,18 +99,32 @@ private struct EmptyStateView: View {
     }
 }
 
+/// "DEMO" marker: the numbers are simulated, so every family says so.
+private struct DemoTag: View {
+    var body: some View {
+        Text("DEMO")
+            .font(.caption2.weight(.bold))
+            .padding(.horizontal, Space.xs)
+            .background(Capsule().fill(.white.opacity(0.22)))
+            .accessibilityLabel("Demo data")
+    }
+}
+
 private struct SmallView: View {
     var snap: WidgetSnapshot
+    var now: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let stale = snap.isStale(at: now)
+        VStack(alignment: .leading, spacing: Space.xs) {
             HStack {
-                Image(systemName: "flame.fill").foregroundStyle(WidgetStyle.phaseColor(snap.phase))
+                Image(systemName: "flame.fill").foregroundStyle(stale ? Color.secondary : WidgetStyle.phaseColor(snap.phase))
                 Text(snap.deviceName).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
+                if snap.isDemo { DemoTag() }
             }
             Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(snap.batteryPct.map { "\($0)" } ?? "—")
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .contentTransition(.numericText())
@@ -113,51 +136,64 @@ private struct SmallView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(WidgetSpoken.battery(snap.batteryPct, charging: snap.charging))
-            Text(snap.statusText)
+            // Never "Connected" or "Heating" from an old snapshot.
+            Text(snap.statusLine(at: now))
                 .font(.caption.weight(.medium))
-                .foregroundStyle(snap.connected ? WidgetStyle.good : .white.opacity(0.7))
+                .foregroundStyle(snap.connected && !stale ? WidgetStyle.good : .white.opacity(0.7))
                 .lineLimit(1)
-            Text(footer).font(.caption2).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+            footer(stale: stale)
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private var footer: String {
-        snap.isDemo ? "Demo" : "Updated \(snap.updatedAt.formatted(.relative(presentation: .named)))"
+    @ViewBuilder private func footer(stale: Bool) -> some View {
+        Group {
+            if stale {
+                Text("Last seen \(snap.updatedAt, style: .relative) ago")
+            } else {
+                Text("Updated just now")
+            }
+        }
+        .font(.caption2).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
     }
 }
 
 private struct MediumView: View {
     var snap: WidgetSnapshot
+    var now: Date
 
     var body: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("LAST SESSION").font(.caption2.weight(.semibold)).tracking(1).foregroundStyle(.white.opacity(0.6))
+        HStack(spacing: Space.m) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(spacing: Space.xs) {
+                    Text("LAST SESSION").font(.caption2.weight(.semibold)).tracking(1).foregroundStyle(.white.opacity(0.6))
+                    if snap.isDemo { DemoTag() }
+                }
                 if let s = snap.lastSession {
-                    HStack(spacing: 6) {
+                    HStack(spacing: Space.xs) {
                         Circle().fill(Color(terpyHex: s.colorHex)).frame(width: 10, height: 10)
                             .accessibilityHidden(true)
                         Text(s.profileName).font(.headline).lineLimit(1)
                     }
-                    Text("\(s.peakF)°F · \(s.durationS)s").font(.subheadline).foregroundStyle(.white.opacity(0.8))
+                    Text("\(WidgetTemp.full(s.peakF, celsius: snap.celsius)) · \(WidgetFormat.duration(s.durationS))")
+                        .font(.subheadline).foregroundStyle(.white.opacity(0.8))
                     Text("\(s.endedAt, style: .relative) ago").font(.caption).foregroundStyle(.white.opacity(0.6))
                 } else {
                     Text("No sessions yet").font(.headline)
                     Text("Cycles show up here after they end.").font(.caption).foregroundStyle(.white.opacity(0.6))
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 4) {
+                HStack(spacing: Space.xs) {
                     Image(systemName: WidgetStyle.batterySymbol(snap.batteryPct, charging: snap.charging))
                         .foregroundStyle(WidgetStyle.battery(snap.batteryPct))
                     Text(snap.batteryPct.map { "\($0)%" } ?? "—").font(.caption.weight(.semibold))
-                    Text("· \(snap.statusText)").font(.caption).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                    Text("· \(snap.statusLine(at: now))").font(.caption).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            VStack(spacing: 6) {
+            VStack(spacing: Space.xs) {
                 Text("RIP").font(.caption2.weight(.semibold)).tracking(1).foregroundStyle(.white.opacity(0.6))
                 Text(snap.lastRipScore.map { "\($0)" } ?? "—")
                     .font(.system(size: 34, weight: .heavy, design: .rounded))
@@ -183,13 +219,13 @@ private struct CircularView: View {
 
     var body: some View {
         Gauge(value: Double(snap.batteryPct ?? 0), in: 0...100) {
-            Image(systemName: snap.charging ? "bolt.fill" : "flame.fill")
+            Image(systemName: snap.isDemo ? "play.circle.fill" : (snap.charging ? "bolt.fill" : "flame.fill"))
         } currentValueLabel: {
             Text(snap.batteryPct.map { "\($0)" } ?? "—")
         }
         .gaugeStyle(.accessoryCircular)
         .widgetAccentable()
-        .accessibilityLabel(WidgetSpoken.battery(snap.batteryPct, charging: snap.charging))
+        .accessibilityLabel((snap.isDemo ? "Demo. " : "") + WidgetSpoken.battery(snap.batteryPct, charging: snap.charging))
     }
 }
 
@@ -203,10 +239,11 @@ enum WidgetSpoken {
 
 private struct RectangularView: View {
     var snap: WidgetSnapshot
+    var now: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text("Terpy · Rip Score").font(.caption2.weight(.semibold)).widgetAccentable()
+        VStack(alignment: .leading, spacing: 0) {
+            Text(snap.isDemo ? "Terpy · Demo" : "Terpy · Rip Score").font(.caption2.weight(.semibold)).widgetAccentable()
             Text(snap.lastRipScore.map { "\($0)" } ?? "—").font(.title2.weight(.bold))
             Text(subtitle).font(.caption2).lineLimit(1)
         }
@@ -214,7 +251,15 @@ private struct RectangularView: View {
     }
 
     private var subtitle: String {
-        if let s = snap.lastSession { return "\(s.profileName) · \(s.peakF)°F" }
-        return snap.statusText
+        if let s = snap.lastSession { return "\(s.profileName) · \(WidgetTemp.full(s.peakF, celsius: snap.celsius))" }
+        return snap.statusLine(at: now)
+    }
+}
+
+/// Duration text for widgets: seconds under a minute, else "m min s s".
+enum WidgetFormat {
+    static func duration(_ seconds: Int) -> String {
+        let s = max(seconds, 0)
+        return s >= 60 ? "\(s / 60) min \(s % 60) s" : "\(s) s"
     }
 }

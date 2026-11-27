@@ -44,7 +44,7 @@ struct BackgroundSettingsSection: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TTapStyle())
                 .accessibilityIdentifier("settings.backgroundLog")
                 .onAppear { _ = services.exportLogURL() }   // flush so the share sheet gets the latest lines
                 Text("Don't force-quit Terpy: iOS only wakes it for the device while it's in the app switcher.")
@@ -54,13 +54,21 @@ struct BackgroundSettingsSection: View {
         }
 
         private func row(_ title: String, _ value: String, urgent: Bool = false) -> some View {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveRow(alignment: .firstTextBaseline) {
                 Text(title).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
-                Spacer(minLength: 12)
-                Text(value)
-                    .font(theme.type.body)
-                    .foregroundStyle(urgent ? theme.palette.danger : theme.palette.textSecondary)
-                    .multilineTextAlignment(.trailing)
+                Spacer(minLength: Space.m)
+                HStack(spacing: Space.xs) {
+                    // Urgency is a glyph plus words, never colour alone.
+                    if urgent {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(theme.palette.danger)
+                            .accessibilityHidden(true)
+                    }
+                    Text(value)
+                        .font(theme.type.body)
+                        .foregroundStyle(urgent ? theme.palette.danger : theme.palette.textSecondary)
+                        .multilineTextAlignment(.trailing)
+                }
             }
             .frame(minHeight: 44)
             .accessibilityElement(children: .combine)
@@ -69,7 +77,9 @@ struct BackgroundSettingsSection: View {
 }
 
 /// Confirmation for "Preheat in Terpy" (Control Center control / Shortcut). Heat starts only from
-/// the Start button here, a direct tap (§12.1). Inserted over the root view with one line.
+/// the Start button here, a direct tap (§12.1). Inserted over the root view with one line. It is modal
+/// for VoiceOver, shows why Start is unavailable before the owner taps, and sends them to the Heat tab
+/// once they confirm. It never starts heat by itself.
 struct PreheatConfirmOverlay: View {
     @Environment(\.theme) private var theme
 
@@ -85,49 +95,74 @@ struct PreheatConfirmOverlay: View {
         var services: BackgroundServices
 
         var body: some View {
-            let d = services.model.device
-            let p = theme.palette
             ZStack {
                 Color.black.opacity(0.45)
                     .ignoresSafeArea()
                     .onTapGesture { services.cancelPreheat() }
-                TCard {
-                    Text("Start heat?")
-                        .font(theme.type.title)
-                        .foregroundStyle(p.textPrimary)
-                    if d.isConnected {
-                        // N1 S5: while a slot select is still being written, say so and hold Start,
-                        // so the card never shows one slot while the device heats another.
-                        Text(d.selectsPending > 0 ? "Switching \(d.deviceName) to \(d.activeProfile.name)…"
-                             : "\(d.deviceName) will preheat \(d.activeProfile.name) to \(d.activeProfile.tempF)°F.")
-                            .font(theme.type.body)
-                            .foregroundStyle(p.textSecondary)
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 8) {
-                                ForEach(d.profiles) { chip in
-                                    TButton(chip.name, kind: .chip, isSelected: chip.id == d.activeProfileID) {
-                                        d.selectProfile(chip.id)
-                                    }
-                                }
+                    .accessibilityHidden(true)
+                ScrollView {
+                    TCard { content }
+                        .padding(theme.space.margin)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
+            .accessibilityLabel("Start heat confirmation")
+        }
+
+        @ViewBuilder private var content: some View {
+            let d = services.model.device
+            let p = theme.palette
+            Text("Start heat?")
+                .font(theme.type.title)
+                .foregroundStyle(p.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if d.isConnected {
+                // N1 S5: while a slot select is still being written, say so and hold Start,
+                // so the card never shows one slot while the device heats another.
+                Text(d.selectsPending > 0 ? "Switching \(d.deviceName) to \(d.activeProfile.name)…"
+                     : "\(d.deviceName) will preheat \(d.activeProfile.name) to \(d.activeProfile.tempF)°F.")
+                    .font(theme.type.body)
+                    .foregroundStyle(p.textSecondary)
+                ScrollView(.horizontal) {
+                    HStack(spacing: Space.s) {
+                        ForEach(d.profiles) { chip in
+                            TButton(chip.name, kind: .chip, isSelected: chip.id == d.activeProfileID) {
+                                d.selectProfile(chip.id)
                             }
                         }
-                        .scrollIndicators(.hidden)
-                        HStack(spacing: 10) {
-                            TButton("Cancel", kind: .secondary, fullWidth: true) { services.cancelPreheat() }
-                            TButton("Start heat", systemImage: "flame.fill", kind: .primary, fullWidth: true) {
-                                services.confirmPreheat()
-                            }
-                            .disabled(d.phase.isRunning || d.selectsPending > 0)
-                            .accessibilityIdentifier("preheat.confirm")
-                        }
-                    } else {
-                        Text("Terpy isn't connected to your Puffco (\(d.link.label)). Wake the device and try again.")
-                            .font(theme.type.body)
-                            .foregroundStyle(p.textSecondary)
-                        TButton("OK", kind: .secondary, fullWidth: true) { services.cancelPreheat() }
                     }
                 }
-                .padding(24)
+                .scrollIndicators(.hidden)
+                actions(d)
+                Text("Nothing starts until you tap Start heat. If this is left open for 2 minutes it is cleared the next time Terpy comes to the front.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Terpy isn't connected to your Puffco (\(d.link.label)). Wake the device and try again.")
+                    .font(theme.type.body)
+                    .foregroundStyle(p.textSecondary)
+                TButton("OK", kind: .secondary, fullWidth: true) { services.cancelPreheat() }
+            }
+        }
+
+        /// Start (disabled with the reason shown before any tap) and a full-width Cancel.
+        @ViewBuilder private func actions(_ d: DeviceStore) -> some View {
+            let reason: String? = d.selectsPending > 0 ? "Switching profile. Start unlocks when it's done."
+                : (d.phase.isRunning ? "A heat cycle is already running." : d.heat.startBlockReason)
+            VStack(spacing: Space.s) {
+                TButton("Start heat", systemImage: "flame.fill", kind: .primary, fullWidth: true) {
+                    services.confirmPreheat()
+                    services.model.selectedTab = .heat   // watch the cycle where it runs
+                }
+                .disabled(reason != nil)
+                .accessibilityIdentifier("preheat.confirm")
+                if let reason { DisabledReason(reason) }
+                TButton("Cancel", kind: .secondary, fullWidth: true) { services.cancelPreheat() }
+                    .accessibilityIdentifier("preheat.cancel")
             }
         }
     }

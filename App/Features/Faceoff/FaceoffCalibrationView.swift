@@ -139,7 +139,7 @@ struct FaceoffCalibrationView: View {
     }
 
     private func resultStat(_ value: String, _ label: String) -> some View {
-        VStack(spacing: 2) {
+        VStack(spacing: Space.xs) {
             Text(value)
                 .font(theme.type.numeralsSmall)
                 .foregroundStyle(theme.palette.textPrimary)

@@ -6,14 +6,15 @@ struct HomeView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicType
-    @State var showProfiles = false
     @State var editProfile = false
-    @State var showLibrary = false
 
     var body: some View {
         let dev = model.device
+        // The dial adjusts the target only where a profile edit can be written (Demo today). Elsewhere
+        // it says nothing it can't do; "Edit <profile>" below opens the real, reviewed editor.
+        let adjust: ((Double) -> Void)? = dev.canEditProfiles ? { dev.setActiveProfileTemp($0) } : nil
         TScreen(id: "home") {
-            StatusRail(showProfiles: $showProfiles)
+            StatusRail()
 
             TDial(
                 heaterF: model.deviceAvailable ? dev.heaterF : 0,
@@ -27,7 +28,7 @@ struct HomeView: View {
                 heaterKnown: model.deviceAvailable,
                 animated: !model.screenshotMode,
                 diameter: 280,
-                onAdjust: { dev.setActiveProfileTemp($0) },
+                onAdjust: adjust,
                 onLongPress: { editProfile = true }
             )
             // N3 Ready moment: the ring blooms once. Ring only (the readout stays clear), no touches.
@@ -38,34 +39,46 @@ struct HomeView: View {
             }
             .environment(\.theme, theme.cappingDynamicType(at: .xLarge))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            .padding(.vertical, Space.xs)
+
+            // The visible way in to the editor (hold-the-dial still works too).
+            Button { editProfile = true } label: {
+                Label("Edit \(dev.activeProfile.name)", systemImage: "slider.horizontal.3")
+                    .font(theme.type.callout.weight(.semibold))
+                    .foregroundStyle(theme.palette.accentText)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(TTapStyle())
+            .accessibilityIdentifier("home.editProfile")
 
             primaryActions
 
             // N3 cycle recap: inline under the controls (never over the dial or Stop).
-            if let recap = dev.heat.recap, !dev.phase.isRunning {
-                CycleRecapCard(recap: recap, useCelsius: model.units == .celsius) { dev.heat.dismissRecap() }
-                    .transition(theme.reduceMotion ? AnyTransition.opacity
-                                                   : AnyTransition.move(edge: .top).combined(with: .opacity))
-            }
+            CycleRecapSlot(live: dev.heat.recap, running: dev.phase.isRunning,
+                           useCelsius: model.units == .celsius) { dev.heat.dismissRecap() }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 TSectionLabel(text: "Quick presets")
                 ScrollView(.horizontal) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.m) {
                         ForEach(dev.profiles) { profile in
                             TButton(profile.name, kind: .chip, isSelected: profile.id == dev.activeProfileID) {
                                 dev.selectProfile(profile.id)
                             }
+                            .disabled(dev.phase.isRunning || !model.deviceAvailable)
                         }
                     }
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 2)
-                    .padding(.trailing, 8)
+                    .padding(.vertical, Space.s)
+                    .padding(.horizontal, Space.xs)
+                    .padding(.trailing, Space.s)
                 }
                 .scrollIndicators(.hidden)
                 if dev.phase.isRunning {
                     Text("Stop the cycle to switch presets.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                } else if !model.deviceAvailable {
+                    Text("Connect your device or turn on Demo to switch presets.")
                         .font(theme.type.caption)
                         .foregroundStyle(theme.palette.textSecondary)
                 }
@@ -76,7 +89,7 @@ struct HomeView: View {
             } label: {
                 ProfilesEntryCard()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("profilesEntry")
 
             // N1 U4: Care gets a Home entry, shown only when something is due.
@@ -86,7 +99,7 @@ struct HomeView: View {
                 } label: {
                     CareDueRow(text: due)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TTapStyle())
                 .accessibilityIdentifier("careDue")
             }
 
@@ -96,20 +109,14 @@ struct HomeView: View {
             } label: {
                 TodayCard()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("todayCard")
             HouseEntryLink(accessibilityID: "home.house")   // N5: one small House row under Today
         }
         .animation(theme.spring, value: dev.heat.recap)
-        .heatToasts(model)
-        .tSheet(isPresented: $showProfiles, title: "Profiles") {
-            ProfilePicker(onPick: { showProfiles = false },
-                          onOpenLibrary: { showProfiles = false; showLibrary = true })
-        }
-        .tSheet(isPresented: $editProfile, title: "Edit \(dev.activeProfile.name)") {
+        .tSheet(isPresented: $editProfile, title: "Edit \(dev.activeProfile.name)", scrolls: true) {
             SlotQuickEditView { editProfile = false }
         }
-        .navigationDestination(isPresented: $showLibrary) { ProfilesView() }
         .slotReviewSheet(ProfilesHub.flow(for: model))
         .task { ProfilesHub.start(model) }
     }
@@ -122,18 +129,12 @@ struct HomeView: View {
 
     @ViewBuilder private var primaryActions: some View {
         let dev = model.device
-        if let err = dev.actionError {
-            TCard {
-                Label(err, systemImage: "exclamationmark.triangle.fill")
-                    .font(theme.type.callout)
-                    .foregroundStyle(theme.palette.textPrimary)
-                TButton("Dismiss", fullWidth: true) { dev.actionError = nil }
-            }
-        }
+        // Action errors now show in the shell (above the tab bar) on every tab; they no longer push
+        // Start/Stop down the page.
         if !model.deviceAvailable {
             TCard {
                 if case .device(_) = dev.source {
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.m) {
                         if dev.link.detail == nil && dev.link != .none { ProgressView().tint(theme.palette.accentText) }
                         Text(dev.link.label)
                             .font(theme.type.headline)
@@ -158,9 +159,10 @@ struct HomeView: View {
                     Text("No device connected")
                         .font(theme.type.headline)
                         .foregroundStyle(theme.palette.textPrimary)
-                    Text("Claim your Puffco in Settings → Device, or try everything in Demo mode.")
+                    Text("Claim your Puffco from the Device card in Settings, or try everything in Demo mode.")
                         .font(theme.type.callout)
                         .foregroundStyle(theme.palette.textSecondary)
+                    TButton("Open Settings", systemImage: "gearshape", fullWidth: true) { model.selectedTab = .settings }
                     TButton("Turn on Demo mode", systemImage: "play.circle", kind: .primary, fullWidth: true) {
                         model.setDemoMode(true)
                     }
@@ -178,19 +180,18 @@ struct StatusRail: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicType
-    @Binding var showProfiles: Bool
 
     var body: some View {
         let p = theme.palette
         let dev = model.device
         let ax = dynamicType.isAccessibilitySize
-        let row = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                     : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
-        let badges = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                        : AnyLayout(HStackLayout(spacing: 6))
-        VStack(alignment: .leading, spacing: 10) {
+        let row = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s))
+                     : AnyLayout(HStackLayout(alignment: .center, spacing: Space.m))
+        let badges = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                        : AnyLayout(HStackLayout(spacing: Space.xs))
+        VStack(alignment: .leading, spacing: Space.m) {
             row {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(model.deviceAvailable ? dev.deviceName : "Terpy")
                         .font(theme.type.title)
                         .foregroundStyle(p.textPrimary)
@@ -206,37 +207,11 @@ struct StatusRail: View {
                         if model.demoMode { TBadge("Demo", systemImage: "play.circle.fill", tone: .accent) }
                     }
                 }
-                if !ax { Spacer(minLength: 8) }
+                if !ax { Spacer(minLength: Space.s) }
                 if model.deviceAvailable {
                     BatteryPill(level: dev.battery, charging: dev.isCharging)
                 }
             }
-            Button {
-                showProfiles = true
-            } label: {
-                HStack(spacing: 8) {
-                    Circle().fill(dev.activeProfile.color).frame(width: 12, height: 12)
-                        .overlay(Circle().stroke(p.stroke, lineWidth: 1))
-                    if !ax {
-                        Text("Profile")
-                            .font(theme.type.caption)
-                            .foregroundStyle(p.textSecondary)
-                    }
-                    Text(dev.activeProfile.name)
-                        .font(theme.type.callout.weight(.semibold))
-                        .foregroundStyle(p.textPrimary)
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(p.textSecondary)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .themedSurface(.control, stickerShadow: p.accent2)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Current profile \(dev.activeProfile.name). Double tap to switch.")
-            .accessibilityIdentifier("profileChip")
         }
     }
 }
@@ -251,7 +226,7 @@ struct BatteryPill: View {
         let pct = Int((level * 100).rounded())
         let symbol = charging ? "battery.100percent.bolt"
             : (level > 0.6 ? "battery.75percent" : (level > 0.3 ? "battery.50percent" : "battery.25percent"))
-        HStack(spacing: 6) {
+        HStack(spacing: Space.xs) {
             Image(systemName: symbol)
                 .font(.body.weight(theme.symbolWeight))
                 .foregroundStyle(level < 0.2 ? p.danger : p.textPrimary)
@@ -260,7 +235,7 @@ struct BatteryPill: View {
                 .foregroundStyle(p.textPrimary)
         }
         .fixedSize()
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Space.m)
         .frame(minHeight: 40)
         .themedSurface(.capsule, stickerShadow: p.accent2)
         .accessibilityElement(children: .ignore)
@@ -292,7 +267,7 @@ struct TodayCard: View {
         let questLine: String? = nextQuest ?? progression.nextQuestTitle
         let botName: String = faceoff.roster.persona(id: daily.botID).map { faceoff.name($0) } ?? "Today's bot"
         let next: String? = M8Hub.care(model).dueSummary ?? questLine
-        TCard(padding: 14) {
+        TCard(compact: true) {
             HStack(spacing: 0) {
                 Text("Today")
                     .font(theme.type.headline)
@@ -308,7 +283,7 @@ struct TodayCard: View {
                 label: dailyDone ? "Daily Challenge" + (streakNow.map { " · \($0)-day streak" } ?? "")
                                  : "Daily Challenge vs \(botName)",
                 ax: ax)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 Image(systemName: next == nil ? "sparkles" : "arrow.forward.circle.fill")
                     .foregroundStyle(next == nil ? p.textSecondary : p.warning)
                     .accessibilityHidden(true)
@@ -324,10 +299,10 @@ struct TodayCard: View {
 
     private func row(icon: String, value: String, label: String, ax: Bool) -> some View {
         let p = theme.palette
-        let layout = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        let layout = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
         return layout {
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 Image(systemName: icon)
                     .foregroundStyle(p.accentText)
                     .accessibilityHidden(true)
@@ -336,67 +311,11 @@ struct TodayCard: View {
                     .foregroundStyle(p.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !ax { Spacer(minLength: 8) }
+            if !ax { Spacer(minLength: Space.s) }
             Text(value)
                 .font(theme.type.numeralsSmall)
                 .foregroundStyle(p.textPrimary)
                 .lineLimit(1)
-        }
-    }
-}
-
-struct ProfilePicker: View {
-    @Environment(\.theme) private var theme
-    @Environment(AppModel.self) private var model
-    var onPick: () -> Void
-    var onOpenLibrary: () -> Void = {}
-
-    var body: some View {
-        let dev = model.device
-        VStack(spacing: 12) {
-            ForEach(dev.profiles) { profile in
-                let selected = profile.id == dev.activeProfileID
-                Button {
-                    dev.selectProfile(profile.id)
-                    onPick()
-                } label: {
-                    HStack(spacing: 12) {
-                        Circle().fill(profile.color).frame(width: 18, height: 18)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(profile.name)
-                                .font(theme.type.headline)
-                                .foregroundStyle(theme.palette.textPrimary)
-                            if let bound = ProfilesHub.store(for: model).boundProfile(slot: profile.id), bound.isTerpyEnhanced {
-                                Label(bound.ramp != nil ? "Ramp runs with this slot" : "Terpy-enhanced", systemImage: "sparkles")
-                                    .font(theme.type.caption)
-                                    .foregroundStyle(theme.palette.accentText)
-                            }
-                        }
-                        Spacer()
-                        Text("\(profile.tempF)° · \(profile.seconds)s")
-                            .font(theme.type.numeralsSmall)
-                            .foregroundStyle(theme.palette.textSecondary)
-                        if selected {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.palette.accentText)
-                                .accessibilityHidden(true)   // conveyed by the .isSelected trait
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 52)
-                    .themedSurface(.control, state: selected ? .selected : .raised)
-                }
-                .buttonStyle(.plain)
-                .disabled(dev.phase.isRunning || !model.deviceAvailable)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-            if dev.phase.isRunning {
-                Text("Stop the current cycle to switch profiles.")
-                    .font(theme.type.caption)
-                    .foregroundStyle(theme.palette.textSecondary)
-            }
-            TButton("Open profile library", systemImage: "books.vertical", fullWidth: true) { onOpenLibrary() }
-                .accessibilityIdentifier("openLibrary")
         }
     }
 }
@@ -410,7 +329,7 @@ struct ProfilesEntryCard: View {
         let p = theme.palette
         let store = ProfilesHub.store(for: model)
         let next = ProfilesHub.ramps(for: model).nextRamp
-        TCard(padding: 14) {
+        TCard(compact: true) {
             HStack(spacing: 0) {
                 Text("Profiles").font(theme.type.headline).foregroundStyle(p.textPrimary)
                 Spacer()
@@ -437,13 +356,13 @@ struct CareDueRow: View {
 
     var body: some View {
         let p = theme.palette
-        TCard(padding: 14) {
-            HStack(spacing: 10) {
+        TCard(compact: true) {
+            HStack(spacing: Space.m) {
                 Image(systemName: "sparkles")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(p.warning)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text("Care").font(theme.type.headline).foregroundStyle(p.textPrimary)
                     Text(text).font(theme.type.callout).foregroundStyle(p.textSecondary)
                 }

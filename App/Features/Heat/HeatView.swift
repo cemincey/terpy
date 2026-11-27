@@ -16,14 +16,11 @@ struct HeatView: View {
         let celsius = model.units == .celsius
         let ax = dynamicType.isAccessibilitySize
         // At accessibility sizes, side-by-side rows stack so nothing clips (§8.1).
-        let statusRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                           : AnyLayout(HStackLayout(spacing: 18))
-        let badgeRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                          : AnyLayout(HStackLayout(spacing: 6))
-        let buttonRow = ax ? AnyLayout(VStackLayout(spacing: 12))
-                           : AnyLayout(HStackLayout(spacing: 12))
-        let linkRow = ax ? AnyLayout(VStackLayout(spacing: 10))
-                         : AnyLayout(HStackLayout(spacing: 10))
+        let statusRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
+                           : AnyLayout(HStackLayout(spacing: Space.l))
+        let badgeRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                          : AnyLayout(HStackLayout(spacing: Space.xs))
+        let available = model.deviceAvailable
         TScreen(id: "heat", title: "Heat", subtitle: "Cycle, timers and history") {
             // Live status.
             TCard {
@@ -31,16 +28,21 @@ struct HeatView: View {
                     TGauge(value: dev.progress, label: dev.phase == .preheat ? "Preheat" : "Cycle",
                            valueText: dev.phase.isRunning ? "\(dev.timeRemaining)s" : "--",
                            tint: dev.activeProfile.color, size: 76)
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Space.s) {
                         badgeRow {
                             TBadge(dev.phase.label, systemImage: dev.phase.isRunning ? "flame.fill" : "moon.zzz.fill",
                                    tone: dev.phase.isRunning ? .accent : .neutral)
-                            if heat.pendingIntent != nil { ProgressView().controlSize(.small) }
+                            if !available && !dev.isDemo {
+                                TBadge("Not connected", systemImage: "antenna.radiowaves.left.and.right.slash", tone: .warning)
+                            } else if dev.isDemo && !model.screenshotMode {
+                                TBadge("Demo", systemImage: "play.circle", tone: .neutral)
+                            }
+                            if heat.pendingIntent != nil { ProgressView().controlSize(.small).accessibilityLabel("Sending to the device") }
                             if heat.cycle?.source == .deviceButton {
                                 TBadge("Device button", systemImage: "hand.point.up.left.fill", tone: .neutral)
                             }
                         }
-                        Text("\(temp(dev.heaterF)) now · \(temp(dev.targetF)) target")
+                        Text(available ? "\(temp(dev.heaterF)) now · \(temp(dev.targetF)) target" : "-- now · -- target")
                             .font(theme.type.numeralsSmall)
                             .foregroundStyle(p.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -49,6 +51,9 @@ struct HeatView: View {
                             .foregroundStyle(p.textSecondary)
                     }
                     if !ax { Spacer(minLength: 0) }
+                }
+                if !available {
+                    OfflineActions(message: "Heat controls need your Proxy, or Demo mode.")
                 }
                 if model.deviceAvailable {
                     HeatGraph(points: heat.livePoints.isEmpty ? (heat.lastFinished?.points ?? []) : heat.livePoints,
@@ -61,18 +66,14 @@ struct HeatView: View {
             HeatActionArea()
 
             // N3 cycle recap: inline under the controls, so it never covers Stop or the readout.
-            if let recap = heat.recap, !dev.phase.isRunning {
-                CycleRecapCard(recap: recap, useCelsius: celsius) { heat.dismissRecap() }
-                    .transition(theme.reduceMotion ? AnyTransition.opacity
-                                                   : AnyTransition.move(edge: .top).combined(with: .opacity))
-            }
+            CycleRecapSlot(live: heat.recap, running: dev.phase.isRunning, useCelsius: celsius) { heat.dismissRecap() }
 
             if dev.isDemo && !model.screenshotMode && model.deviceAvailable {
                 TCard {
                     Text("Demo device").font(theme.type.headline).foregroundStyle(p.textPrimary)
                     Text("Try the virtual Proxy's own controls: a device-button cycle is recorded like any other.")
                         .font(theme.type.callout).foregroundStyle(p.textSecondary)
-                    buttonRow {
+                    AdaptiveRow {
                         TButton("Device button", systemImage: "hand.point.up.left.fill", fullWidth: true) { dev.demoPressDeviceButton() }
                         TButton("Take a draw", systemImage: "wind", fullWidth: true) { dev.demoTakeDraw() }
                             .disabled(!dev.phase.isRunning)
@@ -84,24 +85,31 @@ struct HeatView: View {
 
             TSectionLabel(text: "Preset")
             TSegmented(dev.profiles.map(\.id),
-                       selection: Binding(get: { dev.activeProfileID }, set: { dev.selectProfile($0) })) { id in
+                       selection: Binding(get: { dev.activeProfileID }, set: { dev.selectProfile($0) }),
+                       groupLabel: "Preset") { id in
                 dev.profiles.first { $0.id == id }?.name ?? ""
             }
+            .disabled(!available || dev.phase.isRunning)
             if dev.phase.isRunning {
-                Text("Stop the cycle to switch presets.")
-                    .font(theme.type.caption)
-                    .foregroundStyle(p.textSecondary)
+                DisabledReason("Stop the cycle to switch presets.")
+            } else if !available {
+                DisabledReason("Presets can't be switched while Terpy isn't connected. Connect, or use Demo mode.")
             }
 
-            linkRow {
+            AdaptiveRow {
                 TButton("Edit slot", systemImage: "slider.horizontal.3", fullWidth: true) { editSlot = true }
-                    .disabled(!model.deviceAvailable || dev.phase.isRunning)
+                    .disabled(!available || dev.phase.isRunning)
                 NavigationLink { ProfilesView() } label: {
                     Label("Profiles", systemImage: "books.vertical")
                         .lineLimit(ax ? 3 : 1)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(TButtonStyle(kind: .secondary))
+            }
+            if !available {
+                DisabledReason("Edit slot needs a connected device.")
+            } else if dev.phase.isRunning {
+                DisabledReason("Edit slot is unavailable while a cycle runs.")
             }
 
             RampStatusCard()
@@ -118,14 +126,13 @@ struct HeatView: View {
                     ForEach(recent) { c in CycleRow(cycle: c, useCelsius: celsius) }
                 }
                 if let err = dev.sessions.lastError {
-                    Text(err).font(theme.type.caption).foregroundStyle(p.warning)
+                    TNote(err, tone: .warning)
                 }
             }
 
         }
         .animation(theme.spring, value: heat.recap)
-        .heatToasts(model)
-        .tSheet(isPresented: $editSlot, title: "Edit \(dev.activeProfile.name)") {
+        .tSheet(isPresented: $editSlot, title: "Edit \(dev.activeProfile.name)", scrolls: true) {
             SlotQuickEditView { editSlot = false }
         }
         .slotReviewSheet(ProfilesHub.flow(for: model))

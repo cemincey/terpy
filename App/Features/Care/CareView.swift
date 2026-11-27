@@ -9,12 +9,14 @@ struct CareView: View {
     @Environment(AppModel.self) private var model
     @State private var showAddPart = false
     @State private var showAddLog = false
+    @State private var partNotice: CareNotice?
+    @State private var logNotice: CareNotice?
 
     var body: some View {
         let p = theme.palette
         let care = M8Hub.care(model)
         TScreen(id: "care", title: "Care & maintenance", subtitle: model.device.isDemo ? "Demo data" : nil, showsNavBar: true) {
-            if let e = care.saveError { SettingsNote(e, tone: .danger) }
+            if let e = care.saveError { TNote(e, tone: .error) }
 
             CleaningCard()
 
@@ -28,7 +30,10 @@ struct CareView: View {
             TSectionLabel(text: "Parts")
             TCard {
                 if care.state.parts.isEmpty { SettingsNote("Track a chamber, atomizer, glass or carb cap to count dabs since it went in.") }
-                ForEach(care.state.parts) { part in PartRow(part: part) }
+                ForEach(care.state.parts) { part in
+                    PartRow(part: part) { partNotice = $0 }
+                }
+                CareNoticeView(notice: $partNotice)
                 TButton("Add a part", systemImage: "plus", fullWidth: true) { showAddPart = true }
             }
 
@@ -36,9 +41,10 @@ struct CareView: View {
             TCard {
                 TButton("Log maintenance", systemImage: "square.and.pencil", kind: .primary, fullWidth: true) { showAddLog = true }
                 let entries = care.state.log.sorted { $0.date > $1.date }
-                if entries.isEmpty { SettingsNote("Nothing logged yet.") }
+                CareNoticeView(notice: $logNotice)
+                if entries.isEmpty { SettingsNote("Nothing logged yet. Tap Log maintenance after you clean or swap something.") }
                 ForEach(entries.prefix(30)) { e in
-                    LogRow(entry: e, partName: care.state.parts.first { $0.id == e.partID }?.label)
+                    LogRow(entry: e, partName: care.state.parts.first { $0.id == e.partID }?.label) { logNotice = $0 }
                 }
             }
 
@@ -46,14 +52,17 @@ struct CareView: View {
 
             TSectionLabel(text: "Firmware")
             TCard {
-                SettingsValueRow("Installed", model.device.info?.firmware?.display ?? "Unknown")
+                SettingsValueRow("Installed", model.device.info?.firmware?.display ?? (model.deviceAvailable ? "Unknown" : "Not connected"))
+                if !model.deviceAvailable {
+                    TButton("Open Settings to connect", systemImage: "gearshape", fullWidth: true) { model.selectedTab = .settings }
+                }
                 SettingsNote("Terpy never flashes firmware. Updates go through the official Puffco app.")
             }
 
             TroubleshootingCard()
         }
-        .tSheet(isPresented: $showAddPart, title: "Add a part") { AddPartForm { showAddPart = false } }
-        .tSheet(isPresented: $showAddLog, title: "Log maintenance") { AddLogForm { showAddLog = false } }
+        .tSheet(isPresented: $showAddPart, title: "Add a part", scrolls: true) { AddPartForm { showAddPart = false; partNotice = CareNotice(text: "Part added. It counts dabs from now.", tone: .success) } }
+        .tSheet(isPresented: $showAddLog, title: "Log maintenance", scrolls: true) { AddLogForm { showAddLog = false; logNotice = CareNotice(text: "Logged.", tone: .success) } }
         .onAppear { M8Hub.stats(model).reloadIfStale() }
     }
 }
@@ -63,6 +72,7 @@ struct CareView: View {
 struct CleaningCard: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @State private var notice: CareNotice?
 
     var body: some View {
         let p = theme.palette
@@ -71,7 +81,7 @@ struct CleaningCard: View {
         TSectionLabel(text: "Cleaning reminder")
         TCard {
             if let s = care.reminderStatus {
-                HStack(spacing: 14) {
+                HStack(spacing: Space.m) {
                     ZStack {
                         Circle().stroke(p.track, lineWidth: 7)
                         Circle().trim(from: 0, to: min(max(s.progress, 0), 1))
@@ -80,28 +90,30 @@ struct CleaningCard: View {
                     }
                     .frame(width: 54, height: 54)
                     .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         Text(s.isDue ? "Cleaning due" : "Next clean").font(theme.type.headline).foregroundStyle(p.textPrimary)
                         Text(statusLine(s)).font(theme.type.caption).foregroundStyle(p.textSecondary)
                     }
                 }
-                TButton("I cleaned it", systemImage: "checkmark.circle", kind: .primary, fullWidth: true) { care.log(.cleaned) }
+                TButton("I cleaned it", systemImage: "checkmark.circle", kind: .primary, fullWidth: true) {
+                    care.log(.cleaned)
+                    notice = CareNotice(text: "Logged: cleaned just now. The reminder clock starts again.", tone: .success)
+                }
+                CareNoticeView(notice: $notice)
             } else {
                 SettingsNote("Reminders are off.")
             }
             TToggle("By dab count", isOn: Binding(get: { rule.everyDabs != nil },
                                                   set: { care.setRule(everyDabs: $0 ? 20 : nil, everyDays: rule.everyDays) }))
             if let n = rule.everyDabs {
-                Stepper("Every \(n) dabs", value: Binding(get: { n }, set: { care.setRule(everyDabs: $0, everyDays: rule.everyDays) }),
-                        in: CleaningReminderRule.dabRange, step: 5)
-                    .font(theme.type.body).foregroundStyle(p.textPrimary)
+                TStepper("Clean every", value: Binding(get: { n }, set: { care.setRule(everyDabs: $0, everyDays: rule.everyDays) }),
+                          in: CleaningReminderRule.dabRange, step: 5) { "\($0) dabs" }
             }
             TToggle("By days", isOn: Binding(get: { rule.everyDays != nil },
                                              set: { care.setRule(everyDabs: rule.everyDabs, everyDays: $0 ? 7 : nil) }))
             if let d = rule.everyDays {
-                Stepper("Every \(d) day\(d == 1 ? "" : "s")", value: Binding(get: { d }, set: { care.setRule(everyDabs: rule.everyDabs, everyDays: $0) }),
-                        in: CleaningReminderRule.dayRange)
-                    .font(theme.type.body).foregroundStyle(p.textPrimary)
+                TStepper("Clean every", value: Binding(get: { d }, set: { care.setRule(everyDabs: rule.everyDabs, everyDays: $0) }),
+                          in: CleaningReminderRule.dayRange, step: 1) { "\($0) day\($0 == 1 ? "" : "s")" }
             }
             SettingsNote("Counts Terpy's counted dabs. Notification: Settings → Notifications → Cleaning due.")
         }
@@ -124,6 +136,8 @@ struct PartRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicType
     var part: TrackedPart
+    /// Where the result of Cleaned / Replaced / remove is shown (the Parts card, next to these buttons).
+    var onNotice: (CareNotice) -> Void = { _ in }
 
     var body: some View {
         let p = theme.palette
@@ -131,8 +145,8 @@ struct PartRow: View {
         let dabs = care.dabCount
         let ax = dynamicType.isAccessibilitySize
         // Two chips + delete clip side by side at accessibility sizes; stack them there.
-        let actions = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
-        VStack(alignment: .leading, spacing: 6) {
+        let actions = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s)) : AnyLayout(HStackLayout())
+        VStack(alignment: .leading, spacing: Space.xs) {
             HStack {
                 Text(part.label).font(theme.type.body.weight(.semibold)).foregroundStyle(p.textPrimary)
                 Spacer()
@@ -142,17 +156,25 @@ struct PartRow: View {
                  + (part.replaceAfterDabs.map { " · replace after \($0)" } ?? ""))
                 .font(theme.type.caption).foregroundStyle(p.textSecondary)
             actions {
-                TButton("Cleaned", systemImage: "drop", kind: .chip) { care.log(.cleaned, partID: part.id) }
-                TButton("Replaced", systemImage: "arrow.triangle.2.circlepath", kind: .chip) { care.log(.partReplaced, partID: part.id) }
+                TButton("Cleaned", systemImage: "drop", kind: .chip) {
+                    care.log(.cleaned, partID: part.id)
+                    onNotice(CareNotice(text: "Logged: \(part.label) cleaned.", tone: .success))
+                }
+                TButton("Replaced", systemImage: "arrow.triangle.2.circlepath", kind: .chip) {
+                    care.log(.partReplaced, partID: part.id)
+                    onNotice(CareNotice(text: "Logged: \(part.label) replaced.", tone: .success))
+                }
                 if !ax { Spacer() }
-                Button(role: .destructive) { care.removePart(id: part.id) } label: {
+                Button(role: .destructive) {
+                    onNotice(CareFeedback.removePart(part, care: care))
+                } label: {
                     Image(systemName: "trash").foregroundStyle(p.danger).frame(width: 44, height: 44)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TTapStyle())
                 .accessibilityLabel("Stop tracking \(part.label)")
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Space.xs)
     }
 }
 
@@ -161,21 +183,24 @@ struct LogRow: View {
     @Environment(AppModel.self) private var model
     var entry: MaintenanceLogEntry
     var partName: String?
+    var onNotice: (CareNotice) -> Void = { _ in }
 
     var body: some View {
         let p = theme.palette
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(entry.action.displayName + (partName.map { " · \($0)" } ?? ""))
                     .font(theme.type.body).foregroundStyle(p.textPrimary)
                 Text(M8Format.date(entry.date) + " · after \(entry.dabCount) dabs" + (entry.note.isEmpty ? "" : " · \(entry.note)"))
                     .font(theme.type.caption).foregroundStyle(p.textSecondary)
             }
             Spacer()
-            Button { M8Hub.care(model).deleteLogEntry(id: entry.id) } label: {
+            Button {
+                onNotice(CareFeedback.removeLogEntry(entry, partName: partName, care: M8Hub.care(model)))
+            } label: {
                 Image(systemName: "xmark.circle").foregroundStyle(p.textSecondary).frame(width: 44, height: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityLabel("Delete entry")
         }
     }
@@ -192,18 +217,17 @@ struct AddPartForm: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Picker("Part", selection: $kind) {
                 ForEach(CarePartKind.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
             .pickerStyle(.menu)
             .tint(p.accentText)
             TextField("Label (optional)", text: $label)
-                .padding(10).themedSurface(.control).foregroundStyle(p.textPrimary)
+                .padding(.horizontal, Space.m).frame(minHeight: 44).themedSurface(.control).foregroundStyle(p.textPrimary)
             TToggle("Suggest replacing after a dab count", isOn: $replaceOn)
             if replaceOn {
-                Stepper("After \(replaceAfter) dabs", value: $replaceAfter, in: 10...5000, step: 10)
-                    .foregroundStyle(p.textPrimary)
+                TStepper("Suggest after", value: $replaceAfter, in: 10...5000, step: 10) { "\($0) dabs" }
                 SettingsNote("Your own number. Terpy doesn't invent part lifetimes.")
             }
             TButton("Add", systemImage: "plus", kind: .primary, fullWidth: true) {
@@ -226,7 +250,7 @@ struct AddLogForm: View {
     var body: some View {
         let p = theme.palette
         let care = M8Hub.care(model)
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Picker("What", selection: $action) {
                 ForEach(MaintenanceAction.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
@@ -238,7 +262,7 @@ struct AddLogForm: View {
             .pickerStyle(.menu).tint(p.accentText)
             DatePicker("When", selection: $date, in: ...Date()).foregroundStyle(p.textPrimary)
             TextField("Note (optional)", text: $note)
-                .padding(10).themedSurface(.control).foregroundStyle(p.textPrimary)
+                .padding(.horizontal, Space.m).frame(minHeight: 44).themedSurface(.control).foregroundStyle(p.textPrimary)
             TButton("Save", systemImage: "checkmark", kind: .primary, fullWidth: true) {
                 care.log(action, partID: partID.isEmpty ? nil : partID, note: note, date: date)
                 done()
@@ -309,16 +333,16 @@ struct TroubleshootingCard: View {
         TSectionLabel(text: "Troubleshooting")
         TCard {
             help("Terpy won't connect",
-                 "Wake the device (press the button). Force-quit the official Puffco app, which can hold the link. Then Settings → Device → Reconnect.")
+                 "Wake the device (press the button). Force-quit the official Puffco app, which can hold the link. Then open Settings and tap Reconnect in the Device card.")
             help("Pairing fails or keeps dropping",
-                 "In iOS Settings → Bluetooth, forget the Puffco. Then in Terpy: Settings → Device → Forget this device, and Claim a device again. As a last step, Device settings → Forget all pairings clears the device's own list.")
+                 "In iOS Settings → Bluetooth, forget the Puffco. Then in Terpy, open Settings and use Forget this device in the Device card, and claim the device again. As a last step, Device settings → Forget all pairings clears the device's own list.")
             help("Unlock key missing",
-                 "This build has no unlock key, so only Demo mode works. Rebuild the IPA after the key secret is set.")
+                 "This copy of Terpy was built without the device unlock key, so only Demo mode works. Install a build that includes the key to control your Puffco.")
             help("What the lights mean",
                  "Light patterns differ by model and firmware. Check the Proxy manual linked below rather than guessing.")
             help("A fault in the log",
-                 "Settings → Device → Fault log lists recent faults with suggested next steps. If one keeps repeating, contact Puffco support.")
-            Text("Official Puffco support").font(theme.type.headline).foregroundStyle(p.textPrimary).padding(.top, 4)
+                 "Open Settings, then Device settings, then Fault log: it lists recent faults with suggested next steps. If one keeps repeating, contact Puffco support.")
+            Text("Official Puffco support").font(theme.type.headline).foregroundStyle(p.textPrimary).padding(.top, Space.xs)
             ForEach(Self.officialLinks, id: \.url) { link in
                 if let url = URL(string: link.url) {
                     Link(destination: url) {
@@ -333,10 +357,78 @@ struct TroubleshootingCard: View {
     }
 
     private func help(_ title: String, _ body: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(title).font(theme.type.body.weight(.semibold)).foregroundStyle(theme.palette.textPrimary)
             Text(body).font(theme.type.callout).foregroundStyle(theme.palette.textSecondary)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Space.xs)
+    }
+}
+
+// MARK: - Result notes with Undo
+
+/// What a care action did, shown in the card of the control that did it (v2 R1 B3).
+struct CareNotice: Identifiable {
+    let id = UUID()
+    var text: String
+    var tone: TNoteTone = .info
+    var undo: CareUndo?
+}
+
+/// A snapshot taken just before a removal. Undo restores it only while nothing else in the care data
+/// has changed since, so it can never overwrite a newer entry.
+struct CareUndo {
+    var before: CareState
+    var breaks: [ToleranceBreak]
+    var after: CareState
+}
+
+@MainActor
+enum CareFeedback {
+    static func removePart(_ part: TrackedPart, care: CareStore) -> CareNotice {
+        let before = care.state
+        let breaks = care.breaks
+        care.removePart(id: part.id)
+        return CareNotice(text: "Stopped tracking \(part.label).", tone: .info,
+                          undo: CareUndo(before: before, breaks: breaks, after: care.state))
+    }
+
+    static func removeLogEntry(_ entry: MaintenanceLogEntry, partName: String?, care: CareStore) -> CareNotice {
+        let before = care.state
+        let breaks = care.breaks
+        care.deleteLogEntry(id: entry.id)
+        return CareNotice(text: "Removed from the log: \(entry.action.displayName)" + (partName.map { " · \($0)" } ?? "") + ".",
+                          tone: .info, undo: CareUndo(before: before, breaks: breaks, after: care.state))
+    }
+}
+
+/// Shows a `CareNotice` inline with an Undo button when it has one; clears itself after a while.
+struct CareNoticeView: View {
+    @Environment(AppModel.self) private var model
+    @Binding var notice: CareNotice?
+
+    var body: some View {
+        if let n = notice {
+            VStack(alignment: .leading, spacing: Space.s) {
+                TNote(n.text, tone: n.tone) { notice = nil }
+                if let undo = n.undo {
+                    TButton("Undo", systemImage: "arrow.uturn.backward", fullWidth: true) { apply(undo) }
+                }
+            }
+            .task(id: n.id) {
+                try? await Task.sleep(for: .seconds(n.undo == nil ? 6 : 12))
+                if notice?.id == n.id { notice = nil }
+            }
+        }
+    }
+
+    private func apply(_ undo: CareUndo) {
+        let care = M8Hub.care(model)
+        if care.state == undo.after {
+            care.replaceAll(care: undo.before, breaks: undo.breaks)
+            notice = CareNotice(text: "Put back.", tone: .success)
+        } else {
+            notice = CareNotice(text: "Can't undo: your care data changed since. Add it again by hand.", tone: .warning)
+        }
     }
 }

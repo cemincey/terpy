@@ -10,6 +10,7 @@ struct DeviceSlotsView: View {
     @Environment(AppModel.self) private var model
     @State private var pickFor: Int?
     @State private var dropTarget: Int?
+    @State private var unlinkSlot: Int?
 
     var body: some View {
         let store = ProfilesHub.store(for: model)
@@ -22,31 +23,42 @@ struct DeviceSlotsView: View {
             if let e = flow.slotsError {
                 TCard {
                     Label(e, systemImage: "antenna.radiowaves.left.and.right.slash").font(theme.type.callout).foregroundStyle(p.textPrimary)
-                    TButton("Read again", systemImage: "arrow.clockwise", fullWidth: true) { Task { await flow.loadSlots() } }
+                    if model.deviceAvailable {
+                        TButton("Read again", systemImage: "arrow.clockwise", fullWidth: true) { Task { await flow.loadSlots() } }
+                    } else {
+                        // Reading can't succeed while disconnected: offer the way back instead.
+                        OfflineActions()
+                    }
+                }
+            } else if !model.deviceAvailable && flow.slots.isEmpty {
+                TCard {
+                    Label("No device connected", systemImage: "antenna.radiowaves.left.and.right.slash")
+                        .font(theme.type.callout).foregroundStyle(p.textPrimary)
+                    OfflineActions(message: "Connect your device to see its slots.")
                 }
             }
             if flow.loadingSlots && flow.slots.isEmpty {
-                HStack(spacing: 10) { ProgressView(); Text("Reading slots…").font(theme.type.callout).foregroundStyle(p.textSecondary) }
+                HStack(spacing: Space.m) { ProgressView(); Text("Reading slots…").font(theme.type.callout).foregroundStyle(p.textSecondary) }
             }
 
             if !store.profiles.isEmpty && model.deviceAvailable {
                 TSectionLabel(text: "Drag a profile onto a slot")
                 ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Space.s) {
                         ForEach(store.profiles) { prof in
                             Text(prof.name)
                                 .font(theme.type.callout.weight(.semibold))
                                 .foregroundStyle(p.textPrimary)
-                                .padding(.horizontal, 14)
+                                .padding(.horizontal, Space.m)
                                 .frame(minHeight: 44)
                                 .themedSurface(.capsule)
                                 .draggable(prof.id) {
-                                    Text(prof.name).padding(10).themedSurface(.capsule)
+                                    Text(prof.name).padding(Space.m).themedSurface(.capsule)
                                 }
                                 .accessibilityHint("Drag onto a slot to write it")
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, Space.xs)
                 }
                 .scrollIndicators(.hidden)
             }
@@ -55,7 +67,7 @@ struct DeviceSlotsView: View {
                 let bound = store.boundProfile(slot: snap.slot)
                 let isActive = model.device.activeProfileID == snap.slot
                 TCard {
-                    HStack(alignment: .firstTextBaseline) {
+                    AdaptiveRow(alignment: .firstTextBaseline) {
                         Text("Slot \(snap.slot + 1)").font(theme.type.caption.weight(.semibold)).foregroundStyle(p.textSecondary)
                         if isActive { TBadge("Active", systemImage: "checkmark", tone: .success) }
                         Spacer()
@@ -72,20 +84,35 @@ struct DeviceSlotsView: View {
                                 .font(theme.type.caption).foregroundStyle(p.textSecondary)
                         }
                     }
-                    HStack(spacing: 10) {
+                    AdaptiveRow {
                         TButton("Write to slot", systemImage: "square.and.arrow.down", kind: .primary, fullWidth: true) {
                             pickFor = snap.slot
                         }
                         .disabled(store.profiles.isEmpty)
                         if bound != nil {
-                            TButton("Unlink", systemImage: "link.badge.plus", fullWidth: true) { store.bind(slot: snap.slot, to: nil) }
+                            TButton("Unlink", systemImage: "minus.circle", fullWidth: true) { unlinkSlot = snap.slot }
                                 .accessibilityHint("Stops treating this slot as the library profile; nothing is written")
                         }
                     }
+                    if store.profiles.isEmpty {
+                        DisabledReason("Your library is empty. Add a profile or a preset first, then write it here.")
+                    }
+                }
+                .confirmationDialog("Unlink slot \(snap.slot + 1)?",
+                                    isPresented: Binding(get: { unlinkSlot == snap.slot },
+                                                         set: { if !$0 && unlinkSlot == snap.slot { unlinkSlot = nil } }),
+                                    titleVisibility: .visible) {
+                    Button("Unlink", role: .destructive) {
+                        store.bind(slot: snap.slot, to: nil)
+                        unlinkSlot = nil
+                    }
+                    Button("Cancel", role: .cancel) { unlinkSlot = nil }
+                } message: {
+                    Text("Nothing is written to the device. The slot stops following its library profile, so a ramp on that profile no longer runs for this slot.")
                 }
                 .overlay {
                     if dropTarget == snap.slot {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(p.accent, lineWidth: 3)
+                        RoundedRectangle(cornerRadius: theme.shape.cardRadius, style: .continuous).stroke(p.accent, lineWidth: 3)
                     }
                 }
                 .dropDestination(for: String.self) { ids, _ in
@@ -164,12 +191,17 @@ struct SlotSetsView: View {
                         Text("Slot \(a.slot + 1): \(store.profile(id: a.profileId)?.name ?? "missing profile")")
                             .font(theme.type.callout).foregroundStyle(p.textSecondary)
                     }
-                    HStack(spacing: 10) {
+                    AdaptiveRow {
                         TButton("Write set", systemImage: "square.and.arrow.down", kind: .primary, fullWidth: true) {
                             Task { await flow.beginSet(set) }
                         }
                         .disabled(!model.deviceAvailable || set.assignments.isEmpty)
                         TButton("Edit", systemImage: "pencil", fullWidth: true) { editing = set }
+                    }
+                    if !model.deviceAvailable {
+                        DisabledReason("Write set needs a connected device.")
+                    } else if set.assignments.isEmpty {
+                        DisabledReason("This set has no slots yet. Tap Edit to choose profiles.")
                     }
                 }
             }
@@ -177,6 +209,9 @@ struct SlotSetsView: View {
                 editing = SlotSet(name: "Daily", assignments: [])
             }
             .disabled(store.profiles.isEmpty)
+            if store.profiles.isEmpty {
+                DisabledReason("Your library is empty. Add a profile first, then group some into a set.")
+            }
         }
         .tSheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }), title: "Slot set") {
             if let s = editing { SlotSetEditor(set: s) { editing = nil } }
@@ -193,14 +228,14 @@ struct SlotSetEditor: View {
     var body: some View {
         let store = ProfilesHub.store(for: model)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 TextField("Set name", text: $set.name)
                     .font(theme.type.headline)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, Space.m)
                     .frame(minHeight: 44)
                     .themedSurface(.control)
                 ForEach(0..<4, id: \.self) { slot in
-                    HStack {
+                    AdaptiveRow {
                         Text("Slot \(slot + 1)").font(theme.type.callout).foregroundStyle(theme.palette.textPrimary)
                         Spacer()
                         Picker("Slot \(slot + 1)", selection: Binding<String>(

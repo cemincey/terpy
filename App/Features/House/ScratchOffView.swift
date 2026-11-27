@@ -10,13 +10,13 @@ struct ScratchOffView: View {
     @State private var cardID: String? = nil
     @State private var heldBalance: Int? = nil
     @State private var error: String? = nil
+    @State private var saveNote: String? = nil
     @State private var showOdds = false
 
     var body: some View {
         let economy = EconomyHub.store(for: model)
         let card = cardID.flatMap { id in economy.scratchCards.first { $0.id == id } }
         TScreen(id: "house.scratch", title: "Scratch-offs", subtitle: "Match three to win that prize", showsNavBar: true) {
-            HouseRunningStop()
             if economy.houseEnabled {
                 HouseBalanceLine(balance: heldBalance ?? economy.balance)
                 if let card {
@@ -27,7 +27,10 @@ struct ScratchOffView: View {
                     buyButtons(economy)
                 }
                 if let error {
-                    Text(error).font(theme.type.callout).foregroundStyle(theme.palette.danger)
+                    TNote(error, tone: .error) { self.error = nil }
+                }
+                if let saveNote {
+                    TNote(saveNote, tone: .error) { self.saveNote = nil }
                 }
                 waitingCards(economy, current: cardID)
                 TButton("Odds and prizes", systemImage: "list.number", fullWidth: true) { showOdds = true }
@@ -45,7 +48,7 @@ struct ScratchOffView: View {
     @ViewBuilder
     private func buyButtons(_ economy: EconomyStore) -> some View {
         let price = economy.config.scratch.price
-        VStack(spacing: 10) {
+        VStack(spacing: Space.m) {
             if economy.freeScratchCredits > 0 {
                 TButton("Free card (\(economy.freeScratchCredits) from Dailies)", systemImage: "gift.fill",
                         kind: .primary, fullWidth: true) { buy(free: true, economy) }
@@ -54,6 +57,9 @@ struct ScratchOffView: View {
             TButton("Card for \(price) Terps", systemImage: "square.grid.3x3.fill", fullWidth: true) { buy(free: false, economy) }
                 .disabled(economy.balance < price)
                 .accessibilityIdentifier("house.scratch.buy")
+            if economy.balance < price, economy.freeScratchCredits == 0 {
+                HouseBrokeNote(balance: economy.balance, needed: price)
+            }
         }
     }
 
@@ -68,7 +74,7 @@ struct ScratchOffView: View {
                              subtitle: c.purchasedAt.formatted(date: .abbreviated, time: .shortened),
                              systemImage: "square.grid.3x3") { HouseChevron() }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TTapStyle())
             }
         }
     }
@@ -87,7 +93,13 @@ struct ScratchOffView: View {
 
     private func complete(_ card: ScratchCard) {
         let economy = EconomyHub.store(for: model)
-        try? economy.markScratched(cardID: card.id)
+        saveNote = nil
+        do {
+            try economy.markScratched(cardID: card.id)
+        } catch {
+            // The prize was already booked at purchase; only the "scratched" flag failed to save.
+            saveNote = "The card is revealed, but saving that didn't work (\(HouseErrorText.message(error))). It may show as unscratched next time."
+        }
         heldBalance = nil
         if card.prize > 0 { Haptics.play(.win) }
         HouseFeedback.announce(ScratchText.result(card))
@@ -123,7 +135,7 @@ struct ScratchCardView: View {
 
     var body: some View {
         let done = finished || card.revealed
-        VStack(spacing: 12) {
+        VStack(spacing: Space.m) {
             ZStack {
                 ScratchGrid(card: card, uncovered: done ? Set(0..<9) : uncovered, showWinners: done,
                             onScratchCell: { reveal($0) })
@@ -228,7 +240,7 @@ private struct ScratchCell: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(spacing: 4) {
+        VStack(spacing: Space.xs) {
             if let symbol {
                 HouseGlyph(kind: symbol.houseGlyph, size: 48)
                 Text(symbol.houseGlyph.name)
@@ -243,12 +255,12 @@ private struct ScratchCell: View {
             if winner {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(p.success, lineWidth: 4)
-                    .padding(6)
+                    .padding(Space.xs)
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(p.success)
                     .background(Circle().fill(p.background))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(8)
+                    .padding(Space.s)
             }
         }
         .accessibilityElement(children: .ignore)

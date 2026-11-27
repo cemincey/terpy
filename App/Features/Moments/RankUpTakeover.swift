@@ -13,6 +13,9 @@ struct RankUpTakeover: View {
     var onContinue: () -> Void
 
     @State private var arrived = false
+    /// The sound, haptic and announcement play once, even if the view appears again (the match flow
+    /// can rebuild it when the device goes idle or the stage changes).
+    @State private var feedbackPlayed = false
 
     var body: some View {
         let p = theme.palette
@@ -22,27 +25,16 @@ struct RankUpTakeover: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 340)
                 .offset(y: -60)
-            VStack(spacing: 22) {
-                Spacer()
-                Text("Rank up")
-                    .font(theme.type.display)
-                    .foregroundStyle(p.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14) { ranks }
-                    VStack(spacing: 10) { ranksVertical }
+            // Scrolls at accessibility text sizes so Continue is always reachable; on a normal size the
+            // content fills the screen exactly as before.
+            GeometryReader { geo in
+                ScrollView {
+                    content(p)
+                        .frame(minHeight: geo.size.height)
                 }
-                Text(Self.line(for: to))
-                    .font(theme.type.body)
-                    .foregroundStyle(p.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                TButton("Continue", systemImage: "arrow.right", kind: .primary, fullWidth: true, action: onContinue)
-                    .accessibilityIdentifier("faceoff.rankUp.continue")
-                    .padding(.bottom, 24)
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
             }
-            .padding(.horizontal, 24)
             .opacity(arrived ? 1 : 0)
             .offset(y: arrived || theme.reduceMotion ? 0 : 24)
         }
@@ -50,10 +42,36 @@ struct RankUpTakeover: View {
         .accessibilityAddTraits(.isModal)
         .onAppear {
             withAnimation(theme.reduceMotion ? .easeIn(duration: 0.3) : theme.spring) { arrived = true }
+            guard !feedbackPlayed else { return }
+            feedbackPlayed = true
             MomentFeedback.rankUp()
             UIAccessibility.post(notification: .announcement,
                                  argument: "Rank up: \(from.displayName) to \(to.displayName)")
         }
+    }
+
+    private func content(_ p: ThemePalette) -> some View {
+        VStack(spacing: Space.xl) {
+            Spacer(minLength: Space.xl)
+            Text("Rank up")
+                .font(theme.type.display)
+                .foregroundStyle(p.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.m) { ranks }
+                VStack(spacing: Space.m) { ranksVertical }
+            }
+            Text(Self.line(for: to))
+                .font(theme.type.body)
+                .foregroundStyle(p.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Space.xl)
+            TButton("Continue", systemImage: "arrow.right", kind: .primary, fullWidth: true, action: onContinue)
+                .accessibilityIdentifier("faceoff.rankUp.continue")
+                .padding(.bottom, Space.xl)
+        }
+        .padding(.horizontal, Space.xl)
     }
 
     @ViewBuilder private var ranks: some View {
@@ -76,7 +94,7 @@ struct RankUpTakeover: View {
 
     private func chip(_ rank: TerpRank, current: Bool) -> some View {
         let p = theme.palette
-        return VStack(spacing: 4) {
+        return VStack(spacing: Space.xs) {
             Image(systemName: current ? "rosette" : "circle.dashed")
                 .font(.title.weight(theme.symbolWeight))
                 .foregroundStyle(current ? p.accentText : p.textSecondary)
@@ -90,8 +108,8 @@ struct RankUpTakeover: View {
                 .font(theme.type.caption)
                 .foregroundStyle(p.textSecondary)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
         .themedSurface(.card, state: current ? .selected : .raised)
         .themeGlow(theme, active: current)
         .accessibilityElement(children: .combine)

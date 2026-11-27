@@ -29,7 +29,6 @@ struct CapsuleMachineView: View {
         let economy = EconomyHub.store(for: model)
         TScreen(id: "house.capsule", title: "Capsule machine", subtitle: "Cosmetics for your collection",
                 showsNavBar: true) {
-            HouseRunningStop()
             if economy.houseEnabled {
                 HouseBalanceLine(balance: heldBalance ?? economy.balance)
                 CapsuleStage(phase: phase, rarity: reveal?.outcome.rarity)
@@ -39,9 +38,7 @@ struct CapsuleMachineView: View {
                     CapsulePullButtons(economy: economy, busy: phase != .idle) { pull($0, economy) }
                 }
                 if let error {
-                    Text(error)
-                        .font(theme.type.callout)
-                        .foregroundStyle(theme.palette.danger)
+                    TNote(error, tone: .error) { self.error = nil }
                 }
                 CapsulePityCard(config: economy.config.capsule, pity: economy.capsulePity)
                 TButton("Odds", systemImage: "list.number", fullWidth: true) { showOdds = true }
@@ -221,7 +218,7 @@ private struct CapsulePullButtons: View {
     var body: some View {
         let price = economy.config.capsule.price
         let credits = economy.freeCapsuleCredits
-        VStack(spacing: 10) {
+        VStack(spacing: Space.m) {
             if economy.freePullsLeftToday > 0 {
                 TButton("Free pull", systemImage: "gift.fill", kind: .primary, fullWidth: true) { onPull(.dailyFree) }
                     .accessibilityIdentifier("house.capsule.free")
@@ -235,6 +232,9 @@ private struct CapsulePullButtons: View {
             TButton("Pull for \(price) Terps", systemImage: "capsule.lefthalf.filled", fullWidth: true) { onPull(.terps) }
                 .disabled(economy.balance < price)
                 .accessibilityIdentifier("house.capsule.pay")
+            if economy.balance < price, economy.freePullsLeftToday == 0, credits == 0 {
+                HouseBrokeNote(balance: economy.balance, needed: price)
+            }
         }
         .disabled(busy)
     }
@@ -254,7 +254,7 @@ private struct CapsuleRevealCard: View {
         let catalog = progression.catalog
         let equipped = outcome.itemID.map { progression.equipped.all.contains($0) } ?? false
         TCard(sticker: true, stickerShadow: outcome.rarity.houseColor(p)) {
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 HouseRarityBadge(rarity: outcome.rarity)
                 if !outcome.isDuplicate { TBadge("New", systemImage: "sparkles", tone: .success) }
                 if outcome.pityTriggered { TBadge("Guaranteed", systemImage: "checkmark.shield") }
@@ -287,14 +287,13 @@ private struct CapsuleRevealCard: View {
 
     @ViewBuilder
     private func actions(progression: ProgressionStore, equipped: Bool) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.m) {
             if let id = outcome.itemID, progression.isOwned(id) {
                 if equipped {
                     TBadge("In use", systemImage: "checkmark.circle.fill", tone: .success)
                 } else {
                     TButton("Use now", systemImage: "checkmark", kind: .primary) {
                         progression.equip(id)
-                        Haptics.selection()
                     }
                     .accessibilityIdentifier("house.capsule.useNow")
                 }
@@ -320,13 +319,20 @@ private struct CapsulePityCard: View {
     }
 }
 
-/// Shown on a game screen while the House switch is off.
+/// Shown on a game screen while the House switch is off: says so and offers the switch itself.
 struct HouseOffNote: View {
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        Text("The House is off. Turn it on in Settings → 1v1 → The House.")
-            .font(theme.type.callout)
-            .foregroundStyle(theme.palette.textSecondary)
+        VStack(alignment: .leading, spacing: Space.m) {
+            Text("The House is off. You can turn it back on here or in Settings.")
+                .font(theme.type.callout)
+                .foregroundStyle(theme.palette.textSecondary)
+            TButton("Turn the House on", systemImage: "power", kind: .primary, fullWidth: true) {
+                EconomyHub.store(for: model).houseEnabled = true
+            }
+            .accessibilityIdentifier("house.turnOn")
+        }
     }
 }

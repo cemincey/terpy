@@ -9,15 +9,18 @@ struct TrophyReveal: View {
     var botName: String
     /// Unlock rows already worded for the owner (e.g. "A lighting look · arrives in an update").
     var unlocked: [(label: String, symbol: String)]
+    /// Opens the trophy shelf. The match flow supplies it (there is no route from this card alone);
+    /// when it is nil no button is shown rather than a dead one.
+    var onSeeShelf: (() -> Void)? = nil
 
     @State private var shown = false
 
     var body: some View {
         let p = theme.palette
         TCard(sticker: true, stickerShadow: p.accent2) {
-            HStack(spacing: 14) {
+            HStack(spacing: Space.m) {
                 PersonaEmblem(persona: persona, size: 72)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Label("Trophy earned", systemImage: "trophy.fill")
                         .font(theme.type.title)
                         .foregroundStyle(p.textPrimary)
@@ -37,13 +40,17 @@ struct TrophyReveal: View {
                         .foregroundStyle(p.textPrimary)
                 }
             }
+            if let onSeeShelf {
+                TButton("See trophy shelf", systemImage: "trophy", fullWidth: true, action: onSeeShelf)
+                    .accessibilityIdentifier("faceoff.trophyReveal.shelf")
+            }
         }
         .scaleEffect(shown || theme.reduceMotion ? 1 : 0.88)
         .opacity(shown ? 1 : 0)
         .onAppear {
             withAnimation(theme.reduceMotion ? .easeIn(duration: 0.3) : theme.spring.delay(0.2)) { shown = true }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: onSeeShelf == nil ? .combine : .contain)
         .accessibilityLabel(spoken)
         .accessibilityIdentifier("faceoff.trophyReveal")
     }
@@ -70,17 +77,17 @@ struct PersonalBestCallout: View {
         let p = theme.palette
         let shown = Self.worthShowing(events)
         if !shown.isEmpty {
-            TCard(padding: 14) {
+            TCard(compact: true) {
                 Label(shown.count == 1 ? "Personal best" : "Personal bests", systemImage: "star.circle.fill")
                     .font(theme.type.headline)
                     .foregroundStyle(p.textPrimary)
                 ForEach(Array(shown.enumerated()), id: \.offset) { _, e in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                         Image(systemName: "star.fill")
                             .font(.caption)
                             .foregroundStyle(p.accentText)
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             Text(line(e))
                                 .font(theme.type.callout)
                                 .foregroundStyle(p.textPrimary)

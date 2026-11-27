@@ -74,7 +74,7 @@ struct RewardsContent: View {
     private var rows: [XPRowItem] { XPBreakdown.rows(summary: summary, outcome: outcome, isGhost: isGhost) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             TSectionLabel(text: "Rewards")
             xpCard
             if summary.limitReached { limitCard }
@@ -91,11 +91,11 @@ struct RewardsContent: View {
     private var xpCard: some View {
         let p = theme.palette
         return TCard {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveRow(spacing: Space.s, alignment: .firstTextBaseline) {
                 Text("XP")
                     .font(theme.type.headline)
                     .foregroundStyle(p.textPrimary)
-                Spacer(minLength: 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text("+\(summary.xpGained)")
                     .font(theme.type.numerals)
                     .foregroundStyle(p.accentText)
@@ -109,12 +109,12 @@ struct RewardsContent: View {
                     .foregroundStyle(p.textSecondary)
             }
             ForEach(rows) { row in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                AdaptiveRow(spacing: Space.s, alignment: .firstTextBaseline) {
                     Text(row.label)
                         .font(theme.type.callout)
                         .foregroundStyle(p.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text("+\(row.amount)")
                         .font(theme.type.numeralsSmall)
                         .foregroundStyle(p.textPrimary)
@@ -233,9 +233,9 @@ struct StickerEarnedRow: View {
 
     var body: some View {
         let p = theme.palette
-        HStack(spacing: 12) {
+        HStack(spacing: Space.m) {
             StickerEmblem(id: info.id, group: info.group, state: .earned, size: 48)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(info.name)
                     .font(theme.type.body.weight(.semibold))
                     .foregroundStyle(p.textPrimary)

@@ -84,27 +84,34 @@ struct BotPhotoCreditsView: View {
                 .foregroundStyle(p.textSecondary)
             ForEach(BotPhotos.credits, id: \.id) { entry in
                 TCard {
-                    HStack(alignment: .top, spacing: 12) {
+                    HStack(alignment: .top, spacing: Space.m) {
                         if let img = BotPhotos.image(entry.id) {
                             BotPortrait(images: [img], size: 44)
                         }
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: theme.space.captionGap) {
                             Text(entry.credit.commonsFile)
                                 .font(theme.type.callout.weight(.semibold))
                                 .foregroundStyle(p.textPrimary)
                             Text("By \(entry.credit.author) · \(entry.credit.license)")
                                 .font(theme.type.caption)
                                 .foregroundStyle(p.textSecondary)
-                            if let src = entry.credit.source, let url = URL(string: src) {
-                                Link("Source", destination: url).font(theme.type.caption)
-                            }
-                            if let url = URL(string: entry.credit.licenseUrl) {
-                                Link("License", destination: url).font(theme.type.caption)
-                            }
                         }
                         Spacer(minLength: 0)
                     }
                     .accessibilityElement(children: .combine)
+                    // The links are real controls with 44 pt targets, outside the combined text above.
+                    AdaptiveRow(spacing: Space.l) {
+                        if let src = entry.credit.source, let url = URL(string: src) {
+                            Link("Source", destination: url)
+                                .font(theme.type.callout)
+                                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                        }
+                        if let url = URL(string: entry.credit.licenseUrl) {
+                            Link("License", destination: url)
+                                .font(theme.type.callout)
+                                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                        }
+                    }
                 }
             }
         }

@@ -40,7 +40,8 @@ struct ScoreReveal: View {
         let p = theme.palette
         TCard(sticker: true, stickerShadow: p.accent2) {
             header
-            VStack(spacing: 8) {
+            legend
+            VStack(spacing: Space.s) {
                 ForEach(0..<5, id: \.self) { i in bar(i) }
             }
             if stamped || done { stamp.transition(stampTransition) }
@@ -69,14 +70,36 @@ struct ScoreReveal: View {
         let theirs = record.opponentScore * clamp((t - Self.playerEnd) / Self.botSeconds)
         return HStack(alignment: .top) {
             score("You", mine, color: p.accentText)
-            Spacer(minLength: 8)
+            Spacer(minLength: Space.s)
             score(opponentName, theirs, color: t > Self.playerEnd ? p.textPrimary : p.textSecondary)
                 .multilineTextAlignment(.trailing)
         }
     }
 
+    /// Key for the two bars in each row: the thick bar is you, the thin one is the opponent. Names as well
+    /// as shapes, so it never relies on colour.
+    private var legend: some View {
+        let p = theme.palette
+        return AdaptiveRow(spacing: Space.m) {
+            legendItem("You: thick bar", fill: p.accent, height: 8)
+            legendItem("\(opponentName): thin bar", fill: p.accent2, height: 4)
+        }
+        .accessibilityHidden(true)   // the spoken summary below names every component for both sides
+    }
+
+    private func legendItem(_ text: String, fill: Color, height: CGFloat) -> some View {
+        HStack(spacing: Space.xs) {
+            Capsule().fill(fill).frame(width: 20, height: height)
+            Text(text)
+                .font(theme.type.caption)
+                .foregroundStyle(theme.palette.textSecondary)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func score(_ who: String, _ value: Double, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(who)
                 .font(theme.type.caption.weight(.semibold))
                 .foregroundStyle(theme.palette.textSecondary)
@@ -115,12 +138,12 @@ struct ScoreReveal: View {
         let mineFill = clamp((t - Double(i) * Self.barSeconds) / Self.barSeconds) * frac(c.mine, c.max)
         let botFill = clamp((t - Self.playerEnd) / Self.botSeconds) * frac(c.theirs, c.max)
         let ax = dynamicType.isAccessibilitySize
-        return VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: Space.xs) {
             HStack {
                 Text(c.name)
                     .font(theme.type.caption.weight(.semibold))
                     .foregroundStyle(p.textPrimary)
-                Spacer(minLength: 4)
+                Spacer(minLength: Space.xs)
                 if !ax || done {
                     Text("\(BreakdownTable.fmt(c.mine * clamp((t - Double(i) * Self.barSeconds) / Self.barSeconds)))/\(Int(c.max))")
                         .font(theme.type.numeralsSmall)
@@ -130,7 +153,7 @@ struct ScoreReveal: View {
                 }
             }
             GeometryReader { geo in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     ZStack(alignment: .leading) {
                         Capsule().fill(p.track)
                         Capsule().fill(p.accent).frame(width: geo.size.width * mineFill)
@@ -155,14 +178,14 @@ struct ScoreReveal: View {
         case .draw: ("Dead even", "equal.circle.fill")
         }
         let win = record.winner == .player
-        return HStack(spacing: 8) {
+        return HStack(spacing: Space.s) {
             Image(systemName: icon).accessibilityHidden(true)
             Text(text).lineLimit(2).minimumScaleFactor(0.7)
         }
         .font(theme.type.headline.weight(.heavy))
         .foregroundStyle(win ? p.onAccent : p.textPrimary)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
         .background(Capsule().fill(win ? p.accent : p.surfaceRaised))
         .overlay(Capsule().stroke(win ? Color.clear : p.stroke, lineWidth: 2))
         .rotationEffect(.degrees(theme.decorated ? -4 : 0))
@@ -181,7 +204,11 @@ struct ScoreReveal: View {
         case .opponent: "\(opponentName) takes the round"
         case .draw: "Dead even"
         }
-        return "Rip Score: you \(you), \(opponentName) \(them). \(verdict)."
+        // Every component for both sides, so VoiceOver gets what the bars show.
+        let parts: String = components.map { c in
+            "\(c.name): you \(BreakdownTable.fmt(c.mine)) of \(Int(c.max)), \(opponentName) \(BreakdownTable.fmt(c.theirs))."
+        }.joined(separator: " ")
+        return "Rip Score: you \(you), \(opponentName) \(them). \(verdict). \(parts)"
     }
 
     // MARK: Timeline

@@ -9,6 +9,8 @@ struct CollectionAppIconPicker: View {
     @Environment(\.dynamicTypeSize) private var dynamicType
     @Environment(AppModel.self) private var model
     @State private var message: String?
+    @State private var messageIsError = false
+    @State private var changing = false
 
     var body: some View {
         let icons = AlternateIcons.shared
@@ -17,10 +19,7 @@ struct CollectionAppIconPicker: View {
         let catalog: [Cosmetic] = progression.catalog.items(ofKind: .appIcon)
         TScreen(id: "settings.appIcon", title: "App icon", subtitle: "Pick the icon on your home screen", showsNavBar: true) {
             if !icons.isSupported {
-                CollectionMessage(text: "Alternate icons aren't supported on this device.")
-            }
-            if let message {
-                CollectionMessage(text: message)
+                TNote("Alternate icons aren't supported on this device, so the icon can't be changed here.", tone: .warning)
             }
             explainer(icons)
             TSectionLabel(text: "Available")
@@ -37,6 +36,10 @@ struct CollectionAppIconPicker: View {
                                   symbol: "app.badge", isCurrent: icons.current == icon, icon: icon, cosmetic: item)
                     }
                 }
+                // The result sits under the Use buttons, not at the top of the page.
+                if let message {
+                    TNote(message, tone: messageIsError ? .error : .success) { self.message = nil }
+                }
             }
             lockedSection(catalog: catalog, progression: progression, roster: roster)
         }
@@ -48,8 +51,12 @@ struct CollectionAppIconPicker: View {
                 .font(theme.type.caption)
                 .foregroundStyle(theme.palette.textSecondary)
             if icons.chosenExplicitly {
-                TButton("Follow the theme again", systemImage: "arrow.triangle.2.circlepath") {
-                    Task { await icons.clearExplicitChoice(themeIconName: ThemeCatalog.appIconName(model.themeID)) }
+                TButton("Follow the theme again", systemImage: "arrow.triangle.2.circlepath", fullWidth: true) {
+                    Task {
+                        await icons.clearExplicitChoice(themeIconName: ThemeCatalog.appIconName(model.themeID))
+                        messageIsError = false
+                        message = "The icon follows the theme again."
+                    }
                 }
                 .accessibilityHint("Lets Match icon to theme decide the icon again")
             }
@@ -71,12 +78,12 @@ struct CollectionAppIconPicker: View {
 
     private func lockedRow(_ item: Cosmetic, roster: PersonaRoster) -> some View {
         let source = CollectionInfo.source(item.obtainedBy, roster: roster)
-        return HStack(spacing: 12) {
+        return HStack(spacing: Space.m) {
             Image(systemName: "lock.fill")
                 .foregroundStyle(theme.palette.textSecondary)
                 .frame(width: 32)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(item.name).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
                 Text("\(item.rarity.rawValue) · \(source)")
                     .font(theme.type.caption)
@@ -92,15 +99,15 @@ struct CollectionAppIconPicker: View {
     private func optionRow(name: String, detail: String, symbol: String, isCurrent: Bool,
                            icon: AlternateIcons.Icon?, cosmetic: Cosmetic?) -> some View {
         let layout: AnyLayout = dynamicType.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 12))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s))
+            : AnyLayout(HStackLayout(spacing: Space.m))
         return layout {
             Image(systemName: symbol)
                 .font(.title3.weight(theme.symbolWeight))
                 .foregroundStyle(theme.palette.accentText)
                 .frame(width: 32)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(name).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
                 Text(detail).font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
             }
@@ -109,16 +116,22 @@ struct CollectionAppIconPicker: View {
             if isCurrent {
                 TBadge("In use", systemImage: "checkmark.circle.fill", tone: .success)
             } else {
-                TButton("Use", kind: .chip) { choose(icon, cosmetic) }
+                TButton(changing ? "Working…" : "Use", kind: .chip) { choose(name: name, icon, cosmetic) }
+                    .disabled(changing || !AlternateIcons.shared.isSupported)
                     .accessibilityLabel("Use the \(name) icon")
             }
         }
         .frame(minHeight: 44)
     }
 
-    private func choose(_ icon: AlternateIcons.Icon?, _ cosmetic: Cosmetic?) {
+    private func choose(name: String, _ icon: AlternateIcons.Icon?, _ cosmetic: Cosmetic?) {
+        changing = true
         Task {
-            message = await CollectionActions.chooseIcon(icon, cosmetic: cosmetic, model: model)
+            let problem = await CollectionActions.chooseIcon(icon, cosmetic: cosmetic, model: model)
+            changing = false
+            messageIsError = problem != nil
+            message = problem ?? "Icon changed to \(name)."
+            if problem == nil { Haptics.notify(.success) }
         }
     }
 }

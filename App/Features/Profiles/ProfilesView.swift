@@ -22,16 +22,14 @@ struct ProfilesView: View {
         let celsius = model.units == .celsius
         let list = store.filtered
         TScreen(id: "profiles", title: "Profiles", subtitle: "\(store.profiles.count) in your library", showsNavBar: true) {
-            ProfileNoticeBanner(store: store)
-
-            HStack(spacing: 10) {
+            AdaptiveRow {
                 NavigationLink { PresetsView() } label: { hubTile("Presets", "sparkles.rectangle.stack") }
                 NavigationLink { DeviceSlotsView() } label: { hubTile("Device slots", "square.grid.2x2") }
                 NavigationLink { SlotSetsView() } label: { hubTile("Slot sets", "square.stack.3d.up") }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
 
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 Image(systemName: "magnifyingglass").foregroundStyle(p.textSecondary)
                 TextField("Search names, tags, notes", text: $bindable.query)
                     .textInputAutocapitalization(.never)
@@ -43,15 +41,15 @@ struct ProfilesView: View {
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                        .buttonStyle(.plain).accessibilityLabel("Clear search")
+                        .buttonStyle(TTapStyle()).accessibilityLabel("Clear search")
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Space.m)
             .frame(minHeight: 44)
             .themedSurface(.control)
 
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s) {
                     TButton("Favorites", systemImage: "star.fill", kind: .chip, isSelected: store.favoritesOnly) {
                         store.favoritesOnly.toggle()
                     }
@@ -61,7 +59,7 @@ struct ProfilesView: View {
                         }
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, Space.xs)
             }
             .scrollIndicators(.hidden)
 
@@ -77,14 +75,21 @@ struct ProfilesView: View {
                     .buttonStyle(TButtonStyle(kind: .primary))
                 }
             } else if list.isEmpty {
-                Text("No profiles match.").font(theme.type.callout).foregroundStyle(p.textSecondary)
+                TCard {
+                    Text("No profiles match.").font(theme.type.callout).foregroundStyle(p.textSecondary)
+                    TButton("Clear search and filters", systemImage: "xmark.circle", fullWidth: true) {
+                        store.query = ""
+                        store.favoritesOnly = false
+                        store.tagFilter = nil
+                    }
+                }
             }
 
             ForEach(list) { profile in
                 NavigationLink { ProfileEditorView(profile: profile, isNew: false) } label: {
                     ProfileRowView(profile: profile, celsius: celsius)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TTapStyle())
                 .draggable(profile.id)
                 .contextMenu {
                     Button { store.toggleFavorite(profile.id) } label: {
@@ -92,8 +97,11 @@ struct ProfilesView: View {
                     }
                     Button { renameText = profile.name; renaming = profile } label: { Label("Rename", systemImage: "pencil") }
                     Button { store.duplicate(profile.id) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
-                    Button { writeTarget = profile } label: { Label("Write to slot…", systemImage: "square.and.arrow.down") }
-                        .disabled(!model.deviceAvailable)
+                    Button { writeTarget = profile } label: {
+                        Label(model.deviceAvailable ? "Write to slot…" : "Write to slot… (connect first)",
+                              systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(!model.deviceAvailable)
                     Button { store.saveAsPreset(profile.id) } label: { Label("Save as preset", systemImage: "sparkles") }
                     if let data = try? store.exportData([profile]) {
                         ShareLink(item: ProfileExportFile(data: data), preview: SharePreview(profile.name)) {
@@ -108,6 +116,8 @@ struct ProfilesView: View {
             }
         }
         .animation(theme.spring, value: store.notice)   // honors Reduce Motion
+        // Results and Undo sit at the bottom, on screen however far the list is scrolled.
+        .safeAreaInset(edge: .bottom, spacing: 0) { ProfileNoticeBanner(store: store) }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
@@ -151,13 +161,13 @@ struct ProfilesView: View {
     }
 
     private func hubTile(_ title: String, _ icon: String) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: theme.space.captionGap) {
             Image(systemName: icon).font(.title3.weight(theme.symbolWeight)).foregroundStyle(theme.palette.accentText)
             Text(title).font(theme.type.caption.weight(.semibold)).foregroundStyle(theme.palette.textPrimary)
-                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, minHeight: 72)
-        .padding(.vertical, 8)
+        .padding(.vertical, Space.s)
         .themedSurface(.control)
     }
 }

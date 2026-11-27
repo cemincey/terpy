@@ -36,7 +36,7 @@ struct DiagnosticsView: View {
             }
             .accessibilityIdentifier("diagnostics.export")
             if let exportError {
-                Text(exportError).font(theme.type.caption).foregroundStyle(p.danger)
+                TNote(exportError, tone: .error) { self.exportError = nil }
             }
 
             TSectionLabel(text: "Connection events")
@@ -70,11 +70,21 @@ struct DiagnosticsView: View {
     }
 
     private func entry(_ e: DiagnosticsLog.Entry) -> some View {
-        Text("\(e.time.formatted(date: .omitted, time: .standard))  \(e.message)")
-            .font(.system(.caption2, design: .monospaced))
-            .foregroundStyle(e.level >= .warning ? theme.palette.danger : theme.palette.textSecondary)
-            .lineLimit(3)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        let warn = e.level >= .warning
+        let stamp = e.time.formatted(date: .omitted, time: .standard)
+        // Warnings carry a glyph and a spoken prefix, not just the danger colour.
+        return HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+            if warn {
+                Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+            }
+            Text("\(stamp)  \(e.message)")
+                .lineLimit(3)
+        }
+        .font(.system(.caption2, design: .monospaced))
+        .foregroundStyle(warn ? theme.palette.danger : theme.palette.textSecondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel((warn ? "Warning. " : "") + "\(stamp) \(e.message)")
     }
 
     private func refresh() async {

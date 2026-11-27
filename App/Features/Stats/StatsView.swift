@@ -12,6 +12,31 @@ struct StatsView: View {
     @State private var share: SharedFile?
     @State private var odometer: OdometerReading?
     @State private var showAll = false
+    @State private var exportNote: String?
+
+    /// Empty history: say why, and offer the next step (connect, try Demo, or go run a cycle).
+    @ViewBuilder private var emptyCard: some View {
+        TCard {
+            SettingsNote("No sessions yet. Every heat cycle (from Terpy or the device button) is logged here.")
+            if model.deviceAvailable {
+                TButton("Go to Heat", systemImage: "flame", fullWidth: true) { model.selectedTab = .heat }
+            } else {
+                TButton("Connect a device", systemImage: "dot.radiowaves.left.and.right", kind: .primary, fullWidth: true) { connectAction() }
+                if !model.demoMode {
+                    TButton("Try Demo mode", systemImage: "play.circle", fullWidth: true) { model.setDemoMode(true) }
+                }
+            }
+        }
+    }
+
+    /// With a claimed device: retry the link. Without one: Settings, where the Device card claims it.
+    private func connectAction() {
+        if model.connections.primary != nil && !model.demoMode {
+            model.device.retry()
+        } else {
+            model.selectedTab = .settings
+        }
+    }
 
     var body: some View {
         let stats = M8Hub.stats(model)
@@ -20,14 +45,12 @@ struct StatsView: View {
         let summary = agg.summary(in: range)
         let unit = model.units
         TScreen(id: "stats", title: "Stats & history", subtitle: model.device.isDemo ? "Demo history" : nil, showsNavBar: true) {
-            TSegmented(StatsStore.Span.allCases, selection: $span) { $0.label }
+            TSegmented(StatsStore.Span.allCases, selection: $span, groupLabel: "Date range") { $0.label }
 
             StatsSummaryCard(summary: summary, unit: unit)
 
             if stats.records.isEmpty {
-                TCard {
-                    SettingsNote("No sessions yet. Every heat cycle (from Terpy or the device button) is logged here.")
-                }
+                emptyCard
             } else {
                 TSectionLabel(text: "Dabs")
                 TCard { DabsChart(buckets: stats.buckets(span), granularity: span.granularity) }
@@ -69,6 +92,9 @@ struct StatsView: View {
                 if let d = odometer?.tripDabs { SettingsValueRow("Trip dabs (device)", "\(d)") }
                 if odometer == nil {
                     SettingsNote(model.device.settingsSession == nil ? "Connect to read the device's own counters." : "This device doesn't report its counters.")
+                    if model.device.settingsSession == nil && !model.deviceAvailable {
+                        TButton("Reconnect", systemImage: "arrow.clockwise", fullWidth: true) { connectAction() }
+                    }
                 }
                 SettingsNote("Terpy counts cycles of 20 s or more that reach 450 °F; the device counts its own way, so the numbers can differ.")
             }
@@ -91,10 +117,19 @@ struct StatsView: View {
             TCard {
                 ForEach(StatsStore.ExportKind.allCases) { kind in
                     TButton(kind.label, systemImage: "square.and.arrow.up", fullWidth: true) {
-                        if let url = stats.exportFile(kind) { share = SharedFile(url: url) }
+                        exportNote = nil
+                        if let url = stats.exportFile(kind) {
+                            exportNote = "Export ready: \(url.lastPathComponent). Pick where to keep it in the share sheet."
+                            share = SharedFile(url: url)
+                        }
                     }
                 }
-                if let e = stats.exportError { SettingsNote(e, tone: .danger) }
+                // The result sits under the buttons that made it.
+                if let e = stats.exportError {
+                    TNote(e, tone: .error)
+                } else if let note = exportNote {
+                    TNote(note, tone: .success) { exportNote = nil }
+                }
             }
         }
         .shareFile($share)
@@ -117,7 +152,7 @@ struct StatsSummaryCard: View {
 
     var body: some View {
         // Three tiles side by side clip at accessibility sizes; stack them there instead.
-        let row = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+        let row = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
                                                   : AnyLayout(HStackLayout(alignment: .top))
         TCard {
             row {
@@ -135,7 +170,7 @@ struct StatsSummaryCard: View {
     }
 
     private func tile(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(value).font(theme.type.numerals).foregroundStyle(theme.palette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
         }
@@ -155,14 +190,14 @@ struct SessionRowLink: View {
         NavigationLink {
             SessionDetailView(record: record, cycle: cycle)
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: Space.m) {
                 // Counted = filled dot, not counted = hollow ring (never color alone).
                 Circle()
                     .fill(record.counted ? p.accent : Color.clear)
                     .overlay(Circle().stroke(record.counted ? Color.clear : p.textSecondary, lineWidth: 1.5))
                     .frame(width: 10, height: 10)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(record.profileName).font(theme.type.body).foregroundStyle(p.textPrimary)
                     Text(M8Format.date(record.startedAt) + " · " + M8Format.duration(record.durationS))
                         .font(theme.type.caption).foregroundStyle(p.textSecondary)
@@ -170,11 +205,12 @@ struct SessionRowLink: View {
                 Spacer()
                 Text(M8Format.temp(record.peakTempF, model.units)).font(theme.type.numeralsSmall).foregroundStyle(p.textSecondary)
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(p.textSecondary)
+                    .accessibilityHidden(true)
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TTapStyle())
         .accessibilityValue(record.counted ? "Counted" : "Not counted")
     }
 }
@@ -220,8 +256,7 @@ struct PacingCards: View {
             if let b = PacingStats.breaks(care.breaks, now: Date(), calendar: stats.calendar, enabled: settings.toleranceBreakEnabled) {
                 ForEach(b.lines, id: \.self) { SettingsNote($0) }
                 if b.current == nil {
-                    Stepper("Planned: \(plannedDays) days", value: $plannedDays, in: 1...90)
-                        .font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
+                    TStepper("Planned break", value: $plannedDays, in: 1...90, step: 1) { "\($0) day\($0 == 1 ? "" : "s")" }
                     TButton("Start a break", systemImage: "pause.circle", fullWidth: true) { care.startBreak(plannedDays: plannedDays) }
                 } else {
                     TButton("End the break", systemImage: "play.circle", fullWidth: true) { care.endBreak() }

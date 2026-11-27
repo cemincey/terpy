@@ -167,6 +167,22 @@ struct ThemeShape: Sendable {
     var clayBlur: CGFloat      // Soft Clay shadow blur (12 pt)
 }
 
+/// Spacing roles (v2 R1, Q1). Values come from the shared `Space` scale.
+struct ThemeSpacing: Sendable {
+    /// Left and right edge of every screen's content.
+    var margin: CGFloat = Space.l
+    /// Gap between blocks (cards, rows) in a screen's stack.
+    var blockGap: CGFloat = Space.m
+    /// Gap above a section label (block gap plus the extra). Label to its card is `blockGap`.
+    var sectionGap: CGFloat = Space.xl
+    var cardPadding: CGFloat = Space.l
+    var cardPaddingCompact: CGFloat = Space.m
+    /// Gap between rows inside a card and between related controls.
+    var rowGap: CGFloat = Space.m
+    /// Gap between a title and its caption.
+    var captionGap: CGFloat = Space.xs
+}
+
 struct ThemeMotion: Sendable {
     var response: Double
     var damping: Double
@@ -208,6 +224,8 @@ struct Theme: Sendable {
     // v1.1 N4 §5.4 equipped cosmetics (applied by `Theme.make` from `ThemeContext.cosmetics`).
     var dialSkin: DialSkin = .solid   // TDial arc style; geometry unchanged
     var winEffect: WinEffect? = nil   // replaces `celebration` when set (CelebrationBurst)
+    // v2 R1 rhythm roles. Every theme shares the scale (`Space`); a theme may change a role later.
+    var space = ThemeSpacing()
 
     var colorScheme: ColorScheme { isDark ? .dark : .light }
 }

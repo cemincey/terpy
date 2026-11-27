@@ -346,6 +346,45 @@ Run these in **Demo mode** first (everything works without the device), then the
 149. **Demo isolation and backup.** Demo on, play a match, Demo off: real XP and balance unchanged. Back up now: the file says schemaVersion 3 with progression and economy sections; Reset (type RESET) then Restore: level, balance and owned cosmetics return without a restart.
 150. **Accessibility pass (v1.4).** VoiceOver on the lobby, Quests, Sticker book, Collection, House and result screens: labels read as one element; slot results and capsule rarity are spoken. Dynamic Type AX3–AX5: data rows stack, nothing clipped. Stop appears on House screens while a cycle runs.
 
+## Phase 14 — v2 R1: flow, feel and UI fixes (steps 160–176)
+
+Run after sideloading the R1 build. Nothing here starts heat; where a step needs a cycle, use an empty chamber or a cleaning swab.
+
+160. **Stop from every tab.** Start a cycle (hold Start on Home). Visit Heat, Lights, 1v1, Settings and a pushed screen (Care, Stats).
+     → A strip with the phase, temperature, time left and **Stop** sits above the tab bar on every tab and shrinks away when the cycle ends. Stop on the strip stops heat within ~2 s. *If not:* screenshot, note the tab.
+161. **Errors and toasts everywhere.** Start a cycle, then turn the Proxy off with its button or walk out of range. On Lights, then on Settings, watch for the toast or banner.
+     → The emergency-stop / refusal message shows above the tab bar or at the top on whichever tab you are on, and the banner has a working Dismiss. *If not:* which tab.
+162. **Touch feedback.** Haptics on Subtle: tap Stop, Boost, a Quick preset chip, a card link (Profiles, Today), a theme tile. Then set Haptics to Off.
+     → Each tap ticks at touch-down (Stop firmer). Off is silent everywhere, including these. *If not:* which control.
+163. **Home honesty.** Start a cycle: the preset chips grey out with "Stop the cycle to switch presets." Turn Demo off with no device: chips grey out with "Connect your device…".
+     → No chip looks live but does nothing. The dial's up/down VoiceOver adjust only appears in Demo; "Edit <profile>" under the dial opens the editor on a real device.
+164. **Spacing sweep.** Home, Heat, Lights, 1v1, Settings, Care, Stats in your favourite theme.
+     → Headers, section labels and cards share one left edge; gaps feel even; nothing clipped. Send a screenshot of anything that looks off (screen + what).
+165. **1v1 live round.** Start a Bot match. In the live round, with Dynamic Type at AX3 if you can.
+     → The round scrolls; the controls are pinned at the bottom; Start is hold-to-start; Stop is one tap; End round and Quit are away from Stop. Quit asks first and says the device may still be heating and a stake is forfeited. Countdown "Back" returns to the pre-round card.
+166. **Wager on Ready.** House → pick a stake, then tap the main Ready button without placing it.
+     → Terpy asks to place the wager, start without one, or cancel. Double-or-nothing and scratch failures show a note, not silence.
+167. **Preheat confirmation.** Use the Preheat Shortcut or control.
+     → The card shows why Start is blocked (cooldown, hot chamber, low battery) before you tap, Cancel is large, VoiceOver treats it as modal, and confirming switches to Heat. Heat starts only after your tap on Start heat.
+168. **Settings guards.** While a cycle runs, open Settings.
+     → Sleep, Power off, Restore, Show onboarding again and Claim a device are disabled with a reason. Forget this device and Show onboarding again ask first.
+169. **Slot write sheet.** Write a profile to a slot.
+     → The close button is disabled while it writes; the write button stays at the bottom; the sheet opens tall. A failed write still offers "Restore previous values".
+170. **Results beside the control.** Data & privacy (Back up now), Collection (use an item), App icon, Lights (apply a look), Care (log a clean, remove a part, Undo).
+     → The result note appears next to the control you tapped, with "Working…" on the button while it waits. Undo restores the removed part or log entry.
+171. **Empty and offline states have buttons.** Disconnect (or Demo off): Heat, Stats, Presets, the 1v1 lobby, Quests.
+     → Each says what is wrong and offers Connect, Try Demo or Retry.
+172. **Onboarding exit.** Settings → Claim a device, then Cancel. On the scan step with Bluetooth off.
+     → Cancel returns to the app and keeps your claimed device. The scan error has Retry and Open Settings; Demo is the quiet button.
+173. **Tab re-tap.** Open a pushed screen (Profiles), tap its tab again.
+     → It returns to the tab's root. Home no longer has a duplicate profile chip.
+174. **Live Activity and widgets.** Start a cycle and lock the phone.
+     → Stop is the big control, Boost smaller, both readable; temperature follows your °F/°C setting; a widget that has not updated for 2 minutes says "Last seen …" instead of "Heating". Demo is marked on all widget sizes.
+175. **Accessibility (R1).** VoiceOver on Home, the strip, the score reveal and a Care screen; Dynamic Type AX3–AX5 on Heat, Care and Settings.
+     → The strip reads "Heat cycle, <phase>, <temperature>, seconds left" with a Stop button. Steppers are 44 pt and adjustable. Segmented controls announce their group. Sheets scroll. Nothing clipped.
+176. **Score reveal text.** Finish a 1v1 round with VoiceOver on.
+     → Both sides' component values are spoken; the rank-up announcement plays once.
+
 ## Wrap-up (optional, destructive, do last)
 
 103. **Reset app data.** Data & privacy → Reset → type RESET.
@@ -386,4 +425,5 @@ Run these in **Demo mode** first (everything works without the device), then the
 | 105–109 Ramp presets / calibration / sliders / start-flavor / dial rings | | |
 | 110–129 v1.0.1 stability (draw, reconnect, stop, care, backup, haptics) | | |
 | 130–150 v1.4 themes, moments, progression, House | | |
+| 160–176 v2 R1 flow, feel, UI fixes | | |
 | Failed step numbers | | |
