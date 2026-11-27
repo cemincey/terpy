@@ -37,19 +37,17 @@ struct RampPresetsSection: View {
                 ramps.arm(preset, intensity: k)
             }
             if let a = armed, let preset = BuiltInRampPresets.preset(id: a.presetID) {
-                HStack {
+                AdaptiveRow {
                     TBadge("Armed: \(preset.name)", systemImage: "checkmark.seal.fill", tone: .accent)
-                    Spacer(minLength: 8)
+                    Spacer(minLength: Space.s)
                     TButton("Remove", systemImage: "xmark") { ramps.disarm() }
                         .disabled(locked)
                 }
             }
             if dev.phase.isRunning {
-                Text("Stop the cycle to change the ramp.")
-                    .font(theme.type.caption).foregroundStyle(p.textSecondary)
+                DisabledReason("Stop the cycle to change the ramp.")
             } else if !model.deviceAvailable {
-                Text("Connect your device (or turn on Demo mode) to arm a ramp.")
-                    .font(theme.type.caption).foregroundStyle(p.textSecondary)
+                DisabledReason("Connect your device (or turn on Demo mode) to arm a ramp. The Connect and Demo buttons are at the top of this page.")
             } else if !ramps.enabled {
                 Text("Ramps are off. Arming one turns “Run ramps on cycles” back on.")
                     .font(theme.type.caption).foregroundStyle(p.textSecondary)
@@ -91,7 +89,7 @@ private struct RampPresetRow: View {
                             style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .frame(width: 64, height: 34)
                     .padding(Space.xs)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.track.opacity(0.5)))
+                    .background(RoundedRectangle(cornerRadius: theme.shape.controlRadius, style: .continuous).fill(p.track.opacity(0.5)))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(preset.name)
@@ -115,7 +113,7 @@ private struct RampPresetRow: View {
             .themedSurface(.control, state: armed ? .selected : .raised)
             .opacity(isEnabled ? 1 : 0.55)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TTapStyle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Arms this ramp for the next cycle you start")
         .accessibilityAddTraits(armed ? .isSelected : [])
