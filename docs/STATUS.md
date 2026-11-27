@@ -11,7 +11,7 @@ _Updated 2026-11-27. Re-read this at the start of every session (with TERPY_MAST
 - Details: DECISIONS 2026-11-27 (R2), `docs/UPDATE_NOTES.md`.
 
 ### Verification record (R2)
-- `swiftc -parse` clean on all Swift files, `check-spacing.ps1` and `check-haptics.ps1` exit 0; TerpyKit untouched. CI IPA result: see the line below this one once recorded. Not rendered, not on hardware, no screenshot run (R1 had the one).
+- `swiftc -parse` clean on all Swift files, `check-spacing.ps1` and `check-haptics.ps1` exit 0; TerpyKit untouched. **CI IPA green on the first compile** (run 45954170827, `r2`, `macos-15-intel`, 6.8 MB, `com.terpy.app` 1.6.0 (6), iOS 26.0 min, widget extension embedded, unlock key present). Sideload `build-output/r2/Terpy-unsigned-ipa/Terpy-1.6.0-unsigned.ipa`. Not rendered, not on hardware, no screenshot run (R1 had the one).
 
 ### Next
 - Owner: sideload, run `ON_DEVICE_TESTS.md` Phase 14 (160–176) and Phase 15 (180–189). Merge `r2` once it looks right.
