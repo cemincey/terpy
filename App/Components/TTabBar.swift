@@ -31,10 +31,13 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
 struct TTabBar: View {
     @Environment(\.theme) private var theme
     @Binding var selection: AppTab
+    /// Called when the owner taps the tab they are already on (the shell pops that tab to its root).
+    var onReselect: ((AppTab) -> Void)?
     @Namespace private var ns
 
-    init(selection: Binding<AppTab>) {
+    init(selection: Binding<AppTab>, onReselect: ((AppTab) -> Void)? = nil) {
         self._selection = selection
+        self.onReselect = onReselect
     }
 
     var body: some View {
@@ -56,9 +59,9 @@ struct TTabBar: View {
         let p = theme.palette
         let selected = tab == selection
         return Button {
-            guard tab != selection else { return }
+            // The press style already ticks on touch-down. Re-tapping the active tab pops it to root.
+            guard tab != selection else { onReselect?(tab); return }
             withAnimation(theme.spring) { selection = tab }
-            Haptics.selection()
         } label: {
             VStack(spacing: Space.xs) {
                 Image(systemName: tab.symbol)
@@ -80,7 +83,7 @@ struct TTabBar: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TTapStyle())
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
         .accessibilityIdentifier("tab.\(tab.rawValue)")

@@ -6,9 +6,7 @@ struct HomeView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicType
-    @State var showProfiles = false
     @State var editProfile = false
-    @State var showLibrary = false
 
     var body: some View {
         let dev = model.device
@@ -16,7 +14,7 @@ struct HomeView: View {
         // it says nothing it can't do; "Edit <profile>" below opens the real, reviewed editor.
         let adjust: ((Double) -> Void)? = dev.canEditProfiles ? { dev.setActiveProfileTemp($0) } : nil
         TScreen(id: "home") {
-            StatusRail(showProfiles: $showProfiles)
+            StatusRail()
 
             TDial(
                 heaterF: model.deviceAvailable ? dev.heaterF : 0,
@@ -119,14 +117,9 @@ struct HomeView: View {
             HouseEntryLink(accessibilityID: "home.house")   // N5: one small House row under Today
         }
         .animation(theme.spring, value: dev.heat.recap)
-        .tSheet(isPresented: $showProfiles, title: "Profiles", scrolls: true) {
-            ProfilePicker(onPick: { showProfiles = false },
-                          onOpenLibrary: { showProfiles = false; showLibrary = true })
-        }
         .tSheet(isPresented: $editProfile, title: "Edit \(dev.activeProfile.name)", scrolls: true) {
             SlotQuickEditView { editProfile = false }
         }
-        .navigationDestination(isPresented: $showLibrary) { ProfilesView() }
         .slotReviewSheet(ProfilesHub.flow(for: model))
         .task { ProfilesHub.start(model) }
     }
@@ -169,9 +162,10 @@ struct HomeView: View {
                     Text("No device connected")
                         .font(theme.type.headline)
                         .foregroundStyle(theme.palette.textPrimary)
-                    Text("Claim your Puffco in Settings → Device, or try everything in Demo mode.")
+                    Text("Claim your Puffco from the Device card in Settings, or try everything in Demo mode.")
                         .font(theme.type.callout)
                         .foregroundStyle(theme.palette.textSecondary)
+                    TButton("Open Settings", systemImage: "gearshape", fullWidth: true) { model.selectedTab = .settings }
                     TButton("Turn on Demo mode", systemImage: "play.circle", kind: .primary, fullWidth: true) {
                         model.setDemoMode(true)
                     }
@@ -189,7 +183,6 @@ struct StatusRail: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicType
-    @Binding var showProfiles: Bool
 
     var body: some View {
         let p = theme.palette
@@ -217,37 +210,11 @@ struct StatusRail: View {
                         if model.demoMode { TBadge("Demo", systemImage: "play.circle.fill", tone: .accent) }
                     }
                 }
-                if !ax { Spacer(minLength: 8) }
+                if !ax { Spacer(minLength: Space.s) }
                 if model.deviceAvailable {
                     BatteryPill(level: dev.battery, charging: dev.isCharging)
                 }
             }
-            Button {
-                showProfiles = true
-            } label: {
-                HStack(spacing: Space.s) {
-                    Circle().fill(dev.activeProfile.color).frame(width: 12, height: 12)
-                        .overlay(Circle().stroke(p.stroke, lineWidth: 1))
-                    if !ax {
-                        Text("Profile")
-                            .font(theme.type.caption)
-                            .foregroundStyle(p.textSecondary)
-                    }
-                    Text(dev.activeProfile.name)
-                        .font(theme.type.callout.weight(.semibold))
-                        .foregroundStyle(p.textPrimary)
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(p.textSecondary)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, Space.m)
-                .frame(minHeight: 44)
-                .themedSurface(.control, stickerShadow: p.accent2)
-            }
-            .buttonStyle(TTapStyle())
-            .accessibilityLabel("Current profile \(dev.activeProfile.name). Double tap to switch.")
-            .accessibilityIdentifier("profileChip")
         }
     }
 }
@@ -347,67 +314,11 @@ struct TodayCard: View {
                     .foregroundStyle(p.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !ax { Spacer(minLength: 8) }
+            if !ax { Spacer(minLength: Space.s) }
             Text(value)
                 .font(theme.type.numeralsSmall)
                 .foregroundStyle(p.textPrimary)
                 .lineLimit(1)
-        }
-    }
-}
-
-struct ProfilePicker: View {
-    @Environment(\.theme) private var theme
-    @Environment(AppModel.self) private var model
-    var onPick: () -> Void
-    var onOpenLibrary: () -> Void = {}
-
-    var body: some View {
-        let dev = model.device
-        VStack(spacing: Space.m) {
-            ForEach(dev.profiles) { profile in
-                let selected = profile.id == dev.activeProfileID
-                Button {
-                    dev.selectProfile(profile.id)
-                    onPick()
-                } label: {
-                    HStack(spacing: Space.m) {
-                        Circle().fill(profile.color).frame(width: 18, height: 18)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: Space.xs) {
-                            Text(profile.name)
-                                .font(theme.type.headline)
-                                .foregroundStyle(theme.palette.textPrimary)
-                            if let bound = ProfilesHub.store(for: model).boundProfile(slot: profile.id), bound.isTerpyEnhanced {
-                                Label(bound.ramp != nil ? "Ramp runs with this slot" : "Terpy-enhanced", systemImage: "sparkles")
-                                    .font(theme.type.caption)
-                                    .foregroundStyle(theme.palette.accentText)
-                            }
-                        }
-                        Spacer()
-                        Text("\(profile.tempF)° · \(profile.seconds)s")
-                            .font(theme.type.numeralsSmall)
-                            .foregroundStyle(theme.palette.textSecondary)
-                        if selected {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.palette.accentText)
-                                .accessibilityHidden(true)   // conveyed by the .isSelected trait
-                        }
-                    }
-                    .padding(.horizontal, Space.l)
-                    .frame(minHeight: 52)
-                    .themedSurface(.control, state: selected ? .selected : .raised)
-                }
-                .buttonStyle(TTapStyle())
-                .disabled(dev.phase.isRunning || !model.deviceAvailable)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-            if dev.phase.isRunning {
-                Text("Stop the current cycle to switch profiles.")
-                    .font(theme.type.caption)
-                    .foregroundStyle(theme.palette.textSecondary)
-            }
-            TButton("Open profile library", systemImage: "books.vertical", fullWidth: true) { onOpenLibrary() }
-                .accessibilityIdentifier("openLibrary")
         }
     }
 }
