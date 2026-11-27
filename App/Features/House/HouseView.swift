@@ -16,7 +16,6 @@ struct HouseView: View {
     var body: some View {
         let economy = EconomyHub.store(for: model)
         TScreen(id: "house", title: "The House", subtitle: "Play money. No cash value.", showsNavBar: true) {
-            HouseRunningStop()
             if economy.houseEnabled {
                 HouseBalanceCard(economy: economy)
                 HouseEarnTodayCard(economy: economy)
@@ -73,9 +72,7 @@ private struct HouseBalanceCard: View {
                     .foregroundStyle(p.textSecondary)
             }
             if let err = economy.saveError {
-                Label(err, systemImage: "exclamationmark.triangle.fill")
-                    .font(theme.type.caption)
-                    .foregroundStyle(p.danger)
+                TNote(err, tone: .error)
             }
         }
         .accessibilityElement(children: .combine)
@@ -135,16 +132,16 @@ private struct HouseFreebiesSection: View {
                     statusBadge(economy.freePullsLeftToday > 0 || economy.freeCapsuleCredits > 0)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("house.freePull")
             NavigationLink { PrizeWheelView() } label: {
                 HouseRow(title: "Weekly wheel",
-                         subtitle: economy.wheelSpinAvailable ? "One free spin each week" : "Spun this week",
+                         subtitle: economy.wheelSpinAvailable ? "One free spin each week" : "Spun this week · back next week",
                          systemImage: "circle.dashed") {
                     statusBadge(economy.wheelSpinAvailable)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("house.wheel")
             if economy.freeScratchCredits > 0 {
                 NavigationLink { ScratchOffView() } label: {
@@ -152,13 +149,13 @@ private struct HouseFreebiesSection: View {
                              subtitle: "\(economy.freeScratchCredits) from completed Dailies",
                              systemImage: "square.grid.3x3.fill") { HouseChevron() }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TTapStyle())
             }
         }
     }
 
     private var pullStatus: String {
-        let daily = economy.freePullsLeftToday > 0 ? "Today's free pull is available" : "Today's free pull is used"
+        let daily = economy.freePullsLeftToday > 0 ? "Today's free pull is available" : "Today's free pull is used · back tomorrow"
         let credits = economy.freeCapsuleCredits
         guard credits > 0 else { return daily }
         return daily + " · \(credits) level-reward pull\(credits == 1 ? "" : "s")"
@@ -187,20 +184,20 @@ private struct HouseGamesSection: View {
                 HouseRow(title: "Capsule machine", subtitle: "\(c.capsule.price) Terps a pull · cosmetics",
                          systemImage: "capsule.lefthalf.filled") { HouseChevron() }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("house.capsule")
             NavigationLink { TerpSlotsView() } label: {
                 HouseRow(title: "Terp Slots",
                          subtitle: slotsSubtitle(c.slots.bets),
                          systemImage: "square.split.1x2.fill") { HouseChevron() }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("house.slots")
             NavigationLink { ScratchOffView() } label: {
                 HouseRow(title: "Scratch-offs", subtitle: "\(c.scratch.price) Terps a card · match three",
                          systemImage: "square.grid.3x3.fill") { HouseChevron() }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("house.scratch")
         }
     }
@@ -260,7 +257,7 @@ private struct HouseLedgerSection: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("house.ledger")
         }
     }
@@ -276,7 +273,6 @@ struct HouseLedgerView: View {
         let entries = economy.recentLedger(50)
         TScreen(id: "house.ledger", title: "Ledger", subtitle: "Last \(entries.count) entries · balance after each",
                 showsNavBar: true) {
-            HouseRunningStop()
             TCard {
                 ForEach(entries) { entry in
                     HouseLedgerRow(entry: entry)
@@ -327,15 +323,20 @@ struct HouseLedgerRow: View {
 
 private struct HouseOffCard: View {
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         TCard {
             Label("The House is off", systemImage: "dice")
                 .font(theme.type.headline)
                 .foregroundStyle(theme.palette.textPrimary)
-            Text("Turn it on in Settings → 1v1 → The House. XP, stickers and level cosmetics work either way.")
+            Text("XP, stickers and level cosmetics work either way. Turn the House back on here, or any time in Settings.")
                 .font(theme.type.callout)
                 .foregroundStyle(theme.palette.textSecondary)
+            TButton("Turn the House on", systemImage: "power", kind: .primary, fullWidth: true) {
+                EconomyHub.store(for: model).houseEnabled = true
+            }
+            .accessibilityIdentifier("house.turnOn")
         }
     }
 }

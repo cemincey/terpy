@@ -7,17 +7,27 @@ struct PresetsView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @State private var writePreset: Preset?
+    /// "Added" results, shown on the card that was tapped (not at the top of the page).
+    @State private var addedNotes: [Preset.ID: String] = [:]
 
     var body: some View {
         let store = ProfilesHub.store(for: model)
         TScreen(id: "presets", title: "Presets", subtitle: "Starting points, clamped to your device", showsNavBar: true) {
-            ProfileNoticeBanner(store: store)
+            if !model.deviceAvailable {
+                TCard {
+                    Label("No device connected", systemImage: "antenna.radiowaves.left.and.right.slash")
+                        .font(theme.type.headline)
+                        .foregroundStyle(theme.palette.textPrimary)
+                    OfflineActions(message: "You can add presets to your library now. Writing one to a slot needs a connected device.")
+                }
+            }
             ForEach(store.builtInPresets) { preset in card(preset, store: store, isUser: false) }
             if !store.userPresets.isEmpty {
                 TSectionLabel(text: "Your presets")
                 ForEach(store.userPresets) { preset in card(preset, store: store, isUser: true) }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { ProfileNoticeBanner(store: store) }
         .confirmationDialog("Write \(writePreset?.name ?? "") to which slot?",
                             isPresented: Binding(get: { writePreset != nil }, set: { if !$0 { writePreset = nil } }),
                             titleVisibility: .visible) {
@@ -40,8 +50,8 @@ struct PresetsView: View {
         let v = store.presetProfile(preset)
         let prof = v.profile
         return TCard {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: Space.xs) {
+            AdaptiveRow(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: theme.space.captionGap) {
                     Text(preset.name).font(theme.type.headline).foregroundStyle(p.textPrimary)
                     if let nick = preset.nickname {
                         Text("“\(nick)”").font(theme.type.caption).foregroundStyle(p.textSecondary)
@@ -54,7 +64,7 @@ struct PresetsView: View {
             Text(Self.valueLine(preset, prof, celsius: celsius))
                 .font(theme.type.numeralsSmall).foregroundStyle(p.textPrimary)
             if let r = prof.ramp {
-                HStack(spacing: Space.xs) {
+                AdaptiveRow(spacing: Space.xs) {
                     EnhancedBadge()
                     Text(ProfileFormat.rampSummary(r, celsius: celsius)).font(theme.type.caption).foregroundStyle(p.textSecondary)
                 }
@@ -66,12 +76,22 @@ struct PresetsView: View {
                 Text("\(a.field.rawValue.capitalized): \(a.requested) → \(a.applied) (\(reason(a.reason)))")
                     .font(theme.type.caption).foregroundStyle(p.warning)
             }
-            HStack(spacing: Space.m) {
-                TButton("Add to library", systemImage: "plus", fullWidth: true) { store.addFromPreset(preset) }
+            AdaptiveRow {
+                TButton("Add to library", systemImage: "plus", fullWidth: true) {
+                    if store.addFromPreset(preset) != nil {
+                        addedNotes[preset.id] = "Added “\(preset.name)” to your library."
+                    }
+                }
                 TButton("Write to slot…", systemImage: "square.and.arrow.down", kind: .primary, fullWidth: true) {
                     writePreset = preset
                 }
                 .disabled(!model.deviceAvailable)
+            }
+            if let note = addedNotes[preset.id] {
+                TNote(note, tone: .success) { addedNotes[preset.id] = nil }
+            }
+            if !model.deviceAvailable {
+                DisabledReason("Write to slot needs a connected device.")
             }
             if isUser {
                 TButton("Delete preset", systemImage: "trash", kind: .destructive, fullWidth: true) {

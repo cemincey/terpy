@@ -183,9 +183,11 @@ struct NoDrawReading: View {
     }
 }
 
-/// Component breakdown, you vs. opponent (weights from the scoring config).
+/// Component breakdown, you vs. opponent (weights from the scoring config). At accessibility text sizes
+/// the fixed number columns give way to one stacked block per component, so nothing shrinks or clips.
 struct BreakdownTable: View {
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicType
     var player: RipBreakdown
     var opponent: RipBreakdown?
     var opponentLabel: String
@@ -194,16 +196,18 @@ struct BreakdownTable: View {
     var body: some View {
         let p = theme.palette
         VStack(spacing: Space.s) {
-            HStack {
-                Text("Component").frame(maxWidth: .infinity, alignment: .leading)
-                Text("You").lineLimit(1).minimumScaleFactor(0.5).frame(width: 64, alignment: .trailing)
-                if opponent != nil {
-                    Text(opponentLabel).lineLimit(1).minimumScaleFactor(0.5).frame(width: 84, alignment: .trailing)
+            if !dynamicType.isAccessibilitySize {
+                HStack {
+                    Text("Component").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("You").lineLimit(1).minimumScaleFactor(0.5).frame(width: 64, alignment: .trailing)
+                    if opponent != nil {
+                        Text(opponentLabel).lineLimit(1).minimumScaleFactor(0.5).frame(width: 84, alignment: .trailing)
+                    }
                 }
+                .font(theme.type.caption.weight(.semibold))
+                .foregroundStyle(p.textSecondary)
+                .accessibilityHidden(true)   // each row speaks its own "you / opponent" values
             }
-            .font(theme.type.caption.weight(.semibold))
-            .foregroundStyle(p.textSecondary)
-            .accessibilityHidden(true)   // each row speaks its own "you / opponent" values
             row("Timing", player.timing, opponent?.timing, weights.timing)
             row("Smoothness", player.smoothness, opponent?.smoothness, weights.smoothness)
             row("Consistency", player.consistency, opponent?.consistency, weights.consistency)
@@ -223,25 +227,41 @@ struct BreakdownTable: View {
         let mineText: String = Self.fmt(mine) + (bold ? "" : suffix)
         let spoken: String = theirs.map { "\(name): you \(Self.fmt(mine)), \(opponentLabel) \(Self.fmt($0))" }
             ?? "\(name): you \(Self.fmt(mine))"
-        return HStack {
-            Text(name)
-                .font(bold ? theme.type.body.weight(.bold) : theme.type.callout)
-                .foregroundStyle(p.textPrimary)
+        let nameFont = bold ? theme.type.body.weight(.bold) : theme.type.callout
+        return Group {
+            if dynamicType.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(name).font(nameFont).foregroundStyle(p.textPrimary)
+                    Text("You \(mineText)")
+                        .font(theme.type.numeralsSmall).foregroundStyle(p.textPrimary)
+                    if let theirs {
+                        Text("\(opponentLabel) \(Self.fmt(theirs))")
+                            .font(theme.type.numeralsSmall).foregroundStyle(p.textSecondary)
+                    }
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            // Fixed columns: numerals shrink rather than clip at large Dynamic Type sizes.
-            Text(mineText)
-                .font(theme.type.numeralsSmall)
-                .foregroundStyle(p.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(width: 64, alignment: .trailing)
-            if let theirs {
-                Text(Self.fmt(theirs))
-                    .font(theme.type.numeralsSmall)
-                    .foregroundStyle(p.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .frame(width: 84, alignment: .trailing)
+            } else {
+                HStack {
+                    Text(name)
+                        .font(nameFont)
+                        .foregroundStyle(p.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // Fixed columns: numerals shrink rather than clip at large Dynamic Type sizes.
+                    Text(mineText)
+                        .font(theme.type.numeralsSmall)
+                        .foregroundStyle(p.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .frame(width: 64, alignment: .trailing)
+                    if let theirs {
+                        Text(Self.fmt(theirs))
+                            .font(theme.type.numeralsSmall)
+                            .foregroundStyle(p.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .frame(width: 84, alignment: .trailing)
+                    }
+                }
             }
         }
         .accessibilityElement(children: .ignore)
@@ -279,64 +299,16 @@ struct SprayBurst: View {
     }
 }
 
-/// Stop on the round and match results while the device cycle is still running (a scored
-/// window can close before the cycle does). Keeps Stop one tap away under every N3 moment
-/// (§12.1, v1.1 §7). Shows nothing while the device is idle.
-struct FaceoffRunningStop: View {
-    @Environment(\.theme) private var theme
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let dev = model.device
-        if dev.phase.isRunning {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat() }
-                    .accessibilityLabel("Stop heat")
-                    .accessibilityIdentifier("faceoff.result.stop")
-                Text("Your device is still heating.")
-                    .font(theme.type.caption)
-                    .foregroundStyle(theme.palette.textSecondary)
-            }
-        }
-    }
-}
-
-/// A full-width themed row that navigates or acts (≥ 54 pt).
+/// A full-width themed row that navigates or acts (>= 54 pt). Kept as a thin wrapper over the shared
+/// `ListRow` so existing call sites (1v1 lobby, Progression cards) keep compiling.
 struct FaceoffRow<Trailing: View>: View {
-    @Environment(\.theme) private var theme
     var title: String
     var subtitle: String?
     var systemImage: String?
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        let p = theme.palette
-        HStack(spacing: Space.m) {
-            if let systemImage {
-                Image(systemName: systemImage)
-                    .font(.title3.weight(theme.symbolWeight))
-                    .foregroundStyle(p.accentText)
-                    .frame(width: 28)
-            }
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text(title)
-                    .font(theme.type.body.weight(.semibold))
-                    .foregroundStyle(p.textPrimary)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(theme.type.caption)
-                        .foregroundStyle(p.textSecondary)
-                }
-            }
-            Spacer(minLength: 8)
-            trailing()
-        }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.m)
-        .frame(minHeight: 54)
-        .contentShape(Rectangle())
-        .themedSurface(.control)
-        .accessibilityElement(children: .combine)
+        ListRow(title: title, subtitle: subtitle, systemImage: systemImage, trailing: trailing)
     }
 }
 

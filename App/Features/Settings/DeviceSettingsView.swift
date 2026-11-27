@@ -14,6 +14,11 @@ struct DeviceSettingsView: View {
     @State private var nameDraft = ""
     @State private var confirm: Confirm?
     @State private var hasOriginals = false
+    /// Which card the last write belongs to, so its result shows next to the control that caused it.
+    @State private var resultSection: ResultSection?
+    @State private var readFailed = false
+
+    enum ResultSection { case lights, clock, name, odometer, pairing, power }
 
     enum Confirm: String, Identifiable {
         case sleep, powerOff, sweep, forgetPairings, restoreOriginals, resetTrip
@@ -33,7 +38,7 @@ struct DeviceSettingsView: View {
             case .sleep: "Any running cycle stops. Wake it with the device button."
             case .powerOff: "Any running cycle stops. Terpy disconnects until you turn it back on."
             case .sweep: "The device lights show its battery level. Nothing else changes."
-            case .forgetPairings: "Every phone paired with this Puffco is forgotten, including this one. Afterwards: iOS Settings → Bluetooth → forget the Puffco, then Settings → Device → Claim a device."
+            case .forgetPairings: "Every phone paired with this Puffco is forgotten, including this one. Afterwards: iOS Settings → Bluetooth → forget the Puffco, then tap Claim a device in Terpy's Settings."
             case .restoreOriginals: "Writes back the four slots exactly as Terpy first read them. Terpy saves a copy of the current slots first."
             case .resetTrip: "Sets the trip dabs and trip time to zero. Lifetime totals don't change."
             }
@@ -56,19 +61,35 @@ struct DeviceSettingsView: View {
         let dev = model.device
         let settings = M8Hub.settings(model)
         TScreen(id: "settings.device", title: "Device settings", subtitle: dev.deviceName, showsNavBar: true) {
-            if let message { SettingsNote(message, tone: .success) }
-            if let errorText { SettingsNote(errorText, tone: .danger) }
-
             capsCard(settings)
 
             if dev.settingsSession == nil {
                 TCard {
                     Text(dev.isDemo ? "The demo device is starting…" : "Connect your Puffco to change device settings.")
                         .font(theme.type.callout).foregroundStyle(p.textSecondary)
-                    if !dev.isDemo { SettingsValueRow("Status", dev.link.label) }
+                    if !dev.isDemo {
+                        SettingsValueRow("Status", dev.link.label)
+                        OfflineActions()
+                    } else {
+                        TButton("Restart Demo", systemImage: "arrow.clockwise", fullWidth: true) { dev.retry() }
+                    }
                 }
             } else if loading && readout == nil {
                 TCard { ProgressView("Reading the device…").tint(p.accentText) }
+            } else if readout == nil {
+                // The read finished without an answer: say so and offer the way forward, not a blank page.
+                TCard {
+                    Label("Couldn't read the device's settings", systemImage: "exclamationmark.triangle.fill")
+                        .font(theme.type.headline)
+                        .foregroundStyle(p.textPrimary)
+                    Text(readFailed ? "The device didn't answer. Keep it awake and close, then try again."
+                                    : "Nothing has been read yet.")
+                        .font(theme.type.callout)
+                        .foregroundStyle(p.textSecondary)
+                    TButton("Retry", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) { Task { await load() } }
+                        .accessibilityIdentifier("deviceSettings.retry")
+                    TButton("Reconnect", systemImage: "antenna.radiowaves.left.and.right", fullWidth: true) { dev.retry() }
+                }
             }
 
             if let r = readout, dev.settingsSession != nil {
@@ -90,17 +111,17 @@ struct DeviceSettingsView: View {
 
     private func capsCard(_ settings: SettingsStore) -> some View {
         let unit = model.units
-        return VStack(alignment: .leading, spacing: Space.m) {
+        return VStack(alignment: .leading, spacing: theme.space.rowGap) {
             TSectionLabel(text: "Heat safety")
             TCard {
                 TSlider("Warn above", value: Binding(get: { settings.warnAboveF },
                                                      set: { settings.setCaps(warn: $0, never: settings.neverExceedF) }),
                         in: SettingsStore.capRange, step: 5) { M8Format.temp($0, unit) }
-                SettingsNote("Boost is refused when it would pass this. Default 560 °F.")
+                SettingsNote("Boost is refused when it would pass this. Default \(M8Format.temp(560, unit)).")
                 TSlider("Never exceed", value: Binding(get: { settings.neverExceedF },
                                                        set: { settings.setCaps(warn: min(settings.warnAboveF, $0), never: $0) }),
                         in: SettingsStore.capRange, step: 5) { M8Format.temp($0, unit) }
-                SettingsNote("Terpy's own ceiling; it can't be set above the device-safety floor (590 °F).")
+                SettingsNote("Terpy's own ceiling; it can't be set above the device-safety floor (\(M8Format.temp(590, unit))).")
                 SettingsValueRow("Hold to start", "Always on")
                 SettingsNote("Heat starts only from a deliberate hold in Terpy or the device button. That isn't switchable.")
             }
@@ -116,14 +137,15 @@ struct DeviceSettingsView: View {
             TCard {
                 if let stealth = r.stealth {
                     TToggle("Stealth (LEDs off while heating)", isOn: Binding(get: { stealth }, set: { v in
-                        write { try await dev.setDeviceStealth(v) } done: { "Stealth \(v ? "on" : "off")." }
+                        write(.lights) { try await dev.setDeviceStealth(v) } done: { "Stealth \(v ? "on" : "off")." }
                     }))
                 }
                 if let limit = r.chargeLimitPercent {
                     Text("Charge limit").font(theme.type.body).foregroundStyle(p.textPrimary)
                     TSegmented(ChargeLimitSetting.allCases, selection: Binding(
                         get: { chargeOption(limit) },
-                        set: { v in write { try await dev.setChargeLimit(v) } done: { "Charge limit \(v.rawValue) %." } })) { "\($0.rawValue) %" }
+                        set: { v in write(.lights) { try await dev.setChargeLimit(v) } done: { "Charge limit \(v.rawValue) %." } }),
+                        groupLabel: "Charge limit") { "\($0.rawValue) %" }
                     if (try? ChargeLimitSetting(percent: limit)) == nil {
                         SettingsNote("The device is set to \(Int(limit)) %, which Terpy doesn't offer. Pick one to change it.")
                     }
@@ -133,8 +155,10 @@ struct DeviceSettingsView: View {
                     Text("Low-battery warning").font(theme.type.body).foregroundStyle(p.textPrimary)
                     TSegmented(LowBatteryWarningSetting.allCases, selection: Binding(
                         get: { (try? LowBatteryWarningSetting(percent: low)) ?? .fifteen },
-                        set: { v in write { try await dev.setLowBatteryWarning(v) } done: { "Low-battery warning at \(v.rawValue) %." } })) { "\($0.rawValue) %" }
+                        set: { v in write(.lights) { try await dev.setLowBatteryWarning(v) } done: { "Low-battery warning at \(v.rawValue) %." } }),
+                        groupLabel: "Low-battery warning") { "\($0.rawValue) %" }
                 }
+                resultNote(.lights)
             }
         }
 
@@ -144,8 +168,9 @@ struct DeviceSettingsView: View {
                 TToggle("Sync clock on connect", isOn: Binding(get: { settings.autoClockSync }, set: { settings.autoClockSync = $0 }))
                 SettingsValueRow("Device clock", abs(drift) < 60 ? "In sync (\(Int(drift)) s)" : "\(Int(abs(drift))) s \(drift < 0 ? "behind" : "ahead")")
                 TButton("Sync now", systemImage: "clock.arrow.circlepath", fullWidth: true) {
-                    write { _ = try await dev.syncClockIfNeeded(force: true) } done: { "Clock set to the phone's time." }
+                    write(.clock) { _ = try await dev.syncClockIfNeeded(force: true) } done: { "Clock set to the phone's time." }
                 }
+                resultNote(.clock)
                 SettingsNote("Syncs when the device is off by 60 s or more. The fault log uses this clock.")
             }
         }
@@ -159,13 +184,15 @@ struct DeviceSettingsView: View {
                     .font(theme.type.body)
                     .foregroundStyle(p.textPrimary)
                     .padding(Space.m)
+                    .frame(minHeight: 44)
                     .themedSurface(.control)
                 let clean = DeviceNameRule.sanitize(nameDraft)
                 SettingsNote("\(clean.utf8.count)/\(DeviceNameRule.maxBytes) bytes" + (DeviceNameRule.wouldChange(nameDraft) && !clean.isEmpty ? " · saved as \"\(clean)\"" : ""))
                 TButton("Save name to device", systemImage: "checkmark", kind: .primary, fullWidth: true) {
                     let draft = nameDraft
-                    write { let saved = try await dev.renameOnDevice(draft); nameDraft = saved } done: { "Name saved and verified." }
+                    write(.name) { let saved = try await dev.renameOnDevice(draft); nameDraft = saved } done: { "Name saved and verified." }
                 }
+                resultNote(.name)
             }
         }
 
@@ -180,6 +207,7 @@ struct DeviceSettingsView: View {
                     SettingsValueRow("Trip heat time", r.odometer.tripHeatSeconds.map { M8Format.duration(Double($0)) } ?? "—")
                     TButton("Reset trip counter", systemImage: "arrow.counterclockwise", fullWidth: true) { confirm = .resetTrip }
                 }
+                resultNote(.odometer)
             }
         }
 
@@ -191,7 +219,7 @@ struct DeviceSettingsView: View {
                 }
                 ForEach(Array(faults.enumerated()), id: \.offset) { _, f in
                     VStack(alignment: .leading, spacing: Space.xs) {
-                        HStack {
+                        AdaptiveRow {
                             Text(f.title).font(theme.type.body.weight(.semibold)).foregroundStyle(p.textPrimary)
                             Spacer()
                             if let sev = f.code?.severity { TBadge(sev.rawValue.capitalized, tone: tone(sev)) }
@@ -202,7 +230,7 @@ struct DeviceSettingsView: View {
                     }
                     .padding(.vertical, Space.xs)
                 }
-                SettingsNote("Fixes are Terpy's plain-English suggestions [UNCONFIRMED], not Puffco's wording. If a fault keeps coming back, contact Puffco support.")
+                SettingsNote("Fixes are Terpy's plain-English suggestions, not Puffco's wording. If a fault keeps coming back, contact Puffco support.")
             }
         }
 
@@ -212,20 +240,54 @@ struct DeviceSettingsView: View {
             SettingsNote("Read-only. Terpy never flashes firmware; updates go through the official Puffco app.")
         }
 
+        let running = dev.phase.isRunning
         TSectionLabel(text: "Pairing & recovery")
         TCard {
             if hasOriginals && !dev.isDemo {
                 TButton("Restore original profiles", systemImage: "clock.arrow.2.circlepath", fullWidth: true) { confirm = .restoreOriginals }
-                SettingsNote("Uses the backup Terpy made the first time it connected.")
+                    .disabled(running)
+                if running {
+                    DisabledReason("A heat cycle is running. Stop it first, then you can restore the original profiles.")
+                } else {
+                    SettingsNote("Uses the backup Terpy made the first time it connected.")
+                }
             }
             TButton("Forget all pairings", systemImage: "link.badge.plus", kind: .destructive, fullWidth: true) { confirm = .forgetPairings }
+            resultNote(.pairing)
         }
 
         TSectionLabel(text: "Power")
         TCard {
             TButton("Sleep", systemImage: "moon.zzz", fullWidth: true) { confirm = .sleep }
+                .disabled(running)
             TButton("Battery LED sweep", systemImage: "battery.75percent", fullWidth: true) { confirm = .sweep }
             TButton("Power off", systemImage: "power", kind: .destructive, fullWidth: true) { confirm = .powerOff }
+                .disabled(running)
+            if running {
+                DisabledReason("A heat cycle is running. Stop it first, then you can sleep or power off the device.")
+            }
+            resultNote(.power)
+        }
+    }
+
+    /// The result of the last write, shown inside the card whose control caused it.
+    @ViewBuilder
+    private func resultNote(_ section: ResultSection) -> some View {
+        if resultSection == section {
+            if let message {
+                TNote(message, tone: .success) { self.message = nil }
+            }
+            if let errorText {
+                TNote(errorText, tone: .error) { self.errorText = nil }
+            }
+        }
+    }
+
+    private func section(for c: Confirm) -> ResultSection {
+        switch c {
+        case .sleep, .powerOff, .sweep: .power
+        case .forgetPairings, .restoreOriginals: .pairing
+        case .resetTrip: .odometer
         }
     }
 
@@ -253,14 +315,19 @@ struct DeviceSettingsView: View {
         defer { loading = false }
         if let r = await dev.readDeviceSettings() {
             readout = r
+            readFailed = false
             M8Hub.settings(model).lastReadout = r
             if nameDraft.isEmpty { nameDraft = r.deviceName ?? "" }
+        } else {
+            readFailed = true
         }
     }
 
-    private func write(_ op: @escaping @MainActor () async throws -> Void, done: @escaping @MainActor () -> String) {
+    private func write(_ section: ResultSection, _ op: @escaping @MainActor () async throws -> Void,
+                       done: @escaping @MainActor () -> String) {
         message = nil
         errorText = nil
+        resultSection = section
         Task {
             do {
                 try await op()
@@ -277,6 +344,7 @@ struct DeviceSettingsView: View {
         let dev = model.device
         message = nil
         errorText = nil
+        resultSection = section(for: c)
         do {
             switch c {
             case .sleep: try await dev.sendPowerCommand(.sleep); message = "Sleep sent."

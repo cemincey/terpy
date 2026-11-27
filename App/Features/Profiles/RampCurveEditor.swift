@@ -22,7 +22,7 @@ struct RampCurveEditor: View {
         let p = theme.palette
         let celsius = model.units == .celsius
         VStack(alignment: .leading, spacing: Space.m) {
-            TSegmented(RampInterpolation.allCases, selection: $curve.interpolation) { $0.label.capitalized }
+            TSegmented(RampInterpolation.allCases, selection: $curve.interpolation, groupLabel: "Curve shape") { $0.label.capitalized }
 
             GeometryReader { geo in
                 let size = geo.size
@@ -55,7 +55,7 @@ struct RampCurveEditor: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Ramp curve")
 
-            HStack {
+            AdaptiveRow {
                 Text("\(ProfileFormat.temp(lowF, celsius: celsius)) – \(ProfileFormat.temp(highF, celsius: celsius)) · 0–\(Int(maxT)) s")
                     .font(theme.type.caption).foregroundStyle(p.textSecondary)
                 Spacer()
@@ -66,7 +66,7 @@ struct RampCurveEditor: View {
                 }
             }
 
-            HStack(spacing: Space.m) {
+            AdaptiveRow {
                 TButton("Add point", systemImage: "plus", fullWidth: true) { addAfterSelection() }
                     .disabled(curve.keyframes.count >= RampCurve.maxKeyframes)
                 TButton("Delete point", systemImage: "trash", kind: .destructive, fullWidth: true) {
@@ -76,7 +76,7 @@ struct RampCurveEditor: View {
             }
 
             VStack(alignment: .leading, spacing: Space.s) {
-                HStack {
+                AdaptiveRow {
                     Text("Device boosts").font(theme.type.callout.weight(.semibold)).foregroundStyle(p.textPrimary)
                     Spacer()
                     TButton("Add", systemImage: "plus", kind: .chip) {
@@ -85,18 +85,17 @@ struct RampCurveEditor: View {
                     .disabled(curve.boosts.count >= 4)
                 }
                 ForEach(Array(curve.boosts.enumerated()), id: \.offset) { i, b in
-                    HStack {
-                        Stepper("Boost at \(Int(b.atS)) s", value: Binding(
+                    HStack(spacing: Space.s) {
+                        TStepper("Boost at", value: Binding(
                             get: { curve.boosts[min(i, curve.boosts.count - 1)].atS },
                             set: { v in if i < curve.boosts.count { curve.boosts[i].atS = min(max(v.rounded(), 0), maxT) } }),
-                                in: 0...maxT, step: 1)
-                            .font(theme.type.callout)
+                                 in: 0...maxT, step: 1) { "\(Int($0)) s" }
                         Button { if i < curve.boosts.count { curve.boosts.remove(at: i) } } label: {
                             Image(systemName: "minus.circle.fill").foregroundStyle(p.danger)
                                 .frame(minWidth: 44, minHeight: 44)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TTapStyle())
                         .accessibilityLabel("Remove boost")
                     }
                 }
@@ -152,7 +151,8 @@ struct RampCurveEditor: View {
             .onTapGesture { selected = (isSelected ? nil : i) }
             .modifier(KeyframeAccessibility(label: keyframeLabel(i, k, celsius: celsius), isSelected: isSelected,
                                             toggle: { selected = (selected == i ? nil : i) },
-                                            step: { up in nudge(i, up: up) }))
+                                            step: { up in nudge(i, up: up) },
+                                            shiftTime: { later in nudgeTime(i, later: later) }))
     }
 
     private func keyframeLabel(_ i: Int, _ k: RampKeyframe, celsius: Bool) -> String {
@@ -166,6 +166,17 @@ struct RampCurveEditor: View {
         let delta = up ? RampCurve.snapTempF : -RampCurve.snapTempF
         kf.tempF = clampF(kf.tempF + delta)
         curve.keyframes[i] = kf
+    }
+
+    /// VoiceOver: move a point earlier or later by one snap step (1 s), so a curve can be authored without
+    /// dragging. Temperature stays on the adjustable swipe.
+    private func nudgeTime(_ i: Int, later: Bool) {
+        guard curve.keyframes.indices.contains(i) else { return }
+        var kf = curve.keyframes[i]
+        kf.timeS = snapT(kf.timeS + (later ? RampCurve.snapTimeS : -RampCurve.snapTimeS))
+        guard kf != curve.keyframes[i] else { return }
+        curve.keyframes[i] = kf
+        Haptics.selection()
     }
 
     private func curvePath(in size: CGSize) -> Path {
@@ -234,6 +245,7 @@ private struct KeyframeAccessibility: ViewModifier {
     let isSelected: Bool
     let toggle: () -> Void
     let step: (Bool) -> Void
+    let shiftTime: (Bool) -> Void
 
     func body(content: Content) -> some View {
         let traits: AccessibilityTraits = isSelected ? .isSelected : []
@@ -241,8 +253,10 @@ private struct KeyframeAccessibility: ViewModifier {
             .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityAddTraits(traits)
-            .accessibilityHint("Swipe up or down to change its temperature. Double tap to select it for deleting.")
+            .accessibilityHint("Swipe up or down to change its temperature. Use the actions rotor to move it earlier or later. Double tap to select it for deleting.")
             .accessibilityAction { toggle() }
+            .accessibilityAction(named: "One second later") { shiftTime(true) }
+            .accessibilityAction(named: "One second earlier") { shiftTime(false) }
             .accessibilityAdjustableAction { dir in
                 switch dir {
                 case .increment: step(true)

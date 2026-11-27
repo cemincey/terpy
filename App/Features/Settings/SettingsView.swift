@@ -8,6 +8,8 @@ struct SettingsView: View {
     @State private var confirmRampReset = false
     @State private var rampResetDone = false
     @State private var matchIcon = AlternateIcons.shared.matchIconToTheme
+    @State private var confirmForget = false
+    @State private var confirmOnboarding = false
 
     var body: some View {
         let p = theme.palette
@@ -29,7 +31,8 @@ struct SettingsView: View {
                     .foregroundStyle(p.textPrimary)
                 if model.themeID.supportsLight {
                     TSegmented(AppearanceMode.allCases,
-                               selection: Binding(get: { model.appearance }, set: { model.setAppearance($0) })) { $0.label }
+                               selection: Binding(get: { model.appearance }, set: { model.setAppearance($0) }),
+                               groupLabel: "Appearance") { $0.label }
                 } else {
                     Text("\(model.themeID.displayName) is dark-only; your light/system choice returns when you switch themes.")
                         .font(theme.type.caption)
@@ -47,9 +50,7 @@ struct SettingsView: View {
                 SettingsLinkRow(title: "Collection", detail: "Accents, dial skins, win effects, looks",
                                 systemImage: "square.grid.2x2", accessibilityID: "settings.collection") { CollectionView() }
                 if let err = AlternateIcons.shared.lastError {
-                    Text(err)
-                        .font(theme.type.caption)
-                        .foregroundStyle(p.danger)
+                    TNote(err, tone: .error)
                 }
             }
             .onChange(of: model.themeID) { _, newID in
@@ -63,12 +64,14 @@ struct SettingsView: View {
                     .font(theme.type.body)
                     .foregroundStyle(p.textPrimary)
                 TSegmented(TempUnit.allCases,
-                           selection: Binding(get: { model.units }, set: { model.setUnits($0) })) { $0.label }
+                           selection: Binding(get: { model.units }, set: { model.setUnits($0) }),
+                           groupLabel: "Temperature unit") { $0.label }
                 Text("Haptics")
                     .font(theme.type.body)
                     .foregroundStyle(p.textPrimary)
                 TSegmented(HapticsLevel.allCases,
-                           selection: Binding(get: { model.haptics }, set: { model.setHaptics($0) })) { $0.label }
+                           selection: Binding(get: { model.haptics }, set: { model.setHaptics($0) }),
+                           groupLabel: "Haptics") { $0.label }
                 TToggle("Sound effects", isOn: Binding(get: { model.soundEffects },
                                                        set: { model.setSoundEffects($0) }),
                         accessibilityID: "toggle.sound")
@@ -146,11 +149,25 @@ struct SettingsView: View {
                 row("Version", Self.version)
                 SettingsLinkRow(title: "About Terpy", detail: "Signing, licenses, disclaimers", systemImage: "info.circle",
                                 accessibilityID: "settings.about") { AboutView() }
-                TButton("Show onboarding again", systemImage: "arrow.counterclockwise") {
-                    model.restartOnboarding()
-                }
+                onboardingAgain
             }
         }
+    }
+
+    /// Re-entering onboarding replaces the whole app with the welcome flow, so it asks first and waits
+    /// for any running cycle to end (the cycle strip's Stop would be gone with the tab bar).
+    @ViewBuilder private var onboardingAgain: some View {
+        let running = model.device.phase.isRunning
+        TButton("Show onboarding again", systemImage: "arrow.counterclockwise") { confirmOnboarding = true }
+            .disabled(running)
+            .accessibilityIdentifier("settings.showOnboarding")
+            .confirmationDialog("Show onboarding again?", isPresented: $confirmOnboarding, titleVisibility: .visible) {
+                Button("Show onboarding") { OnboardingEntry.restart(model) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Takes you back through the welcome steps. Nothing is deleted.")
+            }
+        if running { DisabledReason("A heat cycle is running. Stop it first, then you can restart onboarding.") }
     }
 
     @ViewBuilder private var deviceCard: some View {
@@ -175,21 +192,32 @@ struct SettingsView: View {
                     TButton("Reconnect", systemImage: "arrow.clockwise", fullWidth: true) { dev.retry() }
                 }
                 TButton("Forget this device", systemImage: "trash", kind: .destructive, fullWidth: true) {
-                    if model.demoMode { model.connections.forget(claimed.id) } else { dev.forgetDevice() }
+                    confirmForget = true
+                }
+                .accessibilityIdentifier("settings.forgetDevice")
+                .confirmationDialog("Forget \(claimed.nickname)?", isPresented: $confirmForget, titleVisibility: .visible) {
+                    Button("Forget device", role: .destructive) {
+                        if model.demoMode { model.connections.forget(claimed.id) } else { dev.forgetDevice() }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Terpy disconnects from it and stops controlling it until you claim a device again.\(dev.phase.isRunning ? " Your device is heating right now: Stop it first, because forgetting does not stop a running cycle." : "")")
                 }
             } else {
                 Text("No device claimed yet. Claim your Puffco to control it; Terpy never connects to anything else.")
                     .font(theme.type.callout)
                     .foregroundStyle(p.textSecondary)
                 TButton("Claim a device", systemImage: "dot.radiowaves.left.and.right", kind: .primary, fullWidth: true) {
-                    model.startClaiming()
+                    OnboardingEntry.claim(model)
                 }
+                .disabled(dev.phase.isRunning)
+                if dev.phase.isRunning { DisabledReason("A heat cycle is running. Stop it first, then you can claim a device.") }
             }
         }
     }
 
     private func row(_ title: String, _ value: String) -> some View {
-        HStack {
+        AdaptiveRow {
             Text(title).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
             Spacer()
             Text(value).font(theme.type.numeralsSmall).foregroundStyle(theme.palette.textSecondary)

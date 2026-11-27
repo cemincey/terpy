@@ -15,16 +15,34 @@ struct ProfileEditorView: View {
     @State private var clampNotes: [String] = []
     @State private var errorText: String?
     @State private var pickSlot = false
+    /// What was last saved (or loaded): "unsaved changes" means the form differs from this.
+    @State private var saved: Profile
+    @State private var savedTags: String
+    @State private var savedHasRamp: Bool
+    @State private var savedRamp: RampCurve
+    @State private var savedWithClamps = false
+    @State private var confirmDiscard = false
     private let isNew: Bool
 
     init(profile: Profile, isNew: Bool) {
+        let tags = profile.tags.filter { !$0.hasPrefix("preset:") }.joined(separator: ", ")
+        let startRamp = profile.ramp ?? RampCurve(interpolation: .linear,
+                                                  keyframes: [RampKeyframe(0, profile.tempF - 15),
+                                                              RampKeyframe(max(profile.timeS, 15), profile.tempF + 15)])
         _draft = State(initialValue: profile)
-        _tagsText = State(initialValue: profile.tags.filter { !$0.hasPrefix("preset:") }.joined(separator: ", "))
+        _tagsText = State(initialValue: tags)
         _hasRamp = State(initialValue: profile.ramp != nil)
-        _ramp = State(initialValue: profile.ramp ?? RampCurve(interpolation: .linear,
-                                                             keyframes: [RampKeyframe(0, profile.tempF - 15),
-                                                                         RampKeyframe(max(profile.timeS, 15), profile.tempF + 15)]))
+        _ramp = State(initialValue: startRamp)
+        _saved = State(initialValue: profile)
+        _savedTags = State(initialValue: tags)
+        _savedHasRamp = State(initialValue: profile.ramp != nil)
+        _savedRamp = State(initialValue: startRamp)
         self.isNew = isNew
+    }
+
+    /// True when the form differs from what was last saved. Closing then asks first.
+    private var dirty: Bool {
+        draft != saved || tagsText != savedTags || hasRamp != savedHasRamp || (hasRamp && ramp != savedRamp)
     }
 
     var body: some View {
@@ -44,7 +62,7 @@ struct ProfileEditorView: View {
                     .frame(minHeight: 44)
                     .themedSurface(.control)
                     .accessibilityIdentifier("profileName")
-                HStack {
+                AdaptiveRow {
                     Text(bytes > limits.nameWriteMaxBytes ? "The device keeps the first \(limits.nameWriteMaxBytes) bytes." : "Shown on the device.")
                         .font(theme.type.caption)
                         .foregroundStyle(bytes > limits.nameWriteMaxBytes ? p.warning : p.textSecondary)
@@ -55,6 +73,12 @@ struct ProfileEditorView: View {
                         .accessibilityLabel("\(bytes) of \(limits.nameWriteMaxBytes) bytes")
                 }
                 TToggle("Favorite", isOn: $draft.favorite)
+            }
+            .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Discard changes", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            } message: {
+                Text("This profile has changes that aren't saved.")
             }
 
             TCard {
@@ -72,7 +96,7 @@ struct ProfileEditorView: View {
             }
 
             TCard {
-                HStack {
+                AdaptiveRow {
                     Text("Temperature ramp").font(theme.type.headline).foregroundStyle(p.textPrimary)
                     Spacer()
                     if hasRamp { EnhancedBadge() }
@@ -95,29 +119,54 @@ struct ProfileEditorView: View {
                 TextField("Notes", text: $draft.notes, axis: .vertical)
                     .lineLimit(2...5)
                     .padding(Space.m)
+                    .frame(minHeight: 44)
                     .themedSurface(.control)
                 if let preset = draft.lightingPresetId {
                     Text("Lighting: \(preset) (applied while connected)").font(theme.type.caption).foregroundStyle(p.textSecondary)
                 }
             }
 
+            // Results sit directly above the Save button that produced them.
             if let errorText {
-                Label(errorText, systemImage: "exclamationmark.triangle.fill").font(theme.type.callout).foregroundStyle(p.danger)
+                TNote(errorText, tone: .error) { self.errorText = nil }
             }
-            ForEach(clampNotes, id: \.self) { n in
-                Text(n).font(theme.type.caption).foregroundStyle(p.warning)
+            if showsClampResult {
+                TNote("Saved. Some values were adjusted to fit your device: " + clampNotes.joined(separator: "; ") + ".",
+                      tone: .warning)
             }
 
-            TButton(isNew ? "Add to library" : "Save", systemImage: "checkmark", kind: .primary, fullWidth: true) {
-                if save(store) { dismiss() }
+            TButton(showsClampResult ? "Done" : (isNew ? "Add to library" : "Save"),
+                    systemImage: "checkmark", kind: .primary, fullWidth: true) {
+                if showsClampResult {
+                    dismiss()
+                } else if save(store) {
+                    // Show what the device-fit changed before leaving; a clean save closes straight away.
+                    if clampNotes.isEmpty { dismiss() } else { savedWithClamps = true }
+                }
             }
             if !isNew {
                 TButton("Save and write to a slot…", systemImage: "square.and.arrow.down", fullWidth: true) {
                     if save(store) { pickSlot = true }
                 }
                 .disabled(!model.deviceAvailable)
+                if !model.deviceAvailable {
+                    DisabledReason("Writing to a slot needs a connected device. Save works without one.")
+                }
             }
         }
+        // Unsaved changes: the system back button (and its swipe) gives way to one that asks first.
+        .navigationBarBackButtonHidden(dirty)
+        .toolbar {
+            if dirty {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { confirmDiscard = true } label: {
+                        Label("Back", systemImage: "chevron.left")
+                    }
+                    .accessibilityIdentifier("profileEditor.back")
+                }
+            }
+        }
+
         .confirmationDialog("Write to which slot?", isPresented: $pickSlot, titleVisibility: .visible) {
             ForEach(0..<limits.slotCount, id: \.self) { slot in
                 Button(ProfileFormat.slotChoice(slot, device: model.device)) {
@@ -127,6 +176,9 @@ struct ProfileEditorView: View {
             }
         }
     }
+
+    /// The "values were adjusted" result stays up until the owner edits again or taps Done.
+    private var showsClampResult: Bool { savedWithClamps && !dirty && !clampNotes.isEmpty }
 
     private func save(_ store: ProfileStore) -> Bool {
         var p = draft
@@ -140,7 +192,12 @@ struct ProfileEditorView: View {
         }
         errorText = nil
         clampNotes = v.adjustments.map { "Clamped \($0.field.rawValue): \($0.requested) → \($0.applied)" }
-        if let saved = store.profile(id: p.id) { draft = saved }
+        if let stored = store.profile(id: p.id) { draft = stored }
+        // The form now matches what was saved, so closing needs no discard prompt.
+        saved = draft
+        savedTags = tagsText
+        savedHasRamp = hasRamp
+        savedRamp = ramp
         return true
     }
 }

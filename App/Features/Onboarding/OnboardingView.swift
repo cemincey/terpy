@@ -1,5 +1,24 @@
 import SwiftUI
 import TerpyKit
+import UIKit
+
+/// Set by the in-app doors into onboarding (Settings → Claim a device / Show onboarding again, the
+/// "Connect a Puffco" button) just before they open it, so the flow offers a way back out. A first launch
+/// never sets it. Cancelling changes nothing: the owner returns to the app as it was.
+@MainActor
+enum OnboardingEntry {
+    static var fromApp = false
+
+    static func claim(_ model: AppModel) {
+        fromApp = true
+        model.startClaiming()
+    }
+
+    static func restart(_ model: AppModel) {
+        fromApp = true
+        model.restartOnboarding()
+    }
+}
 
 /// Onboarding (§7.1): welcome → theme (live preview) → Bluetooth explainer (permission prompt) →
 /// scan → claim → connect + unlock → read device info → name it (first-connect backup runs here).
@@ -23,6 +42,14 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background { ThemedBackdrop(animated: !model.screenshotMode).ignoresSafeArea() }
+        .onDisappear { OnboardingEntry.fromApp = false }
+    }
+
+    /// Cancel from an in-app door: stop scanning and return to the app unchanged.
+    private func cancel() {
+        OnboardingEntry.fromApp = false
+        model.connections.stopScan()
+        model.finishOnboarding(demo: model.demoMode)
     }
 
     private var topBar: some View {
@@ -30,6 +57,8 @@ struct OnboardingView: View {
         let index = steps.firstIndex(of: model.onboardingStep) ?? 0
         return HStack {
             Button {
+                // Back from Connect cleans up exactly like "Back to scan": the claim is dropped.
+                if model.onboardingStep == .connect { model.device.forgetDevice() }
                 withAnimation(theme.spring) { model.onboardingStep = steps[max(index - 1, 0)] }
             } label: {
                 Image(systemName: "chevron.left")
@@ -37,7 +66,7 @@ struct OnboardingView: View {
                     .foregroundStyle(theme.palette.textPrimary)
                     .frame(width: 44, height: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .opacity(index == 0 ? 0 : 1)
             .disabled(index == 0)
             .accessibilityLabel("Back")
@@ -52,7 +81,17 @@ struct OnboardingView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Step \(index + 1) of \(steps.count)")
             Spacer()
-            Color.clear.frame(width: 44, height: 44)
+            if OnboardingEntry.fromApp {
+                Button("Cancel") { cancel() }
+                    .font(theme.type.callout.weight(.semibold))
+                    .foregroundStyle(theme.palette.accentText)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .buttonStyle(TTapStyle())
+                    .accessibilityHint("Leaves onboarding and goes back to the app. Nothing changes.")
+                    .accessibilityIdentifier("onboarding.cancel")
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+            }
         }
         .padding(.horizontal, Space.m)
     }
@@ -60,6 +99,7 @@ struct OnboardingView: View {
 
 /// Shared layout for an onboarding step: content on top, actions pinned at the bottom.
 private struct StepLayout<Content: View, Actions: View>: View {
+    @Environment(\.theme) private var theme
     var id: String
     @ViewBuilder var content: () -> Content
     @ViewBuilder var actions: () -> Actions
@@ -68,13 +108,14 @@ private struct StepLayout<Content: View, Actions: View>: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l, content: content)
-                    .padding(.horizontal, Space.xl)
+                    .padding(.horizontal, theme.space.margin)
                     .padding(.top, Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             VStack(spacing: Space.m, content: actions)
-                .padding(.horizontal, Space.xl)
+                .padding(.horizontal, theme.space.margin)
                 .padding(.top, Space.m)
                 .padding(.bottom, Space.m)
         }
@@ -240,6 +281,15 @@ private struct ScanStep: View {
                     Label(problem, systemImage: "exclamationmark.triangle.fill")
                         .font(theme.type.callout)
                         .foregroundStyle(p.textPrimary)
+                    AdaptiveRow(spacing: Space.s) {
+                        TButton("Try again", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) {
+                            model.connections.activate()
+                            model.connections.startScan()
+                        }
+                        .accessibilityIdentifier("onboarding.scanRetry")
+                        TButton("Open Settings", systemImage: "gearshape", fullWidth: true) { openSystemSettings() }
+                            .accessibilityHint("Opens iOS Settings for Terpy, where Bluetooth can be allowed.")
+                    }
                 }
             } else {
                 HStack(spacing: Space.m) {
@@ -258,7 +308,6 @@ private struct ScanStep: View {
             } else {
                 ForEach(bt.discovered) { found in
                     row(name: found.name, model: found.model, rssi: found.rssi, untested: !found.tested) {
-                        Haptics.tick(theme)
                         model.claimAndConnect(found)
                     }
                     .accessibilityHint("Claims this device and connects to it.")
@@ -270,7 +319,7 @@ private struct ScanStep: View {
                 }
             }
         } actions: {
-            TButton("Use Demo mode", systemImage: "play.circle", kind: .primary, fullWidth: true) {
+            TButton("Use Demo mode instead", systemImage: "play.circle", fullWidth: true) {
                 model.connections.stopScan()
                 model.finishOnboarding(demo: true)
             }
@@ -304,8 +353,12 @@ private struct ScanStep: View {
             .padding(Space.l)
             .themedSurface(.card, stickerShadow: p.accent2)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TTapStyle())
         .accessibilityElement(children: .combine)
+    }
+
+    private func openSystemSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 }
 
@@ -316,6 +369,7 @@ private struct ConnectStep: View {
     @Environment(AppModel.self) private var model
     @State private var name = ""
     @State private var showCalibration = false
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         let p = theme.palette
@@ -361,6 +415,8 @@ private struct ConnectStep: View {
                     .foregroundStyle(p.textPrimary)
                     .textInputAutocapitalization(.words)
                     .submitLabel(.done)
+                    .focused($nameFocused)
+                    .onSubmit { nameFocused = false }
                     .padding(.horizontal, Space.l)
                     .frame(minHeight: 52)
                     .themedSurface(.control)
@@ -375,6 +431,7 @@ private struct ConnectStep: View {
         } actions: {
             if dev.link.isConnected {
                 TButton("Finish", systemImage: "checkmark", kind: .primary, fullWidth: true) {
+                    nameFocused = false
                     dev.rename(name)
                     model.finishOnboarding(demo: false)
                 }
@@ -407,7 +464,7 @@ private struct ConnectStep: View {
     }
 
     private func fact(_ k: String, _ v: String) -> some View {
-        HStack {
+        AdaptiveRow {
             Text(k).font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
             Spacer()
             Text(v).font(theme.type.caption.weight(.semibold)).foregroundStyle(theme.palette.textPrimary)
