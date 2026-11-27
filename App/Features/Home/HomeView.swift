@@ -234,8 +234,8 @@ struct BatteryPill: View {
             : (level > 0.6 ? "battery.75percent" : (level > 0.3 ? "battery.50percent" : "battery.25percent"))
         HStack(spacing: Space.xs) {
             Image(systemName: symbol)
-                .font(.body.weight(theme.symbolWeight))
-                .foregroundStyle(level < 0.2 ? p.danger : p.textPrimary)
+                .font(theme.type.body.weight(theme.symbolWeight))
+                .foregroundStyle(level < 0.2 ? (theme.surface == .plate ? p.warning : p.danger) : p.textPrimary)
             Text("\(pct)%")
                 .font(theme.type.numeralsSmall)
                 .foregroundStyle(p.textPrimary)
@@ -280,7 +280,7 @@ struct TodayCard: View {
                     .foregroundStyle(p.textPrimary)
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.bold))
+                    .font(theme.type.caption.weight(.bold))
                     .foregroundStyle(p.textSecondary)
             }
             row(icon: "checkmark.circle", value: "\(dev.todayDabs)", label: "Counted sessions", ax: ax)
@@ -338,7 +338,7 @@ struct ProfilesEntryCard: View {
             HStack(spacing: 0) {
                 Text("Profiles").font(theme.type.headline).foregroundStyle(p.textPrimary)
                 Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(p.textSecondary)
+                Image(systemName: "chevron.right").font(theme.type.caption.weight(.bold)).foregroundStyle(p.textSecondary)
             }
             Text(Self.line(count: store.profiles.count))
                 .font(theme.type.callout)
@@ -363,7 +363,7 @@ struct CareDueRow: View {
         TCard(compact: true) {
             HStack(spacing: Space.m) {
                 Image(systemName: "sparkles")
-                    .font(.body.weight(.semibold))
+                    .font(theme.type.body.weight(.semibold))
                     .foregroundStyle(p.warning)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.xs) {
@@ -371,7 +371,7 @@ struct CareDueRow: View {
                     Text(text).font(theme.type.callout).foregroundStyle(p.textSecondary)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(p.textSecondary)
+                Image(systemName: "chevron.right").font(theme.type.caption.weight(.bold)).foregroundStyle(p.textSecondary)
                     .accessibilityHidden(true)
             }
         }

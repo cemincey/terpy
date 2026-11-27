@@ -13,7 +13,7 @@ struct FaceoffRosterSettingsView: View {
 
     var body: some View {
         let p = theme.palette
-        TScreen(id: "settings.faceoff.roster", title: "Roster", subtitle: "Names the bots go by", showsNavBar: true) {
+        TScreen(id: "settings.faceoff.roster", title: "Roster", subtitle: "Names the bots go by", showsNavBar: true, mode: .laboratory) {
             TCard {
                 TToggle("Bot photos", isOn: $photosOn, accessibilityID: "faceoff.botPhotos")
                 Text("Shows each bot's credited photo instead of its monogram. Credits: Settings → About.")

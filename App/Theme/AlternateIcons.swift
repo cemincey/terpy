@@ -12,6 +12,7 @@ final class AlternateIcons {
     enum Icon: String, CaseIterable, Sendable {
         case sage = "AppIcon-Sage"
         case grandaddyPurp = "AppIcon-GrandaddyPurp"
+        case alchemy = "AppIcon-Alchemy"
         // Cosmetic-catalog icons (§5.4).
         case kief = "AppIcon-Kief"
         case goldLeaf = "AppIcon-GoldLeaf"
@@ -22,6 +23,7 @@ final class AlternateIcons {
             switch self {
             case .sage: return "Sage"
             case .grandaddyPurp: return "Grandaddy Purp"
+            case .alchemy: return "Alchemy"
             case .kief: return "Kief"
             case .goldLeaf: return "Gold Leaf"
             case .resinDrop: return "Resin Drop"
@@ -33,6 +35,7 @@ final class AlternateIcons {
         var cosmeticValue: String? {
             switch self {
             case .sage, .grandaddyPurp: return nil
+            case .alchemy: return "alchemy"
             case .kief: return "kief"
             case .goldLeaf: return "gold-leaf"
             case .resinDrop: return "resin-drop"

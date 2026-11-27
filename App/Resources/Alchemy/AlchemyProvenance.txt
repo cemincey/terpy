@@ -1,0 +1,16 @@
+Alchemy art provenance
+
+Emblem XXI: Squaring the Circle
+Michael Maier, Atalanta fugiens. First issued 1617; most copies dated 1618.
+https://commons.wikimedia.org/wiki/File:Michael_Maier_Atalanta_Fugiens_Emblem_21.jpeg
+Public domain; no attribution required. Courtesy source credit retained.
+Dark engraved marks are mapped to a two-entry transparent ink mask using the inspected OPUS MAGNUM transmute.py Atkinson lines pipeline.
+The plate is decorative, never a status or safety indicator. Display only at integer scale.
+
+Terpy sigil and state glyphs
+Original vector geometry; no generated mystical imagery or third-party icon artwork.
+The sigil combines an outer vessel circle, a sulfur triangle and a central stem. Nothing rotates.
+
+Reproducibility
+AlchemyAssetManifest.json records source and output bytes, SHA-256 hashes, font PostScript names and processing settings.
+Only seven unmodified static font weights ship, each covered by its accompanying SIL OFL 1.1 text.

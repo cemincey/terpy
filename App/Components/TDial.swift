@@ -24,12 +24,18 @@ struct TDial: View {
 
     var body: some View {
         ZStack {
-            base
-            temperatureRing
-            cycleRing
-            center
-            if phase.isRunning && animated && !theme.reduceMotion {
-                ambientLayer
+            if theme.instrumentDial || theme.dialSkin == .instrument {
+                InstrumentDial(heater: heaterKnown ? shown(heaterF) : nil, target: shown(targetF),
+                               phase: phase.label, running: phase.isRunning,
+                               temperatureFraction: temperatureFraction, cycleFraction: cycleFraction,
+                               time: phase.isRunning ? timeString(timeRemaining) : "--:--",
+                               boosts: boostCount, celsius: useCelsius, diameter: diameter)
+            } else {
+                base
+                temperatureRing
+                cycleRing
+                center
+                if phase.isRunning && animated && !theme.reduceMotion { ambientLayer }
             }
         }
         .frame(width: diameter, height: diameter)

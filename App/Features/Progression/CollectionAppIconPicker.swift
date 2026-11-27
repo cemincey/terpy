@@ -17,7 +17,7 @@ struct CollectionAppIconPicker: View {
         let progression = ProgressionHub.store(for: model)
         let roster: PersonaRoster = FaceoffHub.store(for: model).roster
         let catalog: [Cosmetic] = progression.catalog.items(ofKind: .appIcon)
-        TScreen(id: "settings.appIcon", title: "App icon", subtitle: "Pick the icon on your home screen", showsNavBar: true) {
+        TScreen(id: "settings.appIcon", title: "App icon", subtitle: "Pick the icon on your home screen", showsNavBar: true, mode: .laboratory) {
             if !icons.isSupported {
                 TNote("Alternate icons aren't supported on this device, so the icon can't be changed here.", tone: .warning)
             }
@@ -103,7 +103,7 @@ struct CollectionAppIconPicker: View {
             : AnyLayout(HStackLayout(spacing: Space.m))
         return layout {
             Image(systemName: symbol)
-                .font(.title3.weight(theme.symbolWeight))
+                .font(theme.type.headline.weight(theme.symbolWeight))
                 .foregroundStyle(theme.palette.accentText)
                 .frame(width: 32)
                 .accessibilityHidden(true)

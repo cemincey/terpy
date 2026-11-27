@@ -80,7 +80,7 @@ struct FaceoffPreRoundView: View {
         let p = theme.palette
         let dev = model.device
         return TScreen(id: "faceoff.preround", title: "Round \(match.currentRound)",
-                subtitle: "\(match.config.mode.title) · \(match.maxRounds == 1 ? "one round" : "best of \(match.maxRounds)")") {
+                subtitle: "\(match.config.mode.title) · \(match.maxRounds == 1 ? "one round" : "best of \(match.maxRounds)")", mode: .laboratory) {
             scoreLine(match)
 
             TCard(sticker: true, stickerShadow: p.accent2) {
@@ -292,12 +292,12 @@ struct FaceoffCountdownView: View {
         VStack(spacing: Space.xl) {
             Spacer()
             Text("\(value)")
-                .font(theme.type.celebration)
-                .scaleEffect(theme.reduceMotion ? 1 : 2.4)
+                .font(theme.surface == .plate ? theme.type.numeralsHero : theme.type.celebration)
+                .scaleEffect(theme.featureMoves ? 2.4 : 1)
                 .foregroundStyle(p.accentText)
-                .contentTransition(.numericText(countsDown: true))
+                .contentTransition(theme.motion.stepped == nil && !theme.reduceMotion ? .numericText(countsDown: true) : .identity)
                 .id(value)
-                .transition(theme.reduceMotion ? AnyTransition.opacity : .scale.combined(with: .opacity))
+                .transition(theme.featureTransition(.scale.combined(with: .opacity)))
                 .accessibilityLabel("\(value)")
             Text("Get ready. You start the heat when it hits go.")
                 .font(theme.type.headline)
@@ -379,7 +379,7 @@ struct FaceoffLiveView: View {
                 if let persona = store.match?.persona {
                     PersonaEmblem(persona: persona, size: 40)
                 } else {
-                    Image(systemName: "figure.walk.motion").font(.title2).foregroundStyle(p.accentText)
+                    Image(systemName: "figure.walk.motion").font(theme.type.title).foregroundStyle(p.accentText)
                 }
                 Text(store.opponentName)
                     .font(theme.type.headline)
@@ -390,7 +390,7 @@ struct FaceoffLiveView: View {
                     .foregroundStyle(p.textSecondary)
             }
             if store.opponent?.bot != nil {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+                TimelineView(.animation(minimumInterval: theme.motion.stepped == nil ? 1.0 / 30 : 0.12)) { ctx in
                     let level = store.botLevel(at: ctx.date)
                     VStack(alignment: .leading, spacing: Space.s) {
                         RipMeter(level: level, warnAt: store.scoring.pullWarnThreshold, label: "\(store.opponentName)'s draw")
@@ -574,7 +574,7 @@ struct FaceoffRoundResultView: View {
             let revealing = store.revealPending
             TScreen(id: "faceoff.roundresult", title: revealing ? "Round \(rec.round)" : headline(rec),
                     subtitle: revealing ? "\(match.config.mode.title) vs \(store.opponentName)"
-                        : "Round \(rec.round) · You \(match.playerWins) – \(match.opponentWins) \(store.opponentName)") {
+                        : "Round \(rec.round) · You \(match.playerWins) – \(match.opponentWins) \(store.opponentName)", mode: .ritual) {
                 // N3: count-up, component bars, the bot's score, then the winner stamp (and the
                 // theme's round-sized celebration on a win). Tap to skip.
                 ScoreReveal(record: rec, weights: store.scoring.weights, opponentName: store.opponentName,
@@ -685,21 +685,21 @@ struct FaceoffMatchResultView: View {
         let p = theme.palette
         if let result = store.result, let match = store.match {
             TScreen(id: "faceoff.matchresult", title: title(result.outcome),
-                    subtitle: "\(match.config.mode.title) vs \(store.opponentName) · \(match.playerWins)–\(match.opponentWins)") {
+                    subtitle: "\(match.config.mode.title) vs \(store.opponentName) · \(match.playerWins)–\(match.opponentWins)", mode: .ritual) {
                 TCard(sticker: true, stickerShadow: p.accent2) {
                     Text("Terp Rating")
                         .font(theme.type.caption.weight(.semibold))
                         .foregroundStyle(p.textSecondary)
                     HStack(alignment: .firstTextBaseline) {
                         Text("\(Int(result.ratingAfter.rounded()))")
-                            .font(theme.type.celebration)
+                            .font(theme.surface == .plate ? theme.type.numeralsHero : theme.type.celebration)
                             .foregroundStyle(p.accentText)
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
                         Text(result.rated ? String(format: "%+.0f", result.delta) : "unrated")
                             .font(theme.type.numerals)
-                            .foregroundStyle(result.delta >= 0 ? p.success : p.danger)
+                            .foregroundStyle(theme.surface == .plate ? p.textPrimary : (result.delta >= 0 ? p.success : p.danger))
                     }
                     if result.rankAfter != result.rankBefore {
                         TBadge("\(result.rankBefore.displayName) → \(result.rankAfter.displayName)", systemImage: "rosette", tone: .accent)
@@ -784,7 +784,7 @@ struct FaceoffMatchResultView: View {
                             store.restoreProfile()
                         }
                         .disabled(store.presetBusy)
-                        if let e = store.presetError { Text(e).font(theme.type.caption).foregroundStyle(p.danger) }
+                        if let e = store.presetError { Label(e, systemImage: "exclamationmark.triangle.fill").font(theme.type.caption).foregroundStyle(p.danger) }
                     }
                 }
 
@@ -860,7 +860,7 @@ struct FaceoffMatchResultView: View {
                         .foregroundStyle(p.textPrimary)
                     Spacer(minLength: Space.xs)
                     Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.bold))
+                        .font(theme.type.caption.weight(.bold))
                         .foregroundStyle(p.textSecondary)
                         .accessibilityHidden(true)
                 }

@@ -39,10 +39,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app
-        MARKETING_VERSION: "1.6.0"
-        CURRENT_PROJECT_VERSION: "6"
+        MARKETING_VERSION: "1.7.0"
+        CURRENT_PROJECT_VERSION: "7"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon   # App/Resources/Assets.xcassets (Tagged "T", §8.4)
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Sage AppIcon-GrandaddyPurp AppIcon-Kief AppIcon-GoldLeaf AppIcon-ResinDrop AppIcon-LungsOfSteel"   # N2 §3.4 alternates
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Sage AppIcon-GrandaddyPurp AppIcon-Kief AppIcon-GoldLeaf AppIcon-ResinDrop AppIcon-LungsOfSteel AppIcon-Alchemy"   # N2 §3.4 alternates
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/Terpy-Info.plist   # UIBackgroundModes bluetooth-central + TerpyAccessKeyHex
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -58,11 +58,17 @@ targets:
     sources:
       - Extensions/TerpyWidgets
       - Extensions/Shared
+      - path: App/Resources/Fonts/IBMPlexMonoRegular.ttf
+        buildPhase: resources
+      - path: App/Resources/Fonts/IBMPlexMonoMedium.ttf
+        buildPhase: resources
+      - path: App/Resources/Fonts/OFL-ibmplexmono.txt
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app.widgets
-        MARKETING_VERSION: "1.6.0"     # keep equal to the app's
-        CURRENT_PROJECT_VERSION: "6"
+        MARKETING_VERSION: "1.7.0"     # keep equal to the app's
+        CURRENT_PROJECT_VERSION: "7"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/TerpyWidgets-Info.plist   # NSExtension point + TerpyAppGroupID
         INFOPLIST_KEY_CFBundleDisplayName: Terpy

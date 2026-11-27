@@ -28,7 +28,7 @@ struct RampEditorScreen: View {
 
     var body: some View {
         let p = theme.palette
-        TScreen(id: "rampEditor", title: "Edit ramp", subtitle: profile?.name, showsNavBar: true) {
+        TScreen(id: "rampEditor", title: "Edit ramp", subtitle: profile?.name, showsNavBar: true, mode: .laboratory) {
             if let profile {
                 TCard {
                     RampCurveEditor(curve: $curve, durationS: profile.timeS, limits: store.limits)

@@ -84,6 +84,7 @@ struct RewardsContent: View {
             if summary.dailyCompleted || summary.dailyReplay { dailyCard }
         }
         .accessibilityIdentifier("progression.rewards")
+        .environment(\.screenMode, .ritual)
     }
 
     // MARK: XP

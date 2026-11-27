@@ -37,7 +37,7 @@ struct CycleStrip: View {
                 .accessibilityLabel("Heat cycle")
                 .accessibilityValue(Self.spoken(dev, celsius: model.units == .celsius, available: model.deviceAvailable))
                 Spacer(minLength: 0)
-                TButton("Stop", systemImage: "stop.fill", kind: cooling ? .secondary : .destructive) { dev.stopHeat() }
+                TButton("Stop", systemImage: "stop.fill", kind: cooling && theme.plate == nil ? .secondary : .destructive) { dev.stopHeat() }
                     .accessibilityLabel("Stop heat")
                     .accessibilityIdentifier("strip.stop")
             }
@@ -55,8 +55,8 @@ struct CycleStrip: View {
             .padding(.horizontal, Space.m)   // same inset as the tab bar below it
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("cycleStrip")
-            .transition(theme.reduceMotion ? AnyTransition.opacity
-                                           : AnyTransition.move(edge: .bottom).combined(with: .opacity))
+            .transition(theme.plate != nil ? theme.revealTransition : (theme.reduceMotion ? AnyTransition.opacity
+                                           : AnyTransition.move(edge: .bottom).combined(with: .opacity)))
         }
     }
 
@@ -89,7 +89,7 @@ struct ActionErrorBanner: View {
             let p = theme.palette
             HStack(alignment: .top, spacing: Space.m) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(p.warning)
+                    .foregroundStyle(theme.plate == nil ? p.warning : p.danger)
                     .accessibilityHidden(true)
                 Text(err)
                     .font(theme.type.callout)
@@ -112,8 +112,8 @@ struct ActionErrorBanner: View {
             .padding(.horizontal, Space.m)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("actionError")
-            .transition(theme.reduceMotion ? AnyTransition.opacity
-                                           : AnyTransition.move(edge: .bottom).combined(with: .opacity))
+            .transition(theme.plate != nil ? theme.revealTransition : (theme.reduceMotion ? AnyTransition.opacity
+                                           : AnyTransition.move(edge: .bottom).combined(with: .opacity)))
         }
     }
 }

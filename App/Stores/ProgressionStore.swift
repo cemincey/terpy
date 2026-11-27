@@ -55,7 +55,18 @@ final class ProgressionStore {
         }
         real = loaded
         persistBlocked = blocked
-        if !blocked { real.repairEquipped() }
+        if !blocked {
+            // Starter items added by an update are free for existing archives too. No XP or cycle
+            // event is synthesized and no equipped item changes.
+            Self.mergeStarters(into: &real, catalog: catalog)
+            real.repairEquipped()
+        }
+    }
+
+    private static func mergeStarters(into archive: inout ProgressionArchive, catalog: CosmeticCatalog) {
+        for item in ProgressionArchive(catalog: catalog).owned where !archive.isOwned(item.id) {
+            archive.owned.append(item)
+        }
     }
 
     private static func loadCatalog() -> CosmeticCatalog {
@@ -171,6 +182,7 @@ final class ProgressionStore {
     /// A restore wrote this archive: it becomes the real state (saved), and the screens follow it.
     func replaceReal(with archive: ProgressionArchive) {
         var a = archive
+        Self.mergeStarters(into: &a, catalog: catalog)
         // Anything the capsule machine already handed out (kept in the wallet backup) must not be lost.
         let won = EconomyHub.existing?.realArchive.ownedCosmeticIDs ?? []
         if !won.isEmpty { a.grantCosmetics(Array(won), context: context) }
@@ -185,6 +197,8 @@ final class ProgressionStore {
         guard !model.screenshotMode else { return }
         if let data = RewardsFile.load(Self.fileName), let a = try? ProgressionArchive.decode(from: data) {
             real = a
+            Self.mergeStarters(into: &real, catalog: catalog)
+            real.repairEquipped()
             persistBlocked = false
         } else if RewardsFile.load(Self.fileName) == nil {
             real = ProgressionArchive(catalog: catalog)

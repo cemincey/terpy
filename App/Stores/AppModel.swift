@@ -75,6 +75,7 @@ final class AppModel {
 
     let screenshotMode: Bool
     /// Internal simulator harness only: use the plate engine without registering a new theme.
+    let contrastProbe: Bool
     let plateEnginePreview: Bool
     /// Bluetooth: scan, claimed devices, transports (App/BLE).
     let connections: ConnectionManager
@@ -102,6 +103,7 @@ final class AppModel {
         }
         let shots = arguments.contains("-screenshotMode")
         screenshotMode = shots
+        contrastProbe = shots && arguments.contains("-demo") && arg("screen") == "contrast"
         plateEnginePreview = shots && arguments.contains("-demo") && arguments.contains("-plate-engine-preview")
 
         themeID = ThemeID(rawValue: arg("theme") ?? (shots ? "" : defaults.string(forKey: Key.theme) ?? "")) ?? .glassware
@@ -184,11 +186,21 @@ final class AppModel {
 
     func setTheme(_ id: ThemeID) { themeID = id; save(id.rawValue, Key.theme) }
     func setThemeVariant(_ id: String?) {
+        if themeID == .alchemy, let id, ThemeCatalog.variants(themeID).contains(where: { $0.id == id }) {
+            setAppearance(id == "Albedo" ? .light : .dark)
+        }
         themeVariant = id
         if let id { save(id, Key.themeVariant) } else if !screenshotMode { defaults.removeObject(forKey: Key.themeVariant) }
     }
     func setCRT(_ on: Bool) { crtEnabled = on; save(on, Key.crt) }
-    func setAppearance(_ a: AppearanceMode) { appearance = a; save(a.rawValue, Key.appearance) }
+    func setAppearance(_ a: AppearanceMode) {
+        if a != .light, themeID == .alchemy, themeVariant == "Albedo" {
+            themeVariant = nil
+            if !screenshotMode { defaults.removeObject(forKey: Key.themeVariant) }
+        }
+        appearance = a
+        save(a.rawValue, Key.appearance)
+    }
     func setUnits(_ u: TempUnit) { units = u; save(u.rawValue, Key.units) }
     func setHaptics(_ h: HapticsLevel) { haptics = h; Haptics.level = screenshotMode ? .off : h; save(h.rawValue, Key.haptics) }
     func setSoundEffects(_ on: Bool) {

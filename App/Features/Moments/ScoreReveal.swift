@@ -59,6 +59,7 @@ struct ScoreReveal: View {
         .accessibilityHint(done ? "" : "Double tap to skip")
         .accessibilityAddTraits(done ? [] : .isButton)
         .accessibilityIdentifier("faceoff.scoreReveal")
+        .environment(\.screenMode, .ritual)
         .task { await run() }
     }
 
@@ -89,7 +90,7 @@ struct ScoreReveal: View {
 
     private func legendItem(_ text: String, fill: Color, height: CGFloat) -> some View {
         HStack(spacing: Space.xs) {
-            Capsule().fill(fill).frame(width: 20, height: height)
+            theme.featureCapsule.fill(fill).frame(width: 20, height: height)
             Text(text)
                 .font(theme.type.caption)
                 .foregroundStyle(theme.palette.textSecondary)
@@ -105,7 +106,7 @@ struct ScoreReveal: View {
                 .foregroundStyle(theme.palette.textSecondary)
                 .lineLimit(1)
             Text(BreakdownTable.fmt(value))
-                .font(theme.type.celebration)
+                .font(theme.surface == .plate ? theme.type.numeralsHero : theme.type.celebration)
                 .foregroundStyle(color)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -178,14 +179,14 @@ struct ScoreReveal: View {
         .foregroundStyle(win ? p.onAccent : p.textPrimary)
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
-        .background(Capsule().fill(win ? p.accent : p.surfaceRaised))
-        .overlay(Capsule().stroke(win ? Color.clear : p.stroke, lineWidth: 2))
-        .rotationEffect(.degrees(theme.decorated ? -4 : 0))
+        .background(theme.featureCapsule.fill(win ? p.accent : p.surfaceRaised))
+        .overlay(theme.featureCapsule.stroke(win ? Color.clear : p.stroke, lineWidth: 2))
+        .rotationEffect(.degrees(theme.decorated && theme.surface != .plate ? -4 : 0))
         .frame(maxWidth: .infinity)
     }
 
     private var stampTransition: AnyTransition {
-        theme.reduceMotion ? .opacity : .scale(scale: 1.6).combined(with: .opacity)
+        theme.featureTransition(.scale(scale: 1.6).combined(with: .opacity))
     }
 
     private var spoken: String {
@@ -211,7 +212,7 @@ struct ScoreReveal: View {
         let instant = !animate || theme.reduceMotion || MomentFeedback.skipAnimatedReveals
         if instant {
             if !animate { stamped = true }
-            if theme.reduceMotion { withAnimation(.easeIn(duration: 0.3)) { shown = true } } else { shown = true }
+            shown = true
             finish()
             return
         }
@@ -221,7 +222,14 @@ struct ScoreReveal: View {
         while !Task.isCancelled, !skipped {
             try? await Task.sleep(for: .milliseconds(33))
             if skipped || Task.isCancelled { break }
-            t = Swift.min(Date().timeIntervalSince(start), Self.total)
+            let elapsed = Swift.min(Date().timeIntervalSince(start), Self.total)
+            if let stepped = theme.motion.stepped {
+                // Count-ups advance in the same visible frames as the engine, never at 30 fps.
+                let frame = stepped.duration / Double(Swift.max(stepped.frames, 1))
+                t = frame > 0 ? (elapsed / frame).rounded(.down) * frame : elapsed
+            } else {
+                t = elapsed
+            }
             let barsDone = t >= Self.botEnd ? 6 : Swift.min(Int(t / Self.barSeconds), 5)
             if barsDone > ticked {
                 ticked = barsDone
@@ -249,7 +257,7 @@ struct ScoreReveal: View {
 
     private func stampMoment() {
         guard !stamped else { return }
-        withAnimation(theme.reduceMotion ? .easeIn(duration: 0.2) : theme.spring) { stamped = true }
+        withAnimation(theme.spring) { stamped = true }
         celebrate = true
         MomentFeedback.roundResult(record.winner)
     }

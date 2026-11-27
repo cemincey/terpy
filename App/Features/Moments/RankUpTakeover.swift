@@ -35,13 +35,15 @@ struct RankUpTakeover: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
             }
-            .opacity(arrived ? 1 : 0)
-            .offset(y: arrived || theme.reduceMotion ? 0 : 24)
+            .opacity(theme.motion.stepped != nil || arrived ? 1 : 0)
+        .modifier(DitherDissolveEffect(progress: theme.featureRevealProgress(arrived), cell: 4))
+            .offset(y: arrived || !theme.featureMoves ? 0 : 24)
         }
         .accessibilityElement(children: .contain)
+        .environment(\.screenMode, .ritual)
         .accessibilityAddTraits(.isModal)
         .onAppear {
-            withAnimation(theme.reduceMotion ? .easeIn(duration: 0.3) : theme.spring) { arrived = true }
+            withAnimation(theme.spring) { arrived = true }
             guard !feedbackPlayed else { return }
             feedbackPlayed = true
             MomentFeedback.rankUp()
@@ -53,7 +55,7 @@ struct RankUpTakeover: View {
     private func content(_ p: ThemePalette) -> some View {
         VStack(spacing: Space.xl) {
             Spacer(minLength: Space.xl)
-            Text("Rank up")
+            Text(theme.plate != nil ? "Rank up · transmutation" : "Rank up")
                 .font(theme.type.display)
                 .foregroundStyle(p.textPrimary)
                 .accessibilityAddTraits(.isHeader)
@@ -77,7 +79,7 @@ struct RankUpTakeover: View {
     @ViewBuilder private var ranks: some View {
         chip(from, current: false)
         Image(systemName: "arrow.right")
-            .font(.title2.weight(.bold))
+            .font(theme.type.title.weight(.bold))
             .foregroundStyle(theme.palette.textSecondary)
             .accessibilityHidden(true)
         chip(to, current: true)
@@ -86,7 +88,7 @@ struct RankUpTakeover: View {
     @ViewBuilder private var ranksVertical: some View {
         chip(from, current: false)
         Image(systemName: "arrow.down")
-            .font(.title2.weight(.bold))
+            .font(theme.type.title.weight(.bold))
             .foregroundStyle(theme.palette.textSecondary)
             .accessibilityHidden(true)
         chip(to, current: true)
@@ -96,7 +98,7 @@ struct RankUpTakeover: View {
         let p = theme.palette
         return VStack(spacing: Space.xs) {
             Image(systemName: current ? "rosette" : "circle.dashed")
-                .font(.title.weight(theme.symbolWeight))
+                .font(theme.type.title.weight(theme.symbolWeight))
                 .foregroundStyle(current ? p.accentText : p.textSecondary)
                 .accessibilityHidden(true)
             Text(rank.displayName)

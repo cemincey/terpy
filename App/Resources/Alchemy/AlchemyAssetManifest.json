@@ -1,0 +1,362 @@
+{
+  "schemaVersion": 1,
+  "offline": true,
+  "rawAssetBudgetBytes": 2000000,
+  "fontsSubset": false,
+  "assets": [
+    {
+      "file": "App/Resources/Fonts/CormorantGaramondLight.ttf",
+      "bytes": 289788,
+      "sha256": "63e313fb9c65b6b2e177222010bbea911bfc5c79bee0fb69f8246fcc4e08c93a",
+      "kind": "font",
+      "postScriptName": "CormorantGaramond-Light",
+      "modified": false
+    },
+    {
+      "file": "App/Resources/Fonts/CormorantGaramondRegular.ttf",
+      "bytes": 290236,
+      "sha256": "6d37a86241a25d63f8fe6018b4c083449886b7165c1acb15edd0f574f690ecf7",
+      "kind": "font",
+      "postScriptName": "CormorantGaramond-Regular",
+      "modified": false
+    },
+    {
+      "file": "App/Resources/Fonts/CormorantGaramondMedium.ttf",
+      "bytes": 290496,
+      "sha256": "1724047c8988ca5155bff667bc48fa52e97d57aabc6b42eebbf986f21a4be20b",
+      "kind": "font",
+      "postScriptName": "CormorantGaramond-Medium",
+      "modified": false
+    },
+    {
+      "file": "App/Resources/Fonts/CinzelRegular.ttf",
+      "bytes": 45884,
+      "sha256": "a0242f6698ae0d3220a29986a09274f9d1eddb4a24da4e50faf387fd1804eb7b",
+      "kind": "font",
+      "postScriptName": "Cinzel-Regular",
+      "modified": false
+    },
+    {
+      "file": "App/Resources/Fonts/CinzelMedium.ttf",
+      "bytes": 46048,
+      "sha256": "bd933cb739b5125a1fda907d61ea237beadb4ac382ac7a5f9af0a8bbedaf48b7",
+      "kind": "font",
+      "postScriptName": "Cinzel-Medium",
+      "modified": false
+    },
+    {
+      "file": "App/Resources/Fonts/IBMPlexMonoRegular.ttf",
+      "bytes": 128692,
+      "sha256": "5cbc4288c3489acb668caf9bb59fcab8767f961575ad74c1366c40bc43a8cde3",
+      "kind": "font",
+      "postScriptName": "IBMPlexMono-Regular",
+      "modified": false
+    },
+    {
+      "file": "App/Resources/Fonts/IBMPlexMonoMedium.ttf",
+      "bytes": 129796,
+      "sha256": "249a8ba4a836742e86a7465dcfa30ea433a8c50b5d1ec7eaeecab28403409760",
+      "kind": "font",
+      "postScriptName": "IBMPlexMono-Medium",
+      "modified": false
+    },
+    {
+      "file": "App/Resources/Fonts/OFL-cormorantgaramond.txt",
+      "bytes": 4387,
+      "sha256": "60700d351cac4650c51f3f9db318d2a420f8b45052dba2715eb5fec41f0f6956",
+      "kind": "font-license"
+    },
+    {
+      "file": "App/Resources/Fonts/OFL-cinzel.txt",
+      "bytes": 4383,
+      "sha256": "f2b3029aba64c378bf0963b62945eee15e564fe4330b934c8f2eb058282b5e83",
+      "kind": "font-license"
+    },
+    {
+      "file": "App/Resources/Fonts/OFL-ibmplexmono.txt",
+      "bytes": 4456,
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+      "kind": "font-license"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-done.imageset/AlchemyGlyph-done.svg",
+      "bytes": 279,
+      "sha256": "8e810120ec01be045ef04dcd80c42304d43e3998c5b430d5db163172cdeb0f0e",
+      "kind": "state-vector",
+      "asset": "AlchemyGlyph-done",
+      "grid": [
+        24,
+        24
+      ]
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-live.imageset/AlchemyGlyph-live.svg",
+      "bytes": 269,
+      "sha256": "522e1f0bac5b4234b8df7a6318b8a8438b44286b8d8f715769a5abc336fb0a3b",
+      "kind": "state-vector",
+      "asset": "AlchemyGlyph-live",
+      "grid": [
+        24,
+        24
+      ]
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-queued.imageset/AlchemyGlyph-queued.svg",
+      "bytes": 256,
+      "sha256": "682dc603ca50aa81c90226e4a025aef33a989c08b1bf938f2b2ca62096035cae",
+      "kind": "state-vector",
+      "asset": "AlchemyGlyph-queued",
+      "grid": [
+        24,
+        24
+      ]
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-idle.imageset/AlchemyGlyph-idle.svg",
+      "bytes": 241,
+      "sha256": "675031a6fa90f800e19bccada4359cce9d86b4b32033d33bc0f2c93d7ab86be1",
+      "kind": "state-vector",
+      "asset": "AlchemyGlyph-idle",
+      "grid": [
+        24,
+        24
+      ]
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-saved.imageset/AlchemyGlyph-saved.svg",
+      "bytes": 241,
+      "sha256": "ac606a1280cc27283ab2cec369e8fa78683d83087f3d4acdc50645a8887db9c7",
+      "kind": "state-vector",
+      "asset": "AlchemyGlyph-saved",
+      "grid": [
+        24,
+        24
+      ]
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-active.imageset/AlchemyGlyph-active.svg",
+      "bytes": 233,
+      "sha256": "04ddf118441d5e63cb39860334d2bdeecfd17ed5905903c3814b99e564ffd750",
+      "kind": "state-vector",
+      "asset": "AlchemyGlyph-active",
+      "grid": [
+        24,
+        24
+      ]
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-alarm.imageset/AlchemyGlyph-alarm.svg",
+      "bytes": 216,
+      "sha256": "c92cbbde3a00806322fdb84e035851179bd2a342dbce70f6a213540f57a37263",
+      "kind": "state-vector",
+      "asset": "AlchemyGlyph-alarm",
+      "grid": [
+        24,
+        24
+      ]
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-info.imageset/AlchemyGlyph-info.svg",
+      "bytes": 216,
+      "sha256": "16d971e09dbf39f8acdfd4bf732ac1ad6cd5af858ab0c9750e2e41fe6fe24cee",
+      "kind": "state-vector",
+      "asset": "AlchemyGlyph-info",
+      "grid": [
+        24,
+        24
+      ]
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyPlate-SquaringCircle.imageset/AlchemyPlate-SquaringCircle.png",
+      "bytes": 3187,
+      "sha256": "876c9e552fd105183887e0cd0c54a50a7504b6875393c35b0c7bb61971eed678",
+      "kind": "public-domain-plate",
+      "asset": "AlchemyPlate-SquaringCircle",
+      "dimensions": [
+        160,
+        153
+      ],
+      "title": "Emblem XXI: Squaring the Circle",
+      "creator": "Michael Maier",
+      "work": "Atalanta fugiens (first issued 1617; most copies dated 1618)",
+      "source": "https://commons.wikimedia.org/wiki/File:Michael_Maier_Atalanta_Fugiens_Emblem_21.jpeg",
+      "license": "Public domain",
+      "attributionRequired": false,
+      "sourceFile": "plates/atalanta-21.jpg",
+      "sourceBytes": 217377,
+      "sourceSHA256": "9e6f206743a8ed2f530c976d48d08f8cd4ae480d96e194e0f55669d86b673e3b",
+      "referenceManifestSHA256": "599f700ef98df93183ddba7d6d0eb85d4c9f4443dac69f8921d6d8e3abc063ff",
+      "pipelineSHA256": "3882a69781ba4384ad2f0706ae675db6e425785704652cc713ceb4c768ea9a8f",
+      "pipeline": "reference tools/transmute.py",
+      "settings": {
+        "mode": "lines",
+        "algo": "atkinson",
+        "width": 160,
+        "scale": 1,
+        "transparent": true
+      }
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemySigil.imageset/AlchemySigil.png",
+      "bytes": 478,
+      "sha256": "309f6764d4ab52fb0f2b11f28039bf0dd046799d4eb31a68307e4e29a25117d7",
+      "kind": "original-geometry",
+      "asset": "AlchemySigil",
+      "dimensions": [
+        96,
+        96
+      ],
+      "title": "Terpy vessel and sulfur sigil",
+      "source": "Original straight-line and arc construction on a 48-unit grid"
+    },
+    {
+      "file": "App/Resources/Alchemy/AlchemySigil.svg",
+      "bytes": 219,
+      "sha256": "3a8843fca317f0ad26fedafb429b2b9fe71e8c71424a855dbd965c6b533adeee",
+      "kind": "original-geometry-source"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AppIcon-Alchemy.appiconset/AppIcon-Alchemy-1024.png",
+      "bytes": 8976,
+      "sha256": "1893e415d30cc9a0e812cca9199126f520fac95a7f67c6633c97d29a8d55f10c",
+      "kind": "alternate-icon",
+      "asset": "AppIcon-Alchemy",
+      "dimensions": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "file": "App/Resources/Alchemy/AlchemySigil-16.png",
+      "bytes": 141,
+      "sha256": "dca40997dd23849eb0de0aae7efcdda507e6322c914dcadd6de39024edd55f69",
+      "kind": "sigil-export",
+      "dimensions": [
+        16,
+        16
+      ]
+    },
+    {
+      "file": "App/Resources/Alchemy/AlchemySigil-24.png",
+      "bytes": 185,
+      "sha256": "82e707a12a572b450e55828b8e69789ec9742cf571bc6d8397bf0e50314ecbac",
+      "kind": "sigil-export",
+      "dimensions": [
+        24,
+        24
+      ]
+    },
+    {
+      "file": "App/Resources/Alchemy/AlchemySigil-32.png",
+      "bytes": 209,
+      "sha256": "752a895a962558c08fb0a339c4c525330f7c084e567b468ade2c9f4bd2e89546",
+      "kind": "sigil-export",
+      "dimensions": [
+        32,
+        32
+      ]
+    },
+    {
+      "file": "App/Resources/Alchemy/AlchemySigil-48.png",
+      "bytes": 268,
+      "sha256": "0bb36c5b7ab22f5e4b8b03e6610376827d2163f10d15840c64ae29e1d8065f2a",
+      "kind": "sigil-export",
+      "dimensions": [
+        48,
+        48
+      ]
+    },
+    {
+      "file": "App/Resources/Alchemy/AlchemySigil-180.png",
+      "bytes": 972,
+      "sha256": "cc9e6a6c5b5bebd69c7c6e2a972e2687bb331d75b9060f0afcae7aa2b6d7eb83",
+      "kind": "sigil-export",
+      "dimensions": [
+        180,
+        180
+      ]
+    },
+    {
+      "file": "App/Resources/Alchemy/AlchemySigil-512.png",
+      "bytes": 2879,
+      "sha256": "1fec385e1a0a1dc7e9520c7ccf66e9e4465501a23aba1d86d6b0f44940a1d7b9",
+      "kind": "sigil-export",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "App/Resources/Alchemy/AlchemyProvenance.txt",
+      "bytes": 987,
+      "sha256": "8f8deeddf25661b3229400a12327386ebee3af61bdef0fa9dbf6576b3f116104",
+      "kind": "art-provenance"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-active.imageset/Contents.json",
+      "bytes": 291,
+      "sha256": "45ba89003c3c4e2d45adf88618a90a7ceaa3fe07463a7fb9fb3e2d10320d4003",
+      "kind": "asset-catalog-metadata"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-alarm.imageset/Contents.json",
+      "bytes": 290,
+      "sha256": "3befede0e4918b694df0b1f31910103cb2b145e4c41fde1cd9e22c0a8acb1fc9",
+      "kind": "asset-catalog-metadata"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-done.imageset/Contents.json",
+      "bytes": 289,
+      "sha256": "c44328a40160e0adef3db7ed53f6b394eb792e0ec122d0ba445f38f1dd624af4",
+      "kind": "asset-catalog-metadata"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-idle.imageset/Contents.json",
+      "bytes": 289,
+      "sha256": "454133a1b95560f5087390bd472ec9deac62971191caff38977777a59ed4289e",
+      "kind": "asset-catalog-metadata"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-info.imageset/Contents.json",
+      "bytes": 289,
+      "sha256": "1bc0312309c05f797c677e637a8793c3345a3edc6e8157d33e5ac79a221b5a3a",
+      "kind": "asset-catalog-metadata"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-live.imageset/Contents.json",
+      "bytes": 289,
+      "sha256": "3d75c403df260b21685b08ad003ba7d3640b256a47112766b5862e587763ba3c",
+      "kind": "asset-catalog-metadata"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-queued.imageset/Contents.json",
+      "bytes": 291,
+      "sha256": "3a92cf0940b311521db88b66d8c3bb951e9be54ad47d2e7a0e96884f6232913e",
+      "kind": "asset-catalog-metadata"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyGlyph-saved.imageset/Contents.json",
+      "bytes": 290,
+      "sha256": "f6c51501a6af063a93e86d14954ca19dad089a9abbc692d8f032a89f25c7e3c6",
+      "kind": "asset-catalog-metadata"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemyPlate-SquaringCircle.imageset/Contents.json",
+      "bytes": 253,
+      "sha256": "01afcba49a7ea6cdc57ff03be38e4377a28600faab54a91b40beb15e2aa9c547",
+      "kind": "asset-catalog-metadata"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AlchemySigil.imageset/Contents.json",
+      "bytes": 238,
+      "sha256": "b78aef9ae462b90f6e8990a6cb52495a1229a7db5fccbff59179323fb5198d72",
+      "kind": "asset-catalog-metadata"
+    },
+    {
+      "file": "App/Resources/Assets.xcassets/AppIcon-Alchemy.appiconset/Contents.json",
+      "bytes": 230,
+      "sha256": "790c2ef70be668e594cda579ad682252aff5c9b8d3e0b97f52e645bb9a6e5657",
+      "kind": "asset-catalog-metadata"
+    }
+  ]
+}

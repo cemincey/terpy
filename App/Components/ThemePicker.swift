@@ -57,6 +57,11 @@ struct ThemePreviewTile: View {
                                                 reduceMotion: true))
         Button(action: action) {
             VStack(alignment: .leading, spacing: Space.s) {
+                if theme.instrumentDial {
+                    // Native 96px mask at 1x points: never fractionally scale a dithered preview.
+                    AlchemyArtView(.sigil)
+                        .frame(maxWidth: .infinity)
+                } else {
                 TDial(heaterF: 548, targetF: 565, phase: .active, progress: 0.7, timeRemaining: 24,
                       boostCount: 1, profileColor: theme.palette.accent, animated: false, diameter: 290)
                     .scaleEffect(dialSize / 290.0)
@@ -64,6 +69,7 @@ struct ThemePreviewTile: View {
                     .frame(maxWidth: .infinity)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
+                }
                 Text(id.displayName)
                     .font(theme.type.title)
                     .foregroundStyle(theme.palette.textPrimary)
@@ -91,6 +97,7 @@ struct ThemePreviewTile: View {
                             lineWidth: selected ? 3 : 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: theme.shape.cardRadius, style: .continuous))
+            .environment(\.screenMode, .ritual)
             .environment(\.theme, theme)
             .environment(\.colorScheme, theme.colorScheme)
         }
@@ -111,14 +118,18 @@ struct ThemeVariantPicker: View {
     var body: some View {
         let variants = theme.variants
         if variants.count > 1 {
-            let current: String? = model.themeVariant ?? theme.variantID
+            let current: String? = theme.variantID ?? model.themeVariant
             TSectionLabel(text: "Palette")
             TCard {
+                Text("Active palette: \(theme.variantID ?? variants[0].name)")
+                    .font(theme.type.caption)
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .accessibilityIdentifier("themeVariant.current")
                 ForEach(variants) { v in
                     row(v, selected: v.id == current || (current == nil && v.id == variants.first?.id))
                 }
                 if model.themeID.supportsLight {
-                    Text("Light appearance always uses the light palette.")
+                    Text("Albedo is the light palette. Choosing another palette switches to dark appearance.")
                         .font(theme.type.caption)
                         .foregroundStyle(theme.palette.textSecondary)
                 }

@@ -15,7 +15,7 @@ struct CareView: View {
     var body: some View {
         let p = theme.palette
         let care = M8Hub.care(model)
-        TScreen(id: "care", title: "Care & maintenance", subtitle: model.device.isDemo ? "Demo data" : nil, showsNavBar: true) {
+        TScreen(id: "care", title: "Care & maintenance", subtitle: model.device.isDemo ? "Demo data" : nil, showsNavBar: true, mode: .laboratory) {
             if let e = care.saveError { TNote(e, tone: .error) }
 
             CleaningCard()
@@ -29,7 +29,7 @@ struct CareView: View {
 
             TSectionLabel(text: "Parts")
             TCard {
-                if care.state.parts.isEmpty { SettingsNote("Track a chamber, atomizer, glass or carb cap to count dabs since it went in.") }
+                if care.state.parts.isEmpty { SettingsNote("Track a chamber, atomizer, glass or carb cap to count dabs since it went in.").environment(\.screenMode, .ritual) }
                 ForEach(care.state.parts) { part in
                     PartRow(part: part) { partNotice = $0 }
                 }
@@ -42,7 +42,7 @@ struct CareView: View {
                 TButton("Log maintenance", systemImage: "square.and.pencil", kind: .primary, fullWidth: true) { showAddLog = true }
                 let entries = care.state.log.sorted { $0.date > $1.date }
                 CareNoticeView(notice: $logNotice)
-                if entries.isEmpty { SettingsNote("Nothing logged yet. Tap Log maintenance after you clean or swap something.") }
+                if entries.isEmpty { SettingsNote("Nothing logged yet. Tap Log maintenance after you clean or swap something.").environment(\.screenMode, .ritual) }
                 ForEach(entries.prefix(30)) { e in
                     LogRow(entry: e, partName: care.state.parts.first { $0.id == e.partID }?.label) { logNotice = $0 }
                 }
@@ -82,14 +82,19 @@ struct CleaningCard: View {
         TCard {
             if let s = care.reminderStatus {
                 HStack(spacing: Space.m) {
-                    ZStack {
-                        Circle().stroke(p.track, lineWidth: 7)
-                        Circle().trim(from: 0, to: min(max(s.progress, 0), 1))
-                            .stroke(s.isDue ? p.warning : p.accent, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
+                    if theme.segmented != nil {
+                        TGauge(value: s.progress, label: "Clean", valueText: "", tint: s.isDue ? p.warning : p.accent, size: 54)
+                            .accessibilityHidden(true)
+                    } else {
+                        ZStack {
+                            Circle().stroke(p.track, lineWidth: 7)
+                            Circle().trim(from: 0, to: min(max(s.progress, 0), 1))
+                                .stroke(s.isDue ? p.warning : p.accent, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                        }
+                        .frame(width: 54, height: 54)
+                        .accessibilityHidden(true)
                     }
-                    .frame(width: 54, height: 54)
-                    .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: Space.xs) {
                         Text(s.isDue ? "Cleaning due" : "Next clean").font(theme.type.headline).foregroundStyle(p.textPrimary)
                         Text(statusLine(s)).font(theme.type.caption).foregroundStyle(p.textSecondary)
@@ -168,7 +173,13 @@ struct PartRow: View {
                 Button(role: .destructive) {
                     onNotice(CareFeedback.removePart(part, care: care))
                 } label: {
-                    Image(systemName: "trash").foregroundStyle(p.danger).frame(width: 44, height: 44)
+                    HStack(spacing: Space.xs) {
+                        if theme.surface == .plate { Image(systemName: "exclamationmark.triangle.fill") }
+                        Image(systemName: "trash")
+                    }
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.danger)
+                    .frame(width: 44, height: 44)
                 }
                 .buttonStyle(TTapStyle())
                 .accessibilityLabel("Stop tracking \(part.label)")
@@ -221,9 +232,10 @@ struct AddPartForm: View {
             Picker("Part", selection: $kind) {
                 ForEach(CarePartKind.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
-            .pickerStyle(.menu)
+            .font(theme.type.body).pickerStyle(.menu)
             .tint(p.accentText)
             TextField("Label (optional)", text: $label)
+                .font(theme.type.body)
                 .padding(.horizontal, Space.m).frame(minHeight: 44).themedSurface(.control).foregroundStyle(p.textPrimary)
             TToggle("Suggest replacing after a dab count", isOn: $replaceOn)
             if replaceOn {
@@ -254,14 +266,15 @@ struct AddLogForm: View {
             Picker("What", selection: $action) {
                 ForEach(MaintenanceAction.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
-            .pickerStyle(.menu).tint(p.accentText)
+            .font(theme.type.body).pickerStyle(.menu).tint(p.accentText)
             Picker("Part", selection: $partID) {
                 Text("Device in general").tag("")
                 ForEach(care.state.parts) { Text($0.label).tag($0.id) }
             }
-            .pickerStyle(.menu).tint(p.accentText)
+            .font(theme.type.body).pickerStyle(.menu).tint(p.accentText)
             DatePicker("When", selection: $date, in: ...Date()).foregroundStyle(p.textPrimary)
             TextField("Note (optional)", text: $note)
+                .font(theme.type.body)
                 .padding(.horizontal, Space.m).frame(minHeight: 44).themedSurface(.control).foregroundStyle(p.textPrimary)
             TButton("Save", systemImage: "checkmark", kind: .primary, fullWidth: true) {
                 care.log(action, partID: partID.isEmpty ? nil : partID, note: note, date: date)

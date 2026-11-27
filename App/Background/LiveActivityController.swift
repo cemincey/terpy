@@ -22,6 +22,19 @@ final class LiveActivityController {
     private(set) var sessionID: String?
     private(set) var faceoffID: String?
 
+    /// Set from the same resolved palette used by snapshots, before any activity updates.
+    private var widgetPalette: WidgetPalette?
+
+    func setWidgetPalette(_ palette: WidgetPalette) {
+        guard widgetPalette != palette else { return }
+        widgetPalette = palette
+        // Faceoff does not otherwise observe appearance changes. Refresh its current payload too.
+        if let id = faceoffID,
+           let activity = Activity<FaceoffActivityAttributes>.activities.first(where: { $0.id == id }) {
+            updateFaceoff(activity.content.state)
+        }
+    }
+
     private var lastPushed: State?
     /// A Heat Cycle activity adopted at launch is kept only if the device turns out to still be
     /// heating; otherwise it's an orphan from a kill mid-cycle and is ended (N1 B11).
@@ -148,7 +161,8 @@ final class LiveActivityController {
         // Push updates (throttled, except on phase/connection changes).
         let changed = state != lastPushed
         let important = state.phase != lastPushed?.phase || state.connected != lastPushed?.connected
-            || state.boosts != lastPushed?.boosts || cycleStarted || cycleEnded
+            || state.boosts != lastPushed?.boosts || state.palette != lastPushed?.palette
+            || state.celsius != lastPushed?.celsius || cycleStarted || cycleEnded
         guard changed, important || Date().timeIntervalSince(lastPushAt) >= Self.minUpdateInterval else { return }
         lastPushed = state
         lastPushAt = Date()
@@ -209,6 +223,8 @@ final class LiveActivityController {
     // MARK: Faceoff (M7 hook)
 
     func startFaceoff(botName: String, mode: String, botColorHex: UInt32, state: FaceoffActivityAttributes.ContentState) {
+        var state = state
+        state.palette = widgetPalette ?? SnapshotStore.read()?.palette
         pruneEnded()
         if let id = faceoffID { Self.endFaceoff(id: id, state: nil) }
         guard activitiesEnabled else { return }
@@ -224,8 +240,10 @@ final class LiveActivityController {
     }
 
     func updateFaceoff(_ state: FaceoffActivityAttributes.ContentState) {
+        var state = state
+        state.palette = widgetPalette ?? SnapshotStore.read()?.palette
         guard let id = faceoffID else { return }
-        Task.detached {
+        Task.detached { [state] in
             guard let a = Activity<FaceoffActivityAttributes>.activities.first(where: { $0.id == id }) else { return }
             await a.update(ActivityContent(state: state, staleDate: nil))
         }
@@ -234,7 +252,9 @@ final class LiveActivityController {
     func endFaceoff(final state: FaceoffActivityAttributes.ContentState?) {
         guard let id = faceoffID else { return }
         faceoffID = nil
-        Self.endFaceoff(id: id, state: state)
+        var final = state
+        final?.palette = widgetPalette ?? SnapshotStore.read()?.palette
+        Self.endFaceoff(id: id, state: final)
     }
 
     nonisolated private static func endFaceoff(id: String, state: FaceoffActivityAttributes.ContentState?,

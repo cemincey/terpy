@@ -23,7 +23,7 @@ struct PrizeWheelView: View {
     var body: some View {
         let economy = EconomyHub.store(for: model)
         let segments = economy.config.wheel.segments
-        TScreen(id: "house.wheel", title: "Weekly wheel", subtitle: "One free spin each week", showsNavBar: true) {
+        TScreen(id: "house.wheel", title: "Weekly wheel", subtitle: "One free spin each week", showsNavBar: true, mode: .laboratory) {
             if economy.houseEnabled {
                 HouseBalanceLine(balance: heldBalance ?? economy.balance)
                 WheelDisc(segments: segments, rotation: rotation, highlighted: spinning ? nil : shown?.outcome.segmentIndex)
@@ -84,7 +84,7 @@ struct PrizeWheelView: View {
     private func play(segments: [EconomyConfig.WheelSegment]) async {
         guard let current = shown else { return }
         let target = WheelGeometry.restingRotation(for: current.outcome.segmentIndex, segments: segments)
-        if current.animate && !HouseFeedback.skipAnimation(theme) {
+        if current.animate && theme.motion.stepped == nil && !HouseFeedback.skipAnimation(theme) {
             // Four full turns, ending with the won segment under the pointer.
             let base = (rotation / 360).rounded(.down) * 360
             withAnimation(.timingCurve(0.15, 0.6, 0.2, 1, duration: 3.2)) {
@@ -182,8 +182,9 @@ private struct WheelDisc: View {
                     .overlay(Circle().stroke(theme.palette.textPrimary, lineWidth: 2))
             }
             .frame(width: diameter, height: diameter)
-            .rotationEffect(.degrees(rotation))
-            pointer
+            .rotationEffect(.degrees(theme.motion.stepped == nil ? rotation : 0))
+            // On a static instrument the highlighted booked segment is the result, not a pointer.
+            if theme.motion.stepped == nil { pointer }
         }
         .frame(width: diameter, height: diameter + 10)
         .accessibilityElement(children: .ignore)
@@ -211,16 +212,16 @@ private struct WheelDisc: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .frame(width: 66)
-                .rotationEffect(.degrees(mid))
+                .rotationEffect(.degrees(theme.surface == .plate ? 0 : mid))
                 .offset(x: r * CGFloat(cos(rad)), y: r * CGFloat(sin(rad)))
         }
     }
 
     private var pointer: some View {
         Image(systemName: "arrowtriangle.down.fill")
-            .font(.title.weight(.bold))
+            .font(theme.type.title.weight(.bold))
             .foregroundStyle(theme.palette.textPrimary)
-            .shadow(color: theme.palette.background, radius: 2)
+            .shadow(color: theme.surface == .plate ? .clear : theme.palette.background, radius: theme.surface == .plate ? 0 : 2)
             .offset(y: -8)
     }
 
@@ -258,5 +259,6 @@ private struct WheelResultCard: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(WheelText.spoken(outcome, catalog: catalog))
+        .environment(\.screenMode, .ritual)
     }
 }

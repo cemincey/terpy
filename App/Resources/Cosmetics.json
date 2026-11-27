@@ -948,6 +948,42 @@
       },
       "rarity" : "Epic",
       "value" : "resin-drop"
+    },
+    {
+      "capsuleEligible" : false,
+      "id" : "dial.instrument",
+      "kind" : "dialSkin",
+      "name" : "Ruled Instrument",
+      "obtainedBy" : {
+        "level" : 0,
+        "type" : "level"
+      },
+      "rarity" : "Common",
+      "value" : "instrument"
+    },
+    {
+      "capsuleEligible" : false,
+      "id" : "effect.dither-dissolve",
+      "kind" : "winEffect",
+      "name" : "Dither Dissolve",
+      "obtainedBy" : {
+        "level" : 0,
+        "type" : "level"
+      },
+      "rarity" : "Common",
+      "value" : "dissolve"
+    },
+    {
+      "capsuleEligible" : false,
+      "id" : "icon.alchemy",
+      "kind" : "appIcon",
+      "name" : "Alchemy",
+      "obtainedBy" : {
+        "level" : 0,
+        "type" : "level"
+      },
+      "rarity" : "Common",
+      "value" : "alchemy"
     }
   ],
   "version" : 1

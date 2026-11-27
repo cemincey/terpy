@@ -26,7 +26,7 @@ struct TNote: View {
         case .error: ("xmark.octagon.fill", p.danger)
         }
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            Image(systemName: icon)
+            StateGlyphView(glyph: stateGlyph, fallbackSymbol: icon)
                 .foregroundStyle(color)
                 .accessibilityHidden(true)
             Text(text)
@@ -49,9 +49,17 @@ struct TNote: View {
         .padding(.vertical, onDismiss == nil ? Space.s : 0)
         .background(
             RoundedRectangle(cornerRadius: theme.shape.controlRadius, style: .continuous)
-                .fill(color.opacity(theme.isDark ? 0.16 : 0.12))
+                .fill(theme.plate == nil ? color.opacity(theme.isDark ? 0.16 : 0.12) : p.background)
         )
         .accessibilityElement(children: .combine)
         .onAppear { AccessibilityNotification.Announcement(text).post() }
     }
+    private var stateGlyph: StateGlyph {
+        switch tone {
+        case .info: .info
+        case .success: .done
+        case .warning, .error: .alarm
+        }
+    }
+
 }

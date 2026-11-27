@@ -58,7 +58,7 @@ final class ProgressionCatalogTests: XCTestCase {
             case .capsule: break
             }
         }
-        XCTAssertEqual(catalog.starters.map(\.id), ["dial.solid"])
+        XCTAssertEqual(catalog.starters.map(\.id), ["dial.solid", "dial.instrument", "effect.dither-dissolve", "icon.alchemy"])
     }
 
     func testSetsAndCompleteSets() {

@@ -16,7 +16,7 @@ struct DiagnosticsView: View {
 
     var body: some View {
         let p = theme.palette
-        TScreen(id: "diagnostics", title: "Diagnostics", subtitle: "Bluetooth link and frame log", showsNavBar: true) {
+        TScreen(id: "diagnostics", title: "Diagnostics", subtitle: "Bluetooth link and frame log", showsNavBar: true, mode: .laboratory) {
             TCard {
                 SettingsLinkRow(title: "Sensor check", detail: "Live draw-sensor bytes, decoded value, rate",
                                 systemImage: "sensor.fill", accessibilityID: "diagnostics.sensorCheck") { SensorCheckView() }
@@ -25,7 +25,7 @@ struct DiagnosticsView: View {
             TCard {
                 ForEach(header, id: \.self) { line in
                     Text(line)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(theme.surface == .plate ? theme.type.caption : .system(.caption, design: .monospaced))
                         .foregroundStyle(p.textPrimary)
                         .textSelection(.enabled)
                 }
@@ -42,7 +42,7 @@ struct DiagnosticsView: View {
             TSectionLabel(text: "Connection events")
             TCard {
                 if events.isEmpty {
-                    Text("None yet.").font(theme.type.caption).foregroundStyle(p.textSecondary)
+                    Text("None yet.").font(theme.type.caption).foregroundStyle(p.textSecondary).environment(\.screenMode, .ritual)
                 }
                 ForEach(Array(events.suffix(30).reversed().enumerated()), id: \.offset) { _, e in
                     entry(e)
@@ -54,6 +54,7 @@ struct DiagnosticsView: View {
                 if recent.isEmpty {
                     Text("No frames yet. Connect a device or turn on Demo mode.")
                         .font(theme.type.caption).foregroundStyle(p.textSecondary)
+                        .environment(\.screenMode, .ritual)
                 }
                 ForEach(Array(recent.enumerated()), id: \.offset) { _, e in entry(e) }
             }
@@ -80,8 +81,8 @@ struct DiagnosticsView: View {
             Text("\(stamp)  \(e.message)")
                 .lineLimit(3)
         }
-        .font(.system(.caption2, design: .monospaced))
-        .foregroundStyle(warn ? theme.palette.danger : theme.palette.textSecondary)
+        .font(theme.surface == .plate ? theme.type.caption : .system(.caption2, design: .monospaced))
+        .foregroundStyle(warn ? (theme.surface == .plate && e.level == .warning ? theme.palette.warning : theme.palette.danger) : theme.palette.textSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityLabel((warn ? "Warning. " : "") + "\(stamp) \(e.message)")

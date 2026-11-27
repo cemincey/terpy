@@ -75,7 +75,7 @@ struct ProfileRowView: View {
                         .foregroundStyle(p.textPrimary)
                         .lineLimit(1)
                     if profile.favorite {
-                        Image(systemName: "star.fill").font(.caption).foregroundStyle(p.accentText)
+                        Image(systemName: "star.fill").font(theme.type.caption).foregroundStyle(p.accentText)
                             .accessibilityLabel("Favorite")
                     }
                 }
@@ -131,8 +131,7 @@ struct ProfileNoticeBanner: View {
             .themedSurface(.card)
             .padding(.horizontal, theme.space.margin)
             .padding(.bottom, Space.s + clearance)
-            .transition(theme.reduceMotion ? AnyTransition.opacity
-                                           : AnyTransition.move(edge: .bottom).combined(with: .opacity))
+            .transition(theme.featureTransition(.move(edge: .bottom).combined(with: .opacity)))
             .accessibilityElement(children: .contain)
             .onAppear { AccessibilityNotification.Announcement(n.text).post() }
         }
@@ -245,7 +244,7 @@ struct SlotReviewSheet: View {
                             .frame(minWidth: 92, alignment: .leading)
                         Text(SlotChangeText.value(c.old, celsius: celsius))
                             .font(theme.type.numeralsSmall).foregroundStyle(p.textSecondary).strikethrough()
-                        Image(systemName: "arrow.right").font(.caption).foregroundStyle(p.textSecondary)
+                        Image(systemName: "arrow.right").font(theme.type.caption).foregroundStyle(p.textSecondary)
                         Text(SlotChangeText.value(c.new, celsius: celsius))
                             .font(theme.type.numeralsSmall).foregroundStyle(p.textPrimary)
                     }
@@ -259,7 +258,7 @@ struct SlotReviewSheet: View {
                     Text(w.message).font(theme.type.caption).foregroundStyle(p.warning)
                 }
                 ForEach(Array(plan.blockers.enumerated()), id: \.offset) { _, b in
-                    Label(SlotSyncFlow.describe(b), systemImage: "lock.fill").font(theme.type.caption).foregroundStyle(p.danger)
+                    Label(SlotSyncFlow.describe(b), systemImage: theme.surface == .plate ? "exclamationmark.triangle.fill" : "lock.fill").font(theme.type.caption).foregroundStyle(p.danger)
                 }
             }
         }
@@ -315,7 +314,7 @@ private struct SlotReviewPresenter: ViewModifier {
                 flow.isPresented = false
             } label: {
                 Image(systemName: "xmark")
-                    .font(.body.weight(theme.symbolWeight))
+                    .font(theme.type.body.weight(theme.symbolWeight))
                     .foregroundStyle(theme.palette.textPrimary)
                     .frame(width: 44, height: 44)
                     .themedSurface(.circle)

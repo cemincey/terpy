@@ -84,7 +84,7 @@ struct ProgressionBar: View {
         let clamped: Double = Swift.min(Swift.max(progress, 0), 1)
         TMeter(fraction: clamped, height: 12, minFill: 12, emptyShowsMin: false)
             .overlay {
-                if theme.segmented == nil { Capsule().stroke(p.stroke, lineWidth: 1) }
+                if theme.segmented == nil { theme.featureCapsule.stroke(p.stroke, lineWidth: 1) }
             }
             .accessibilityHidden(true)
     }

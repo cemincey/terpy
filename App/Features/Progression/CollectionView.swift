@@ -12,7 +12,7 @@ struct CollectionView: View {
         let store = ProgressionHub.store(for: model)
         let total: Int = store.catalog.items.count
         let have: Int = store.catalog.items.filter { store.isOwned($0.id) }.count
-        TScreen(id: "collection", title: "Collection", subtitle: "\(have) of \(total) collected", showsNavBar: true) {
+        TScreen(id: "collection", title: "Collection", subtitle: "\(have) of \(total) collected", showsNavBar: true, mode: .laboratory) {
             if store.isDemo {
                 CollectionDemoCard(store: store)
             }
@@ -281,9 +281,9 @@ struct CollectionPreview: View {
         Group {
             switch item.kind {
             case .accentColor:
-                Circle()
+                theme.featureCapsule
                     .fill(Color(hexString: item.value))
-                    .overlay(Circle().stroke(theme.palette.stroke, lineWidth: 1))
+                    .overlay(theme.featureCapsule.stroke(theme.surface == .plate ? theme.palette.textSecondary : theme.palette.stroke, lineWidth: 1))
                     .frame(width: 40, height: 40)
             case .dialSkin:
                 DialSkinPreview(skin: DialSkin(rawValue: item.value) ?? .solid, size: 56)
@@ -300,9 +300,9 @@ struct CollectionPreview: View {
 
     private var symbolTile: some View {
         Image(systemName: CollectionInfo.symbol(item.kind))
-            .font(.title3.weight(theme.symbolWeight))
+            .font(theme.type.headline.weight(theme.symbolWeight))
             .foregroundStyle(theme.palette.accentText)
             .frame(width: 48, height: 48)
-            .background(RoundedRectangle(cornerRadius: 12).fill(theme.palette.surfaceRaised))
+            .background(RoundedRectangle(cornerRadius: theme.featureRadius(12)).fill(theme.palette.surfaceRaised))
     }
 }

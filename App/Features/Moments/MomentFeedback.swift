@@ -8,18 +8,27 @@ import UIKit
 /// (through `Haptics`), **Full** plays the Core Haptics pattern instead. Nothing here ever touches the device.
 @MainActor
 enum MomentFeedback {
+    /// Resolved alongside the sound character from the active surface capability.
+    static var instrumentFeedback = false
+
+    /// Preserve Off/Subtle/Full routing in Haptics, replacing ornamental patterns only on instruments.
+    static func pattern(_ pattern: HapticPattern) {
+        if instrumentFeedback { Haptics.impact(.rigid) } else { Haptics.play(pattern) }
+    }
+
     /// The Full-level pattern only (Subtle/Off: nothing new).
     static func fullHaptic(_ pattern: HapticPattern) {
         guard Haptics.level == .full else { return }
-        Haptics.play(pattern)
+        Self.pattern(pattern)
     }
 
     /// A win or a rank up: the pattern at Full, one short success tap at Subtle, nothing at Off.
     private static func winHaptic(_ pattern: HapticPattern) {
         switch Haptics.level {
         case .off: break
-        case .subtle: Haptics.notify(.success)
-        case .full: Haptics.play(pattern)
+        case .subtle:
+            if instrumentFeedback { Haptics.impact(.rigid) } else { Haptics.notify(.success) }
+        case .full: Self.pattern(pattern)
         }
     }
 

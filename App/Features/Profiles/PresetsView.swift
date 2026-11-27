@@ -12,7 +12,7 @@ struct PresetsView: View {
 
     var body: some View {
         let store = ProfilesHub.store(for: model)
-        TScreen(id: "presets", title: "Presets", subtitle: "Starting points, clamped to your device", showsNavBar: true) {
+        TScreen(id: "presets", title: "Presets", subtitle: "Starting points, clamped to your device", showsNavBar: true, mode: .laboratory) {
             if !model.deviceAvailable {
                 TCard {
                     Label("No device connected", systemImage: "antenna.radiowaves.left.and.right.slash")

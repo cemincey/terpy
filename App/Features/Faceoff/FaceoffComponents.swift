@@ -1,5 +1,6 @@
 import SwiftUI
 import TerpyKit
+import UIKit
 
 // Shared pieces for the 1v1 screens. Colors come from the theme, except persona emblems, whose
 // two palette colors are persona data (`Personas.json`). Emblems show the bot's bundled,
@@ -26,6 +27,28 @@ struct PersonaEmblem: View {
         let a = Color(personaHex: persona.palette.first ?? "#888888")
         let b = Color(personaHex: persona.palette.dropFirst().first ?? "#333333")
         let photos = photosOn ? BotPhotos.portraits(for: persona.id) : []
+        Group {
+            if theme.surface == .plate {
+                VStack(spacing: Space.xs) {
+                    Text(persona.monogram)
+                        .font(theme.type.numeralsSmall)
+                        .foregroundStyle(theme.palette.textPrimary)
+                        .minimumScaleFactor(0.5)
+                    if locked { Image(systemName: "lock.fill").foregroundStyle(theme.palette.textSecondary) }
+                    if persona.isFinalBoss { Image(systemName: "crown.fill").foregroundStyle(theme.palette.accentText) }
+                }
+                .frame(width: size, height: size)
+                .background(theme.palette.background)
+                .overlay(Rectangle().stroke(theme.palette.textSecondary, lineWidth: theme.shape.hairline))
+            } else {
+                legacyEmblem(a: a, b: b, photos: photos)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    private func legacyEmblem(a: Color, b: Color, photos: [UIImage]) -> some View {
         ZStack {
             Circle().fill(LinearGradient(colors: [a, b], startPoint: .topLeading, endPoint: .bottomTrailing))
             if photos.isEmpty {
@@ -276,10 +299,10 @@ struct SprayBurst: View {
                          with: .color(color.opacity(0.25 + rng.unit() * 0.6)))
             }
         }
-        .scaleEffect(shown || theme.reduceMotion ? 1 : 0.3)
+        .scaleEffect(shown || !theme.featureMoves ? 1 : 0.3)
         .opacity(shown ? 1 : 0)
         .onAppear {
-            withAnimation(theme.reduceMotion ? .easeIn(duration: 0.2) : theme.spring) { shown = true }
+            withAnimation(theme.spring) { shown = true }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

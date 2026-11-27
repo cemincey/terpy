@@ -16,7 +16,7 @@ struct AdvancedView: View {
 
     var body: some View {
         let settings = M8Hub.settings(model)
-        TScreen(id: "advanced", title: "Advanced", subtitle: "For poking at the protocol", showsNavBar: true) {
+        TScreen(id: "advanced", title: "Advanced", subtitle: "For poking at the protocol", showsNavBar: true, mode: .laboratory) {
             TCard {
                 SettingsLinkRow(title: "Path browser", detail: "\(AdvancedConsolePolicy.browsablePaths.count) known paths · read, watch, write",
                                 systemImage: "list.bullet.rectangle", accessibilityID: "advanced.paths") { PathBrowserView() }
@@ -42,6 +42,7 @@ struct AdvancedView: View {
         }
         .alert("Type \(AdvancedConsolePolicy.unlockWord) to unlock", isPresented: $askUnlock) {
             TextField(AdvancedConsolePolicy.unlockWord, text: $typed)
+                .font(theme.type.body)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
             Button("Unlock", role: .destructive) {
@@ -68,26 +69,27 @@ struct PathBrowserView: View {
         let specs = AdvancedConsolePolicy.browsablePaths.filter {
             q.isEmpty || $0.path.lowercased().contains(q) || $0.name.lowercased().contains(q) || $0.meaning.lowercased().contains(q)
         }
-        TScreen(id: "advanced.paths", title: "Paths", showsNavBar: true) {
+        TScreen(id: "advanced.paths", title: "Paths", showsNavBar: true, mode: .laboratory) {
             TextField("Search paths", text: $query)
+                .font(theme.type.body)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .padding(.horizontal, Space.m).frame(minHeight: 44).themedSurface(.control).foregroundStyle(p.textPrimary)
             TCard {
                 if specs.isEmpty {
-                    SettingsNote("No path matches \"\(query)\".")
+                    SettingsNote("No path matches \"\(query)\".").environment(\.screenMode, .ritual).environment(\.screenMode, .ritual)
                     TButton("Clear search", systemImage: "xmark.circle", fullWidth: true) { query = "" }
                 }
                 ForEach(specs, id: \.path) { spec in
                     NavigationLink { PathDetailView(spec: spec) } label: {
                         HStack(spacing: Space.m) {
                             VStack(alignment: .leading, spacing: Space.xs) {
-                                Text(spec.path).font(.system(.callout, design: .monospaced)).foregroundStyle(p.textPrimary)
+                                Text(spec.path).font(theme.surface == .plate ? theme.type.callout : .system(.callout, design: .monospaced)).foregroundStyle(p.textPrimary)
                                 Text("\(spec.name) · \(PathDetailView.accessText(spec.access)) · \(spec.meaning)")
                                     .font(theme.type.caption).foregroundStyle(p.textSecondary).lineLimit(2)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.bold))
+                                .font(theme.type.caption.weight(.bold))
                                 .foregroundStyle(p.textSecondary)
                                 .accessibilityHidden(true)
                         }
@@ -127,7 +129,7 @@ struct PathDetailView: View {
         let writable = AdvancedConsolePolicy.writeAllowlist.contains(spec.path)
         let connected = model.deviceAvailable
         let running = model.device.phase.isRunning
-        TScreen(id: "advanced.path", title: spec.name, subtitle: spec.path, showsNavBar: true) {
+        TScreen(id: "advanced.path", title: spec.name, subtitle: spec.path, showsNavBar: true, mode: .laboratory) {
             TCard {
                 SettingsValueRow("Access", Self.accessText(spec.access))
                 SettingsValueRow("Encoding", "\(spec.encoding)")
@@ -149,7 +151,7 @@ struct PathDetailView: View {
                 SettingsNote("Watch re-reads every 0.5 s while this screen is open.")
                 if let value {
                     ForEach(AdvancedConsolePolicy.interpretations(value), id: \.self) { line in
-                        Text(line).font(.system(.caption, design: .monospaced)).foregroundStyle(p.textPrimary).textSelection(.enabled)
+                        Text(line).font(theme.surface == .plate ? theme.type.caption : .system(.caption, design: .monospaced)).foregroundStyle(p.textPrimary).textSelection(.enabled)
                     }
                 }
                 if let errorText { TNote(errorText, tone: .error) { self.errorText = nil } }
@@ -158,7 +160,7 @@ struct PathDetailView: View {
                 TSectionLabel(text: "Write (allowlisted)")
                 TCard {
                     TextField("Hex bytes, e.g. 01 or 00 00 c8 42", text: $hexDraft)
-                        .font(.system(.body, design: .monospaced))
+                        .font(theme.surface == .plate ? theme.type.body : .system(.body, design: .monospaced))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .padding(.horizontal, Space.m).frame(minHeight: 44).themedSurface(.control).foregroundStyle(p.textPrimary)
                     TButton(writing ? "Working…" : "Write and read back", systemImage: "arrow.up.circle", fullWidth: true) {
@@ -228,7 +230,7 @@ struct RawConsoleView: View {
         // Only the write opcode changes device state; reads stay available during a cycle.
         let writeBlocked = model.device.phase.isRunning && opcode == .writeShort
         let unlocked = M8Hub.settings(model).unsafeWritesUnlocked
-        TScreen(id: "advanced.raw", title: "Raw frames", subtitle: unlocked ? "Unlocked until restart" : "Locked", showsNavBar: true) {
+        TScreen(id: "advanced.raw", title: "Raw frames", subtitle: unlocked ? "Unlocked until restart" : "Locked", showsNavBar: true, mode: .laboratory) {
             if !unlocked {
                 SettingsNote("Unsafe writes is off. Turn it on in Advanced (type TERPY).", tone: .danger)
                 TButton("Back to Advanced", systemImage: "chevron.backward", fullWidth: true) { dismiss() }
@@ -239,13 +241,14 @@ struct RawConsoleView: View {
                             Text("\(AdvancedConsolePolicy.hex(op.rawValue)) \(String(describing: op))").tag(op)
                         }
                     }
-                    .pickerStyle(.menu).tint(p.accentText)
+                    .font(theme.type.body).pickerStyle(.menu).tint(p.accentText)
                     TextField("Path helper (fills the payload)", text: $pathHelper)
+                        .font(theme.type.body)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .padding(.horizontal, Space.m).frame(minHeight: 44).themedSurface(.control).foregroundStyle(p.textPrimary)
                     TButton("Build payload from path", systemImage: "hammer", fullWidth: true) { buildPayload() }
                     TextField("Payload hex", text: $payloadHex, axis: .vertical)
-                        .font(.system(.body, design: .monospaced))
+                        .font(theme.surface == .plate ? theme.type.body : .system(.body, design: .monospaced))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .padding(.horizontal, Space.m).frame(minHeight: 44).themedSurface(.control).foregroundStyle(p.textPrimary)
                     TButton(sending ? "Working…" : "Send", systemImage: "paperplane", kind: .primary, fullWidth: true) {
@@ -258,9 +261,9 @@ struct RawConsoleView: View {
                 }
                 TSectionLabel(text: "Log")
                 TCard {
-                    if lines.isEmpty { SettingsNote("Nothing sent yet.") }
+                    if lines.isEmpty { SettingsNote("Nothing sent yet.").environment(\.screenMode, .ritual) }
                     ForEach(Array(lines.enumerated().reversed()), id: \.offset) { _, l in
-                        Text(l).font(.system(.caption2, design: .monospaced)).foregroundStyle(p.textPrimary).textSelection(.enabled)
+                        Text(l).font(theme.surface == .plate ? theme.type.caption : .system(.caption2, design: .monospaced)).foregroundStyle(p.textPrimary).textSelection(.enabled)
                     }
                 }
             }

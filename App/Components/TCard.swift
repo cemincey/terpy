@@ -23,13 +23,14 @@ struct TCard<Content: View>: View {
 /// Screen title. Tagged uses the display face plus a marker underline (decoration in headers only).
 struct TScreenHeader: View {
     @Environment(\.theme) private var theme
+    @Environment(\.screenMode) private var mode
     var title: String
     var subtitle: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.space.captionGap) {
             Text(title)
-                .font(theme.type.display)
+                .font(mode == .ritual ? (theme.ritualTitleFont ?? theme.type.display) : theme.type.display)
                 .foregroundStyle(theme.palette.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .background(alignment: .bottomLeading) {
@@ -61,8 +62,8 @@ struct TSectionLabel: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(theme.type.caption.weight(.semibold))
-            .tracking(1.2)
+            .font(theme.plateTitleFont ?? theme.type.caption.weight(.semibold))
+            .tracking(theme.plateTitleFont == nil ? 1.2 : 1.96)
             .foregroundStyle(theme.palette.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, theme.space.sectionGap - theme.space.blockGap)
@@ -81,7 +82,9 @@ struct TSheet<SheetContent: View>: ViewModifier {
     @ViewBuilder var sheetContent: () -> SheetContent
 
     func body(content: Content) -> some View {
-        content.sheet(isPresented: $isPresented) {
+        content.overlay {
+            if isPresented && theme.plate != nil { DitherScrim().allowsHitTesting(false) }
+        }.sheet(isPresented: $isPresented) {
             VStack(alignment: .leading, spacing: Space.l) {
                 HStack {
                     Text(title)
@@ -118,6 +121,7 @@ struct TSheet<SheetContent: View>: ViewModifier {
             .environment(\.tabBarClearance, 0)   // sheets cover the tab bar
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+            .presentationCornerRadius(theme.plate == nil ? nil : 0)
             .presentationBackground {
                 ThemedBackdrop(animated: false).environment(\.theme, theme)
             }

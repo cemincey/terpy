@@ -19,7 +19,7 @@ struct CycleRecapCard: View {
         TCard(compact: true) {
             HStack(alignment: .center, spacing: Space.m) {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.title3.weight(theme.symbolWeight))
+                    .font(theme.type.headline.weight(theme.symbolWeight))
                     .foregroundStyle(p.accentText)
                     .accessibilityHidden(true)
                 Text("Cycle recap")
@@ -29,7 +29,7 @@ struct CycleRecapCard: View {
                 Spacer(minLength: 0)
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
-                        .font(.footnote.weight(.bold))
+                        .font(theme.type.caption.weight(.bold))
                         .foregroundStyle(p.textSecondary)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -61,6 +61,7 @@ struct CycleRecapCard: View {
         .accessibilityHint("Dismisses on its own in a few seconds")
         .accessibilityAction(named: "Dismiss") { onDismiss() }
         .accessibilityIdentifier("heat.recap")
+        .environment(\.screenMode, .ritual)
     }
 
     private func stat(_ value: String, _ label: String, leading: Bool) -> some View {
@@ -131,8 +132,7 @@ struct CycleRecapSlot: View {
                     held = nil
                     onDismiss()
                 }
-                .transition(theme.reduceMotion ? AnyTransition.opacity
-                                               : AnyTransition.move(edge: .top).combined(with: .opacity))
+                .transition(theme.featureTransition(.move(edge: .top).combined(with: .opacity)))
             }
         }
         .onChange(of: live) { _, new in if let new { held = new } }

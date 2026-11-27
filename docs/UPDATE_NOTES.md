@@ -1,5 +1,17 @@
 # Terpy — update notes
 
+## v1.7.0 (build 7) — Alchemy
+
+- **Alchemy theme:** choose from nine OPUS MAGNUM palettes. Citrinitas is gold on soot; Albedo is the light palette. Square plates, inscriptional headings and bundled mono controls replace glass and glow.
+- **A new thermal instrument:** fixed engraved ticks, segmented cycle/heat scales and dither density that rises with temperature. Same target gesture and VoiceOver actions; no spinning dial or ornament.
+- **Handling:** inverting buttons, square ledger sliders, framed ✓/✕ toggles and stepped hold progress. Sounds are brief and mechanical; all existing sound/haptic switches still apply.
+- **Across the app:** themed moments, empty states, widgets and Live Activities; real lighting/profile colors remain framed data swatches. Alchemy protects its two-color palette from other equipped cosmetic effects without unequipping them.
+- **Offline assets:** licensed Cormorant Garamond, Cinzel and IBM Plex Mono; a public-domain plate and static sigil. Licenses and art provenance are in About. Alchemy icon, Ruled Instrument and Dither Dissolve are free accessories, not rewards for use.
+- **Accessibility:** optional faint CRT texture, forced off under Increase Contrast. Texture strength is lower than the style sheet to meet contrast floors; Rubedo metadata uses full ink.
+
+**Not verified:** compiled on CI only. No screenshots, contrast measurement or device run have happened yet; the colour-contrast figures in THEMES are computed from the palettes. Check ON_DEVICE_TESTS steps 195–205 and the legacy-theme regression steps 190–194.
+
+
 ## v1.6.0 (build 6) — Heat and Ramp are two pages
 _Includes everything from v1.5.0 below. Not yet on a phone. IPA compiles on CI._
 

@@ -2,6 +2,31 @@
 
 _Updated 2026-11-27. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md, TERPY_V1_1_PROMPT.md and TERPY_V2_PROMPT.md)._
 
+## v2 R4 — Alchemy (v1.7.0, build 7) · branch `r4` · not merged · not yet on the phone
+
+Alchemy is the sixth theme: nine OPUS MAGNUM palettes, bundled Cormorant/Cinzel/IBM Plex Mono, a ruled instrument dial, plate controls (inverting buttons, ledger sliders, ✓/✕ toggles, stepped hold fill), glyph set, dither dissolve moments, dry mechanical sound cues, themed widgets and Live Activities, Alchemy app icon, three free starter accessories (Ruled Instrument, Dither Dissolve, Alchemy icon). No heat, Bluetooth, safety or protocol code changed. Details: `docs/THEMES.md`, DECISIONS 2026-11-27 (R4), `docs/UPDATE_NOTES.md`.
+
+### Verification record (R4) — what each claim rests on
+- **Compiled:** IPA run `45963543256` on `22a1c3f` (macos-15-intel) green. Two earlier archives failed on real compile errors (a dangling `.animation` in `TToggleStyle`, a type-check timeout in the dial, a missing `theme` in `RampView`) and were fixed; this is the first time all of R4 type-checks.
+- **Tests (Windows, TerpyKit):** 557 XCTest, 1 skipped, 0 failures; 24 Swift Testing tests passed (new: contrast policy for all nine palettes, free-starter ownership). Linux CI `kit` green on the R4 push. TerpyKit was not changed after that run.
+- **Gates:** `swiftc -parse` clean on all 150 app/extension/UI-test files; `check-spacing` and `check-haptics` exit 0. Asset script `--verify` passes (41 files, SHA-256 manifest). Widget palette helper assertions (22) and the mechanical-sound probe (16 cues, longest 0.177 s, peak 0.16) ran on Windows against the real renderer.
+- **Independent review** found four issues (toggle compile error, Albedo locking the Appearance control, palette lost on backup restore, starters lost on restore) — all fixed and covered by code, not by a render.
+- **NOT verified:** nothing has been rendered or run. **No screenshot run was made for R4** (owner chose to test it himself), so pixel parity of the five older themes, contrast with the CRT overlay on a real screen, Dynamic Type at accessibility sizes, widget and Live Activity layout, the instrument dial and sound character are all unconfirmed. Contrast figures are computed, not measured.
+
+### Artifact
+`build-output/r4/Terpy-unsigned-ipa/Terpy-1.7.0-unsigned.ipa` (7.7 MB; `com.terpy.app` 1.7.0 build 7; iOS 26.0 minimum; widget extension embedded; unlock key present; seven Alchemy alternate-icon entries present with the Alchemy icon; Plex Mono also in the widget). Sideload this one.
+
+### Likeliest mistakes
+1. Contrast or texture legibility on the real screen (Nigredo/Saturnus alarm, Azoth/Saturnus secondary are closest to the floor).
+2. Layout at the largest Dynamic Type sizes and in fixed-size widgets, which no render has seen.
+3. The dial's dither arc and fixed ticks at other device sizes; `ThemePicker` tile uses the sigil, not a dial.
+
+### Next
+- Owner: sideload, run `ON_DEVICE_TESTS.md` Phase 17 (195–205) and the regression steps 190–194. Merge `r4` only after that looks right.
+- Then R5 (competitor gap analysis, document only), R6 (parity build).
+
+---
+
 ## v2 R3 — Theme engine for Alchemy · `r3` · no release bump
 
 Theme capabilities now include plate surfaces, stepped animation, dither patterns and transitions, segmented meters and gauges, a themed loader, Ritual/Laboratory modes, a static CRT overlay, glyph-set hooks and sub-palette preferences. The five registered themes keep their existing factories and default token values. No device, heat or protocol logic changed.

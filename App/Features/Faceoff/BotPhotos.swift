@@ -78,14 +78,14 @@ struct BotPhotoCreditsView: View {
     var body: some View {
         let p = theme.palette
         TScreen(id: "about.botPhotos", title: "Bot photo credits",
-                subtitle: "Wikimedia Commons, Creative Commons licenses", showsNavBar: true) {
+                subtitle: "Wikimedia Commons, Creative Commons licenses", showsNavBar: true, mode: .ritual) {
             Text("Each faceoff bot photo is a freely licensed image from Wikimedia Commons, cropped and resized to 256×256 by Terpy. The people pictured are not affiliated with and do not endorse Terpy; the bots are parody.")
                 .font(theme.type.caption)
                 .foregroundStyle(p.textSecondary)
             ForEach(BotPhotos.credits, id: \.id) { entry in
                 TCard {
                     HStack(alignment: .top, spacing: Space.m) {
-                        if let img = BotPhotos.image(entry.id) {
+                        if theme.surface != .plate, let img = BotPhotos.image(entry.id) {
                             BotPortrait(images: [img], size: 44)
                         }
                         VStack(alignment: .leading, spacing: theme.space.captionGap) {

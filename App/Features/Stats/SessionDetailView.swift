@@ -12,7 +12,7 @@ struct SessionDetailView: View {
 
     var body: some View {
         let unit = model.units
-        TScreen(id: "stats.session", title: record.profileName, subtitle: M8Format.date(record.startedAt), showsNavBar: true) {
+        TScreen(id: "stats.session", title: record.profileName, subtitle: M8Format.date(record.startedAt), showsNavBar: true, mode: .laboratory) {
             TCard {
                 SessionCurveChart(points: record.telemetry, targetF: record.targetTempF,
                                   boostOffsets: cycle?.boostOffsetsS.filter { $0 > 0 } ?? [], unit: unit)
@@ -79,7 +79,7 @@ struct SessionCurveChart: View {
         let p = theme.palette
         let s = series
         if s.isEmpty {
-            SettingsNote("No temperature samples were saved for this session.")
+            SettingsNote("No temperature samples were saved for this session.").environment(\.screenMode, .ritual)
         } else {
             Chart {
                 ForEach(s) { pt in

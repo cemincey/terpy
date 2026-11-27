@@ -14,7 +14,7 @@ struct StickerBookView: View {
         let earned: Set<String> = store.earnedStickerIDs
         TScreen(id: "progression.stickers", title: "Sticker book",
                 subtitle: "\(earned.count) of \(StickerBook.all.count) earned" + (store.isDemo ? " · Demo" : ""),
-                showsNavBar: true) {
+                showsNavBar: true, mode: .laboratory) {
             if store.isDemo {
                 TBadge("Demo: these stickers are separate from your real ones", systemImage: "play.circle.fill", tone: .accent)
             }

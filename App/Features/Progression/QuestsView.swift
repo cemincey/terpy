@@ -12,7 +12,7 @@ struct QuestsView: View {
         let board: QuestBoard = store.quests
         TScreen(id: "progression.quests", title: "Quests",
                 subtitle: (board.weekKey.isEmpty ? "This week" : ProgressionCopy.weekLabel(board.weekKey)) + (store.isDemo ? " · Demo" : ""),
-                showsNavBar: true) {
+                showsNavBar: true, mode: .laboratory) {
             if store.isDemo {
                 TBadge("Demo quests: separate from your real ones", systemImage: "play.circle.fill", tone: .accent)
             }
@@ -53,6 +53,7 @@ struct QuestsView: View {
                 RewardsHub.coordinator(for: model).appOpened()
             }
         }
+        .environment(\.screenMode, .ritual)
     }
 }
 
@@ -72,7 +73,7 @@ struct QuestRow: View {
         TCard {
             HStack(alignment: .top, spacing: Space.m) {
                 Image(systemName: quest.completed ? "checkmark.circle.fill" : "circle")
-                    .font(.title3.weight(theme.symbolWeight))
+                    .font(theme.type.headline.weight(theme.symbolWeight))
                     .foregroundStyle(quest.completed ? p.success : p.textSecondary)
                     .frame(width: 28, height: 28)
                     .accessibilityHidden(true)

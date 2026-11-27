@@ -21,7 +21,7 @@ struct ProfilesView: View {
         let p = theme.palette
         let celsius = model.units == .celsius
         let list = store.filtered
-        TScreen(id: "profiles", title: "Profiles", subtitle: "\(store.profiles.count) in your library", showsNavBar: true) {
+        TScreen(id: "profiles", title: "Profiles", subtitle: "\(store.profiles.count) in your library", showsNavBar: true, mode: .laboratory) {
             AdaptiveRow {
                 NavigationLink { PresetsView() } label: { hubTile("Presets", "sparkles.rectangle.stack") }
                 NavigationLink { DeviceSlotsView() } label: { hubTile("Device slots", "square.grid.2x2") }
@@ -32,6 +32,7 @@ struct ProfilesView: View {
             HStack(spacing: Space.s) {
                 Image(systemName: "magnifyingglass").foregroundStyle(p.textSecondary)
                 TextField("Search names, tags, notes", text: $bindable.query)
+                    .font(theme.type.body)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("profileSearch")
@@ -65,7 +66,9 @@ struct ProfilesView: View {
 
             if store.profiles.isEmpty {
                 TCard {
-                    Text("Your library is empty").font(theme.type.headline).foregroundStyle(p.textPrimary)
+                    if theme.plate != nil { AlchemyArtView(.sigil) }
+                    Text(theme.plate != nil ? "Your library is empty · prima materia" : "Your library is empty")
+                        .font(theme.plate != nil ? theme.type.title : theme.type.headline).foregroundStyle(p.textPrimary)
                     Text("Start from a preset, make your own, or import a Terpy profiles file. Profiles live in Terpy; write any of them to one of the device's 4 slots.")
                         .font(theme.type.callout).foregroundStyle(p.textSecondary)
                     NavigationLink { PresetsView() } label: {
@@ -74,6 +77,7 @@ struct ProfilesView: View {
                     }
                     .buttonStyle(TButtonStyle(kind: .primary))
                 }
+                .environment(\.screenMode, .ritual)
             } else if list.isEmpty {
                 TCard {
                     Text("No profiles match.").font(theme.type.callout).foregroundStyle(p.textSecondary)
@@ -83,6 +87,7 @@ struct ProfilesView: View {
                         store.tagFilter = nil
                     }
                 }
+                .environment(\.screenMode, .ritual)
             }
 
             ForEach(list) { profile in
@@ -131,7 +136,7 @@ struct ProfilesView: View {
                     Button { reordering = true } label: { Label("Reorder", systemImage: "arrow.up.arrow.down") }
                         .disabled(store.profiles.count < 2)
                 } label: {
-                    Image(systemName: "plus.circle.fill").font(.title3)
+                    Image(systemName: "plus.circle.fill").font(theme.type.headline)
                 }
                 .accessibilityLabel("Library actions")
             }
@@ -142,6 +147,7 @@ struct ProfilesView: View {
         }
         .alert("Rename profile", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $renameText)
+                .font(theme.type.body)
             Button("Save") { if let r = renaming { store.rename(r.id, to: renameText) }; renaming = nil }
             Button("Cancel", role: .cancel) { renaming = nil }
         } message: {
@@ -162,7 +168,7 @@ struct ProfilesView: View {
 
     private func hubTile(_ title: String, _ icon: String) -> some View {
         VStack(spacing: theme.space.captionGap) {
-            Image(systemName: icon).font(.title3.weight(theme.symbolWeight)).foregroundStyle(theme.palette.accentText)
+            Image(systemName: icon).font(theme.type.headline.weight(theme.symbolWeight)).foregroundStyle(theme.palette.accentText)
             Text(title).font(theme.type.caption.weight(.semibold)).foregroundStyle(theme.palette.textPrimary)
                 .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
         }

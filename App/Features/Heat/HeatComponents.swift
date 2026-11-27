@@ -34,14 +34,25 @@ struct HoldToStartButton: View {
             }
             .buttonStyle(TButtonStyle(kind: .primary))
             .overlay(alignment: .leading) {
-                GeometryReader { geo in
-                    Capsule()
-                        .fill(p.onAccent.opacity(0.28))
-                        .frame(width: geo.size.width * fill)
+                if theme.surface == .plate {
+                    // A separate, non-interactive ledger below the label: never cover the Start text.
+                    TMeter(fraction: Double(fill), height: 6, fill: p.accent,
+                           track: p.track, emptyShowsMin: false)
+                        .background(p.background)
+                        .padding(.horizontal, Space.m)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, Space.xs)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                } else {
+                    GeometryReader { geo in
+                        theme.featureCapsule
+                            .fill(p.onAccent.opacity(0.28))
+                            .frame(width: geo.size.width * fill)
+                    }
+                    .clipShape(theme.featureCapsule)
+                    .allowsHitTesting(false)
                 }
-                .clipShape(Capsule())
-                .allowsHitTesting(false)
             }
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: HeatControlRules.holdToStartS, maximumDistance: 40)
@@ -55,10 +66,22 @@ struct HoldToStartButton: View {
             )
             .disabled(!enabled)
             .onChange(of: holding) { _, now in
-                if now && enabled {
+                if theme.surface == .plate {
+                    fill = 0
+                } else if now && enabled {
                     withAnimation(.linear(duration: HeatControlRules.holdToStartS)) { fill = 1 }
                 } else {
-                    withAnimation(.easeOut(duration: 0.15)) { fill = 0 }
+                    withAnimation(theme.motion.ease(0.15)) { fill = 0 }
+                }
+            }
+            .task(id: holding) {
+                // Presentation only. The original LongPressGesture remains the sole start gate.
+                // Cancelling/releasing cancels this task; elapsed time never invokes onStart.
+                guard theme.surface == .plate, holding, enabled, !theme.reduceMotion else { return }
+                let began = Date()
+                while !Task.isCancelled && holding {
+                    fill = CGFloat(min(Date().timeIntervalSince(began) / HeatControlRules.holdToStartS, 1))
+                    do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
                 }
             }
             .accessibilityLabel("Start heat")
@@ -133,7 +156,7 @@ struct HeatActionArea: View {
         } else if dev.phase == .cooldown {
             VStack(alignment: .leading, spacing: Space.s) {
                 // Stop stays reachable through cooldown too (a guard against a stuck heater state).
-                TButton("Stop", systemImage: "stop.fill", kind: .secondary, fullWidth: true) { dev.stopHeat() }
+                TButton("Stop", systemImage: "stop.fill", kind: theme.surface == .plate ? .destructive : .secondary, fullWidth: true) { dev.stopHeat() }
                     .accessibilityLabel("Stop heat")
                     .accessibilityIdentifier("action.stop")
                 Label("Cooling down. Start unlocks when the cycle ends.", systemImage: "lock.fill")
@@ -162,7 +185,7 @@ struct HeatToastBanner: View {
         }
         HStack(alignment: .top, spacing: Space.m) {
             Image(systemName: icon)
-                .font(.title3.weight(theme.symbolWeight))
+                .font(theme.type.headline.weight(theme.symbolWeight))
                 .foregroundStyle(tint)
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(toast.title).font(theme.type.headline).foregroundStyle(p.textPrimary)
@@ -171,7 +194,7 @@ struct HeatToastBanner: View {
             }
             Spacer(minLength: 0)
             Button(action: onDismiss) {
-                Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(p.textSecondary)
+                Image(systemName: "xmark").font(theme.type.caption.weight(.bold)).foregroundStyle(p.textSecondary)
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(TTapStyle())
@@ -207,8 +230,7 @@ private struct HeatToastHost: ViewModifier {
                     HeatToastBanner(toast: t) { heat.dismissToast() }
                         .padding(.horizontal, theme.space.margin)
                         .padding(.top, Space.xs)
-                        .transition(theme.reduceMotion ? AnyTransition.opacity
-                                                       : AnyTransition.move(edge: .top).combined(with: .opacity))
+                        .transition(theme.featureTransition(.move(edge: .top).combined(with: .opacity)))
                 }
             }
             .animation(theme.spring, value: heat.toast)
@@ -331,12 +353,14 @@ struct CycleRow: View {
     var body: some View {
         let p = theme.palette
         HStack(spacing: Space.m) {
-            Circle().fill(Color(hex: cycle.profile.colorHex ?? 0xFFC46B)).frame(width: 12, height: 12)
+            theme.featureCapsule.fill(Color(hex: cycle.profile.colorHex ?? 0xFFC46B))
+                .frame(width: 12, height: 12)
+                .overlay(theme.featureCapsule.stroke(theme.surface == .plate ? p.textSecondary : .clear, lineWidth: 1))
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(spacing: Space.xs) {
                     Text(cycle.profile.name).font(theme.type.headline).foregroundStyle(p.textPrimary)
                     if cycle.source == .deviceButton {
-                        Image(systemName: "hand.point.up.left.fill").font(.caption).foregroundStyle(p.textSecondary)
+                        Image(systemName: "hand.point.up.left.fill").font(theme.type.caption).foregroundStyle(p.textSecondary)
                             .accessibilityLabel("started on the device")
                     }
                 }

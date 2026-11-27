@@ -19,7 +19,7 @@ struct DeviceSlotsView: View {
         let p = theme.palette
         let celsius = model.units == .celsius
         TScreen(id: "deviceSlots", title: "Device slots", subtitle: model.deviceAvailable ? model.device.deviceName : "Not connected",
-                showsNavBar: true) {
+                showsNavBar: true, mode: .laboratory) {
             if let e = flow.slotsError {
                 TCard {
                     Label(e, systemImage: "antenna.radiowaves.left.and.right.slash").font(theme.type.callout).foregroundStyle(p.textPrimary)
@@ -179,10 +179,11 @@ struct SlotSetsView: View {
         let store = ProfilesHub.store(for: model)
         let flow = ProfilesHub.flow(for: model)
         let p = theme.palette
-        TScreen(id: "slotSets", title: "Slot sets", subtitle: "Load several slots at once", showsNavBar: true) {
+        TScreen(id: "slotSets", title: "Slot sets", subtitle: "Load several slots at once", showsNavBar: true, mode: .laboratory) {
             if store.slotSets.isEmpty {
                 Text("Make a set like “Daily”, “Friends” or “Faceoff” and write all its slots with one review.")
                     .font(theme.type.callout).foregroundStyle(p.textSecondary)
+                    .environment(\.screenMode, .ritual)
             }
             ForEach(store.slotSets) { set in
                 TCard {
@@ -247,7 +248,7 @@ struct SlotSetEditor: View {
                             Text("Leave as is").tag("")
                             ForEach(store.profiles) { p in Text(p.name).tag(p.id) }
                         }
-                        .pickerStyle(.menu)
+                        .font(theme.type.body).pickerStyle(.menu)
                     }
                     .frame(minHeight: 44)
                 }

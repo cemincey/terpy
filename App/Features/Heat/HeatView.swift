@@ -21,7 +21,7 @@ struct HeatView: View {
         let badgeRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
                           : AnyLayout(HStackLayout(spacing: Space.xs))
         let available = model.deviceAvailable
-        TScreen(id: "heat", title: "Heat", subtitle: "This cycle, timers and history", showsGear: true) {
+        TScreen(id: "heat", title: "Heat", subtitle: "This cycle, timers and history", showsGear: true, mode: .laboratory) {
             // Live status.
             TCard {
                 statusRow {
@@ -123,6 +123,7 @@ struct HeatView: View {
                 if recent.isEmpty {
                     Text("Every cycle lands here, whether it starts in Terpy or on the device. Cycles under 20 s or 450 °F are logged but not counted.")
                         .font(theme.type.callout).foregroundStyle(p.textSecondary)
+                    .environment(\.screenMode, .ritual)
                 } else {
                     ForEach(recent) { c in CycleRow(cycle: c, useCelsius: celsius) }
                 }
@@ -130,6 +131,7 @@ struct HeatView: View {
                     TNote(err, tone: .warning)
                 }
             }
+            .environment(\.screenMode, dev.sessions.recent.isEmpty ? .ritual : .laboratory)
 
         }
         .animation(theme.spring, value: heat.recap)
