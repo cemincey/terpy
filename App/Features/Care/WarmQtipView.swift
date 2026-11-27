@@ -32,7 +32,13 @@ struct WarmQtipView: View {
                     }
                 }
             } else {
-                SettingsNote("Connect your device (or turn on Demo) to use the assist.")
+                TCard {
+                    SettingsNote("Connect your device (or turn on Demo) to use the assist.")
+                    TButton("Open Settings to connect", systemImage: "gearshape", fullWidth: true) { model.selectedTab = .settings }
+                    if !model.demoMode {
+                        TButton("Try Demo mode", systemImage: "play.circle", fullWidth: true) { model.setDemoMode(true) }
+                    }
+                }
             }
 
             if care.qtipActive {
@@ -47,7 +53,7 @@ struct WarmQtipView: View {
                 }
                 .disabled(!dev.isConnected)
             }
-            SettingsNote("Swab timing is Terpy's guess until checked against Puffco's guidance [UNCONFIRMED]. Follow the Proxy manual's cleaning steps.")
+            SettingsNote("Swab timing is Terpy's own estimate, not Puffco's. Follow the cleaning steps in the Proxy manual.")
         }
         .onDisappear { if care.qtipPhase == .waitingForStart { care.cancelQtip() } }
     }
