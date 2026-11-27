@@ -166,7 +166,7 @@ struct HeatToastBanner: View {
                 Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(p.textSecondary)
                     .frame(width: 44, height: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityLabel("Dismiss")
         }
         .padding(.leading, Space.m)
@@ -197,7 +197,7 @@ private struct HeatToastHost: ViewModifier {
             .overlay(alignment: .top) {
                 if let t = heat.toast {
                     HeatToastBanner(toast: t) { heat.dismissToast() }
-                        .padding(.horizontal, Space.l)
+                        .padding(.horizontal, theme.space.margin)
                         .padding(.top, Space.xs)
                         .transition(theme.reduceMotion ? AnyTransition.opacity
                                                        : AnyTransition.move(edge: .top).combined(with: .opacity))
@@ -387,12 +387,9 @@ struct HeatTimersCard: View {
                         VStack(alignment: .leading, spacing: Space.xs) {
                             TToggle("Reload countdown", isOn: Binding(get: { heat.reloadEnabled }, set: { heat.reloadEnabled = $0 }),
                                     accessibilityID: "heat.reloadToggle")
-                            Stepper(value: Binding(get: { heat.reloadDurationS }, set: { heat.reloadDurationS = $0 }),
-                                    in: ReloadCountdown.allowedRangeS, step: 15) {
-                                Text("Between dabs: \(DurationText.clock(heat.reloadDurationS))")
-                                    .font(theme.type.callout).foregroundStyle(p.textSecondary)
-                            }
-                            .disabled(!heat.reloadEnabled)
+                            TStepper("Between dabs", value: Binding(get: { heat.reloadDurationS }, set: { heat.reloadDurationS = $0 }),
+                                     in: ReloadCountdown.allowedRangeS, step: 15) { DurationText.clock($0) }
+                                .disabled(!heat.reloadEnabled)
                         }
                     }
                     Rectangle().fill(p.track).frame(height: 1)
@@ -438,7 +435,7 @@ struct RampStatusCard: View {
         @Bindable var bindable = ramps
         let celsius = model.units == .celsius
         TCard {
-            HStack {
+            AdaptiveRow {
                 Text("Temperature ramping").font(theme.type.headline).foregroundStyle(p.textPrimary)
                 Spacer()
                 if ramps.active != nil { TBadge("Running", systemImage: "waveform.path.ecg", tone: .accent) }
@@ -447,7 +444,7 @@ struct RampStatusCard: View {
             if let a = ramps.active {
                 Text(a.profileName).font(theme.type.callout.weight(.semibold)).foregroundStyle(p.textPrimary)
                 Text(ProfileFormat.rampSummary(a.curve, celsius: celsius)).font(theme.type.caption).foregroundStyle(p.textSecondary)
-                Text("\(a.status) · \(a.writes) writes · path \(a.mode)").font(theme.type.caption).foregroundStyle(p.textSecondary)
+                Text(a.status).font(theme.type.caption).foregroundStyle(p.textSecondary)
                 TButton("Stop ramp", systemImage: "stop.circle", fullWidth: true) { ramps.cancel() }
                     .accessibilityHint("The cycle keeps running at the device's own target")
             } else if let next = ramps.nextRamp, let r = next.ramp {
@@ -459,7 +456,7 @@ struct RampStatusCard: View {
                     .font(theme.type.callout).foregroundStyle(p.textSecondary)
             }
             if let last = ramps.lastRun, ramps.active == nil {
-                Label("Last: \(last.profileName) — \(last.outcome) (\(last.writes) writes)",
+                Label("Last: \(last.profileName) — \(last.outcome)",
                       systemImage: last.interrupted ? "exclamationmark.triangle.fill" : "clock")
                     .font(theme.type.caption)
                     .foregroundStyle(last.interrupted ? p.warning : p.textSecondary)

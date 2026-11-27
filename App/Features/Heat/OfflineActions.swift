@@ -32,7 +32,7 @@ struct OfflineActions: View {
                 }
             } else if allowClaim, !model.demoMode, model.connections.primary == nil {
                 TButton("Connect a Puffco", systemImage: "antenna.radiowaves.left.and.right", kind: .primary,
-                        fullWidth: true, navigates: true) { model.startClaiming() }
+                        fullWidth: true, navigates: true) { OnboardingEntry.claim(model) }
                     .accessibilityIdentifier("offline.connect")
             }
             if !model.demoMode {
