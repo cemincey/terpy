@@ -280,7 +280,7 @@ private struct PlateStatusView: View {
     var family: WidgetFamily
     var style: WidgetInstrumentStyle
 
-    private var heating: Bool { ["preheat", "ready", "active"].contains(snap.phase) }
+    private var heating: Bool { ["preheat", "ready", "active", "cooldown"].contains(snap.phase) }
     private var battery: String { snap.batteryPct.map { "\($0)%" } ?? "—" }
 
     var body: some View {

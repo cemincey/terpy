@@ -1,9 +1,10 @@
 import AppIntents
+import CoreText
 import SwiftUI
 import WidgetKit
 
-/// Extension-local plate primitives. No Theme / TerpyKit dependency and no bundled-font assumption.
-/// System mono scales with Dynamic Type; the app's artistic fonts are not registered here.
+/// Extension-local plate primitives. No Theme / TerpyKit dependency. IBM Plex Mono ships in this
+/// extension too; CoreText registration is process-local and custom fonts scale with Dynamic Type.
 struct WidgetInstrumentStyle {
     var palette: WidgetPalette
     var base: Color { Color(terpyHex: palette.background) }
@@ -17,8 +18,33 @@ struct WidgetInstrumentStyle {
             ? base : WidgetStyle.label(onHex: fill)
     }
 
-    static func mono(_ size: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
-        .system(size, design: .monospaced, weight: weight)
+    @MainActor private static var fontsRegistered = false
+
+    @MainActor static func mono(_ size: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
+        if !fontsRegistered {
+            fontsRegistered = true
+            for file in ["IBMPlexMonoRegular", "IBMPlexMonoMedium"] {
+                if let url = Bundle.main.url(forResource: file, withExtension: "ttf") {
+                    CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+                }
+            }
+        }
+        let points: CGFloat
+        switch size {
+        case .largeTitle: points = 34
+        case .title: points = 28
+        case .title2: points = 22
+        case .title3: points = 20
+        case .headline, .body: points = 17
+        case .callout: points = 16
+        case .subheadline: points = 15
+        case .footnote: points = 13
+        case .caption: points = 12
+        case .caption2: points = 11
+        @unknown default: points = 17
+        }
+        let medium = weight == .bold || weight == .semibold || weight == .medium || weight == .heavy
+        return .custom(medium ? "IBMPlexMono-Medium" : "IBMPlexMono-Regular", size: points, relativeTo: size)
     }
 
     /// Dynamic Island's ground is system black, even when the Lock Screen uses a light palette.
@@ -123,7 +149,7 @@ struct WidgetPlateHeatButtons: View {
     var style: WidgetInstrumentStyle
 
     var body: some View {
-        if ["preheat", "ready", "active"].contains(state.phase) {
+        if ["preheat", "ready", "active", "cooldown"].contains(state.phase) {
             HStack(spacing: Space.s) {
                 WidgetPlateStopButton(style: style)
                 if state.phase == "ready" || state.phase == "active" {

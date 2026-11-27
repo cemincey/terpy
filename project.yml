@@ -58,6 +58,12 @@ targets:
     sources:
       - Extensions/TerpyWidgets
       - Extensions/Shared
+      - path: App/Resources/Fonts/IBMPlexMonoRegular.ttf
+        buildPhase: resources
+      - path: App/Resources/Fonts/IBMPlexMonoMedium.ttf
+        buildPhase: resources
+      - path: App/Resources/Fonts/OFL-ibmplexmono.txt
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app.widgets

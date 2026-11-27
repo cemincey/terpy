@@ -121,6 +121,10 @@ struct ThemeVariantPicker: View {
             let current: String? = theme.variantID ?? model.themeVariant
             TSectionLabel(text: "Palette")
             TCard {
+                Text("Active palette: \(theme.variantID ?? variants[0].name)")
+                    .font(theme.type.caption)
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .accessibilityIdentifier("themeVariant.current")
                 ForEach(variants) { v in
                     row(v, selected: v.id == current || (current == nil && v.id == variants.first?.id))
                 }

@@ -34,6 +34,29 @@ final class TerpyScreenshots: XCTestCase {
         }
     }
 
+    /// Regression for the Albedo preference override found during R4 review. No cycle controls tapped.
+    @MainActor func testE_AlbedoDoesNotLockAppearance() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-screenshotMode", "-theme", "alchemy", "-appearance", "light", "-variant", "Albedo", "-screen", "settings"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["screen.settings"].waitForExistence(timeout: 8))
+        let dark = app.buttons["Dark"]
+        for _ in 0..<12 {
+            if dark.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(dark.isHittable, "Appearance Dark is reachable")
+        if dark.isHittable {
+            dark.tap()
+            XCTAssertTrue(dark.isSelected)
+            let active = app.staticTexts["themeVariant.current"]
+            XCTAssertEqual(active.label, "Active palette: Citrinitas")
+            let system = app.buttons["System"]
+            if system.isHittable { system.tap(); XCTAssertTrue(system.isSelected) }
+        }
+        app.terminate()
+    }
+
     @MainActor private func shoot(theme: String, appearance: String, screen: String,
                                   extra: [String] = [], suffix: String = "") {
         let app = XCUIApplication()
