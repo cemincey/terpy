@@ -32,41 +32,67 @@ struct SettingsLinkRow<Destination: View>: View {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.bold))
                     .foregroundStyle(p.textSecondary)
+                    .accessibilityHidden(true)
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TTapStyle())
         .accessibilityIdentifier(accessibilityID ?? "settings.link.\(title)")
     }
 }
 
-/// "Title …… value" row.
+/// "Title …… value" row: the one implementation for Settings, Progression, Stats, Care and the
+/// diagnostics screens (v2 R1 C2). At least 44 pt tall; label and value stack at accessibility text
+/// sizes (`AdaptiveRow`) so neither is squeezed or clipped.
 struct SettingsValueRow: View {
     @Environment(\.theme) private var theme
     var title: String
     var value: String
+    /// Monospaced, selectable value (diagnostics bytes and counters).
+    var monospaced = false
 
-    init(_ title: String, _ value: String) {
+    init(_ title: String, _ value: String, monospaced: Bool = false) {
         self.title = title
         self.value = value
+        self.monospaced = monospaced
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
-            Spacer(minLength: 12)
+        let p = theme.palette
+        AdaptiveRow(spacing: Space.m, alignment: .firstTextBaseline) {
+            Text(title)
+                .font(monospaced ? theme.type.callout : theme.type.body)
+                .foregroundStyle(monospaced ? p.textSecondary : p.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            valueText
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var valueText: some View {
+        let p = theme.palette
+        if monospaced {
+            Text(value)
+                .font(.system(.callout, design: .monospaced))
+                .foregroundStyle(p.textPrimary)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        } else {
             Text(value)
                 .font(theme.type.numeralsSmall)
-                .foregroundStyle(theme.palette.textSecondary)
+                .foregroundStyle(p.textSecondary)
                 .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(minHeight: 40)
-        .accessibilityElement(children: .combine)
     }
 }
 
-/// Small caption text in the theme's secondary color (or danger/success).
+/// Small caption text in the theme's secondary color. Danger and success carry an icon as well as the
+/// colour, so the tone is never colour alone (v2 R1 C5).
 struct SettingsNote: View {
     @Environment(\.theme) private var theme
     enum Tone { case plain, danger, success }
@@ -80,10 +106,23 @@ struct SettingsNote: View {
 
     var body: some View {
         let p = theme.palette
-        Text(text)
-            .font(theme.type.caption)
-            .foregroundStyle(tone == .danger ? p.danger : tone == .success ? p.success : p.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
+        let color: Color = tone == .danger ? p.danger : tone == .success ? p.success : p.textSecondary
+        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+            switch tone {
+            case .danger:
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(color).accessibilityHidden(true)
+            case .success:
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(color).accessibilityHidden(true)
+            case .plain:
+                EmptyView()
+            }
+            Text(text)
+                .foregroundStyle(color)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(theme.type.caption)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(tone == .danger ? "Problem: " + text : tone == .success ? "Done: " + text : text)
     }
 }
 
