@@ -2,7 +2,24 @@
 
 _Updated 2026-11-27. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md, TERPY_V1_1_PROMPT.md and TERPY_V2_PROMPT.md)._
 
-## v2 R1 — flow, feel and UI fixes · on branch `r1` (pushed, not merged to `main`) · IPA green, not yet on the phone
+## v2 R2 — Heat and Ramp are two pages (v1.6.0) · on branch `r2` · not yet on the phone
+`main` holds R1 (v1.5.0: flow, feel, UI fixes; merged `48d05cf`). `r2` adds the Ramp tab and the Settings gear.
+
+### What should now work
+- Tabs Home · Heat · Ramp · Lights · 1v1; Settings is the gear at the top right of each tab and opens inside that tab.
+- Heat has no ramp setup (one line links to Ramp). The Ramp page: status, curve with live marker, presets, my ramps, slot bindings, reset learning. Arming says what it did and offers Undo.
+- Details: DECISIONS 2026-11-27 (R2), `docs/UPDATE_NOTES.md`.
+
+### Verification record (R2)
+- `swiftc -parse` clean on all Swift files, `check-spacing.ps1` and `check-haptics.ps1` exit 0; TerpyKit untouched. **CI IPA green on the first compile** (run 45954170827, `r2`, `macos-15-intel`, 6.8 MB, `com.terpy.app` 1.6.0 (6), iOS 26.0 min, widget extension embedded, unlock key present). Sideload `build-output/r2/Terpy-unsigned-ipa/Terpy-1.6.0-unsigned.ipa`. Not rendered, not on hardware, no screenshot run (R1 had the one).
+
+### Next
+- Owner: sideload, run `ON_DEVICE_TESTS.md` Phase 14 (160–176) and Phase 15 (180–189). Merge `r2` once it looks right.
+- Then R3 (theme engine for Alchemy), R4 (Alchemy), R5 (competitor gap analysis), R6 (parity build).
+
+---
+
+## v2 R1 — flow, feel and UI fixes · merged to `main` (v1.5.0) · IPA green, not yet on the phone
 
 v1.4.0 runs well on the owner's Proxy (owner, 2026-11-27). R1 sits on top of it; branch `r1` is unmerged to `main`, no IPA built yet, no screenshot run yet.
 

@@ -34,7 +34,7 @@ struct WarmQtipView: View {
             } else {
                 TCard {
                     SettingsNote("Connect your device (or turn on Demo) to use the assist.")
-                    TButton("Open Settings to connect", systemImage: "gearshape", fullWidth: true) { model.selectedTab = .settings }
+                    TButton("Open Settings to connect", systemImage: "gearshape", fullWidth: true) { model.openSettings() }
                     if !model.demoMode {
                         TButton("Try Demo mode", systemImage: "play.circle", fullWidth: true) { model.setDemoMode(true) }
                     }

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The 5-tab shell (§5.4): one NavigationStack per tab, themed tab bar.
+/// The 5-tab shell (§5.4, v2 D1: Home · Heat · Ramp · Lights · 1v1; Settings is a gear in each tab's header):
+/// one NavigationStack per tab, themed tab bar.
 struct ShellView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -17,13 +18,14 @@ struct ShellView: View {
         @Bindable var model = model
         ZStack {
             switch model.selectedTab {
-            case .home: NavigationStack { HomeView() }.id(token(.home))
-            case .heat: NavigationStack { HeatView() }.id(token(.heat))
-            case .lights: NavigationStack { LightsView() }.id(token(.lights))
-            case .faceoff: NavigationStack { FaceoffView() }.id(token(.faceoff))
-            case .settings: NavigationStack { SettingsView() }.id(token(.settings))
+            case .home: NavigationStack { HomeView().settingsDestination() }.id(token(.home))
+            case .heat: NavigationStack { HeatView().settingsDestination() }.id(token(.heat))
+            case .ramp: NavigationStack { RampView().settingsDestination() }.id(token(.ramp))
+            case .lights: NavigationStack { LightsView().settingsDestination() }.id(token(.lights))
+            case .faceoff: NavigationStack { FaceoffView().settingsDestination() }.id(token(.faceoff))
             }
         }
+        .onChange(of: model.selectedTab) { _, _ in model.showSettings = false }
         .heatToasts(model)   // one host for every tab: emergency stop / refusal toasts show anywhere
         // The safe-area inset alone doesn't reach scroll content inside the per-tab NavigationStacks,
         // so the last controls on a screen ended up under the bar and couldn't be tapped. Every
@@ -35,7 +37,10 @@ struct ShellView: View {
             VStack(spacing: Space.s) {
                 ActionErrorBanner()
                 CycleStrip()
-                TTabBar(selection: $model.selectedTab) { resetTokens[$0, default: 0] += 1 }
+                TTabBar(selection: $model.selectedTab) {
+                    resetTokens[$0, default: 0] += 1
+                    model.showSettings = false   // re-tapping the tab also leaves Settings
+                }
             }
             .environment(\.theme, theme.cappingDynamicType(at: .xxLarge))
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // pinned chrome stays compact
@@ -63,4 +68,19 @@ private struct ClearsTabBar: ViewModifier {
 extension View {
     /// Apply to any vertical ScrollView shown inside a tab so its bottom content stays tappable.
     func clearsTabBar() -> some View { modifier(ClearsTabBar()) }
+}
+
+/// Pushes Settings onto the current tab's stack when `AppModel.showSettings` is set (the header gear,
+/// or any "Open Settings" button). The cycle strip stays visible because the push stays inside the shell.
+private struct SettingsDestination: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        @Bindable var model = model
+        content.navigationDestination(isPresented: $model.showSettings) { SettingsView() }
+    }
+}
+
+extension View {
+    func settingsDestination() -> some View { modifier(SettingsDestination()) }
 }

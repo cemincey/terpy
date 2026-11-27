@@ -1,13 +1,15 @@
 import SwiftUI
 import TerpyKit
 
-/// Heat tab "Temperature ramps": the built-in ramp presets (MinceWare parametric shapes and the
-/// §7.4 preset curves), each with a one-line intent and a mini curve. Tapping one arms it on the
-/// active slot through `RampStore.arm` (library profile + slot binding). It never starts heat; the
-/// ramp runs only inside the next cycle the owner starts (§12.1).
+/// The Ramp page's presets (§7.5): the built-in ramp presets (MinceWare parametric shapes and the
+/// §7.4 preset curves), each with a one-line intent and a mini curve, plus the 50-150 % intensity.
+/// Tapping one arms it on the active slot through `RampStore.arm` (library profile + slot binding) and
+/// says exactly what that did, with Undo. It never starts heat; the ramp runs only inside the next cycle
+/// the owner starts (§12.1).
 struct RampPresetsSection: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @Binding var note: RampNote?
     @State private var intensity: Double = 1
     @State private var loaded = false
 
@@ -20,9 +22,9 @@ struct RampPresetsSection: View {
         let locked = dev.phase.isRunning || !model.deviceAvailable
         let celsius = model.units == .celsius
 
-        TSectionLabel(text: "Temperature ramps")
+        TSectionLabel(text: "Presets")
         TCard {
-            Text("Pick a ramp for slot \(slot + 1) (\(dev.activeProfile.name), \(ProfileFormat.temp(Double(dev.activeProfile.tempF), celsius: celsius))). It moves the target during the next cycle you start; Terpy never starts heat.")
+            Text("Arms on the active slot: slot \(slot + 1), \(dev.activeProfile.name), \(ProfileFormat.temp(Double(dev.activeProfile.tempF), celsius: celsius)). Switch slots on the Heat tab. A ramp moves the target during the next cycle you start; Terpy never starts heat.")
                 .font(theme.type.callout)
                 .foregroundStyle(p.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -37,26 +39,22 @@ struct RampPresetsSection: View {
                 ramps.arm(preset, intensity: k)
             }
             if let a = armed, let preset = BuiltInRampPresets.preset(id: a.presetID) {
-                AdaptiveRow {
-                    TBadge("Armed: \(preset.name)", systemImage: "checkmark.seal.fill", tone: .accent)
-                    Spacer(minLength: Space.s)
-                    TButton("Remove", systemImage: "xmark") { ramps.disarm() }
-                        .disabled(locked)
-                }
+                TBadge("Armed: \(preset.name)", systemImage: "checkmark.seal.fill", tone: .accent)
             }
             if dev.phase.isRunning {
                 DisabledReason("Stop the cycle to change the ramp.")
             } else if !model.deviceAvailable {
-                DisabledReason("Connect your device (or turn on Demo mode) to arm a ramp. The Connect and Demo buttons are at the top of this page.")
+                DisabledReason("Connect your device, or turn on Demo mode, to arm a ramp.")
             } else if !ramps.enabled {
                 Text("Ramps are off. Arming one turns “Run ramps on cycles” back on.")
                     .font(theme.type.caption).foregroundStyle(p.textSecondary)
             }
+            if let note, note.place == .presets { RampNoteView(note: note) { self.note = nil } }
         }
         VStack(spacing: Space.m) {
             ForEach(BuiltInRampPresets.all) { preset in
                 RampPresetRow(preset: preset, intensity: intensity, armed: armed?.presetID == preset.id) {
-                    ramps.arm(preset, intensity: intensity)
+                    arm(preset, slot: slot, ramps: ramps)
                 }
                 .disabled(locked)
             }
@@ -68,6 +66,39 @@ struct RampPresetsSection: View {
         }
         .onChange(of: slot) { _, s in
             if let a = ramps.armedPreset(slot: s) { intensity = a.intensity }
+        }
+    }
+
+    /// Arms the preset and says what changed: a replaced ramp or a new library profile is never silent,
+    /// and Undo puts the profile back the way it was.
+    private func arm(_ preset: RampPreset, slot: Int, ramps: RampStore) {
+        let store = ProfilesHub.store(for: model)
+        let before = store.boundProfile(slot: slot)
+        let hadPreset = ramps.armedPreset(slot: slot) != nil
+        guard let saved = ramps.arm(preset, intensity: intensity) else {
+            note = RampNote(place: .presets,
+                            text: "Couldn't arm that ramp. Check the device is connected and no cycle is running.",
+                            tone: .error)
+            Haptics.notify(.error)
+            return
+        }
+        Haptics.notify(.success)
+        var text = "Armed \(preset.name) on slot \(slot + 1) (\(saved.name)). It runs on the next cycle you start."
+        if before == nil {
+            text += " Terpy added a library profile for this slot."
+        } else if before?.ramp != nil && !hadPreset {
+            text += " It replaced the ramp this profile had."
+        }
+        let savedID = saved.id
+        note = RampNote(place: .presets, text: text, tone: .success) {
+            if let before {
+                store.save(before)
+                ramps.clearArmedRecord(forProfile: before.id)
+            } else {
+                store.bind(slot: slot, to: nil)
+                store.delete(savedID)
+                ramps.clearArmedRecord(forProfile: savedID)
+            }
         }
     }
 }

@@ -34,7 +34,7 @@ struct StatsView: View {
         if model.connections.primary != nil && !model.demoMode {
             model.device.retry()
         } else {
-            model.selectedTab = .settings
+            model.openSettings()
         }
     }
 

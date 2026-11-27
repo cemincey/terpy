@@ -54,7 +54,7 @@ struct CareView: View {
             TCard {
                 SettingsValueRow("Installed", model.device.info?.firmware?.display ?? (model.deviceAvailable ? "Unknown" : "Not connected"))
                 if !model.deviceAvailable {
-                    TButton("Open Settings to connect", systemImage: "gearshape", fullWidth: true) { model.selectedTab = .settings }
+                    TButton("Open Settings to connect", systemImage: "gearshape", fullWidth: true) { model.openSettings() }
                 }
                 SettingsNote("Terpy never flashes firmware. Updates go through the official Puffco app.")
             }

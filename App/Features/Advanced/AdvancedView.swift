@@ -144,7 +144,7 @@ struct PathDetailView: View {
                 }
                 if !connected {
                     SettingsNote("Not connected, so there is nothing to read. Connect your device or turn on Demo mode.")
-                    TButton("Open Settings to connect", systemImage: "gearshape", fullWidth: true) { model.selectedTab = .settings }
+                    TButton("Open Settings to connect", systemImage: "gearshape", fullWidth: true) { model.openSettings() }
                 }
                 SettingsNote("Watch re-reads every 0.5 s while this screen is open.")
                 if let value {

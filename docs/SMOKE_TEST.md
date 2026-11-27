@@ -7,6 +7,8 @@ Run this after **every** release you sideload (v1.0.1 onward). It's a short subs
 Terpy installed and already claimed to the Proxy. Keep the chamber empty or use a cleaning swab;
 no material is needed for any step.
 
+**Where things are (v2):** tabs are Home · Heat · Ramp · Lights · 1v1; Settings is the gear at the top right of each tab.
+
 **If a step fails:** note the step number, take a screenshot, finish the rest if you can, then do
 step 15 and send the export with the step numbers that failed.
 

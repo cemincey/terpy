@@ -2,7 +2,7 @@ import SwiftUI
 import TerpyKit
 
 /// Heat control (§7.3): hold-to-start / Stop / Boost, live telemetry (graph, phase,
-/// elapsed/remaining, draw), reload + session timers, ramps (M5) and the recorded cycles.
+/// elapsed/remaining, draw), reload + session timers and the recorded cycles. Ramps are on the Ramp tab.
 struct HeatView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
@@ -21,7 +21,7 @@ struct HeatView: View {
         let badgeRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
                           : AnyLayout(HStackLayout(spacing: Space.xs))
         let available = model.deviceAvailable
-        TScreen(id: "heat", title: "Heat", subtitle: "Cycle, timers and history") {
+        TScreen(id: "heat", title: "Heat", subtitle: "This cycle, timers and history", showsGear: true) {
             // Live status.
             TCard {
                 statusRow {
@@ -112,9 +112,10 @@ struct HeatView: View {
                 DisabledReason("Edit slot is unavailable while a cycle runs.")
             }
 
-            RampStatusCard()
-
-            RampPresetsSection()
+            // Ramps live on their own tab now (v2 R2). Heat keeps one line when one is armed or running.
+            if ProfilesHub.ramps(for: model).active != nil || ProfilesHub.ramps(for: model).nextRamp != nil {
+                TCard(compact: true) { RampHintLine() }
+            }
 
             TSectionLabel(text: "Recent cycles")
             TCard {

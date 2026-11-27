@@ -57,6 +57,10 @@ final class AppModel {
     private(set) var reduceTransparencyOverride: Bool
 
     var selectedTab: AppTab = .home
+    /// Settings is not a tab (v2 D1): a gear in every tab's header pushes it onto that tab's stack.
+    /// `ShellView` shows it through this flag, so any screen can open it with `openSettings()`.
+    var showSettings = false
+    func openSettings() { showSettings = true }
     /// True while a screen's own Start/Stop/Boost row (`HeatActionArea`) is on screen. The shell's
     /// cycle strip hides then, so Stop is never shown twice, and returns the moment it scrolls away.
     var inlineHeatActionsVisible = false
@@ -107,6 +111,10 @@ final class AppModel {
             if let tab = AppTab(rawValue: screen) {
                 hasOnboarded = true
                 selectedTab = tab
+            } else if screen == "settings" {
+                hasOnboarded = true
+                selectedTab = .home
+                showSettings = true
             } else {
                 hasOnboarded = false
                 onboardingStep = switch screen {
@@ -200,11 +208,13 @@ final class AppModel {
     /// Settings → Device → Claim a device: back into onboarding at the Bluetooth step.
     func startClaiming() {
         onboardingStep = .bluetooth
+        showSettings = false
         hasOnboarded = false
     }
 
     func restartOnboarding() {
         onboardingStep = .welcome
+        showSettings = false
         hasOnboarded = false
         save(false, Key.onboarded)
     }

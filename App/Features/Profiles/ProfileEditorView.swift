@@ -10,39 +10,28 @@ struct ProfileEditorView: View {
 
     @State private var draft: Profile
     @State private var tagsText: String
-    @State private var hasRamp: Bool
-    @State private var ramp: RampCurve
     @State private var clampNotes: [String] = []
     @State private var errorText: String?
     @State private var pickSlot = false
     /// What was last saved (or loaded): "unsaved changes" means the form differs from this.
     @State private var saved: Profile
     @State private var savedTags: String
-    @State private var savedHasRamp: Bool
-    @State private var savedRamp: RampCurve
     @State private var savedWithClamps = false
     @State private var confirmDiscard = false
     private let isNew: Bool
 
     init(profile: Profile, isNew: Bool) {
         let tags = profile.tags.filter { !$0.hasPrefix("preset:") }.joined(separator: ", ")
-        let startRamp = profile.ramp ?? RampCurve(interpolation: .linear,
-                                                  keyframes: [RampKeyframe(0, profile.tempF - 15),
-                                                              RampKeyframe(max(profile.timeS, 15), profile.tempF + 15)])
         _draft = State(initialValue: profile)
         _tagsText = State(initialValue: tags)
-        _hasRamp = State(initialValue: profile.ramp != nil)
-        _ramp = State(initialValue: startRamp)
         _saved = State(initialValue: profile)
         _savedTags = State(initialValue: tags)
-        _savedHasRamp = State(initialValue: profile.ramp != nil)
-        _savedRamp = State(initialValue: startRamp)
         self.isNew = isNew
     }
 
     /// True when the form differs from what was last saved. Closing then asks first.
     private var dirty: Bool {
-        draft != saved || tagsText != savedTags || hasRamp != savedHasRamp || (hasRamp && ramp != savedRamp)
+        draft != saved || tagsText != savedTags
     }
 
     var body: some View {
@@ -95,17 +84,27 @@ struct ProfileEditorView: View {
                 TSlider("Boost time", value: $draft.boostTimeS, in: 0...limits.maxBoostTimeS, step: 1) { "+\(Int($0)) s" }
             }
 
+            // Ramps are edited on the Ramp page's editor (v2 R2); this card only links to it.
             TCard {
                 AdaptiveRow {
                     Text("Temperature ramp").font(theme.type.headline).foregroundStyle(p.textPrimary)
                     Spacer()
-                    if hasRamp { EnhancedBadge() }
+                    if store.profile(id: draft.id)?.ramp != nil { EnhancedBadge() }
                 }
-                TToggle("Ramp through the cycle", isOn: $hasRamp)
-                Text("Runs while Terpy is connected, by moving the running session's target. The device itself only stores the base temperature.")
-                    .font(theme.type.caption).foregroundStyle(p.textSecondary)
-                if hasRamp {
-                    RampCurveEditor(curve: $ramp, durationS: draft.timeS, limits: limits)
+                if let r = store.profile(id: draft.id)?.ramp {
+                    Text(ProfileFormat.rampSummary(r, celsius: celsius)).font(theme.type.caption).foregroundStyle(p.textSecondary)
+                } else {
+                    Text("No ramp on this profile.").font(theme.type.caption).foregroundStyle(p.textSecondary)
+                }
+                if isNew {
+                    DisabledReason("Add the profile to your library first, then give it a ramp.")
+                } else {
+                    NavigationLink { RampEditorScreen(profileID: draft.id) } label: {
+                        Label(store.profile(id: draft.id)?.ramp == nil ? "Add a ramp" : "Edit ramp", systemImage: "chart.line.uptrend.xyaxis")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(TButtonStyle(kind: .secondary))
+                    .accessibilityIdentifier("profileEditor.ramp")
                 }
             }
 
@@ -184,7 +183,8 @@ struct ProfileEditorView: View {
         var p = draft
         p.tags = ProfileLibraryOps.cleanTags(tagsText.split(separator: ",").map(String.init))
             + draft.tags.filter { $0.hasPrefix("preset:") }
-        p.ramp = hasRamp ? ramp : nil
+        // The ramp is edited on its own screen; keep whatever the library holds now.
+        p.ramp = store.profile(id: p.id)?.ramp ?? draft.ramp
         let v = store.save(p)
         guard v.isValid else {
             errorText = v.errors.map(\.message).joined(separator: " ")
@@ -196,8 +196,6 @@ struct ProfileEditorView: View {
         // The form now matches what was saved, so closing needs no discard prompt.
         saved = draft
         savedTags = tagsText
-        savedHasRamp = hasRamp
-        savedRamp = ramp
         return true
     }
 }

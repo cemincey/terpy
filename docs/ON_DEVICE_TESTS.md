@@ -2,6 +2,8 @@
 
 One pass through every device feature, in order, on your iPhone 17 Pro Max and Proxy. Each step: **do** → **expect** → *If not:* what to capture. Steps are numbered 1–104 across phases. Write pass/fail per step in the table at the end. The research questions these steps answer are listed in `docs/PROTOCOL_NOTES.md` ("Open [UNCONFIRMED] Proxy assumptions").
 
+> **v2 R2:** the tabs are now Home · Heat · Ramp · Lights · 1v1. Settings is the **gear** at the top right of each tab (Home: next to the battery). Wherever a step says "Settings → …", use the gear. Ramps live on the **Ramp** tab, not on Heat.
+
 ## What you need
 - iPhone (Bluetooth on, charged), the Proxy charged above 50 % and cold, a few dabs' worth of material, swabs.
 - The IPA `Terpy-1.0.0-unsigned.ipa` (CI artifact `Terpy-unsigned-ipa`, or the v1.0.0 draft release). It must come from the `Unsigned IPA` workflow so it carries the unlock key.
@@ -101,7 +103,7 @@ Proxy cold. Settings → Device shows "First-connect backup on file".
     → "Balanced 2" appears; the name is cut to ≤ 16 bytes; star shows; Favorites filter and search "bal" work. *If not:* screenshot.
 30. **Delete + Undo.** Long-press a profile → Delete → **Undo** within 8 s.
     → It returns in the same place. *If not:* screenshot.
-31. **Edit + ramp.** Open "Balanced 2" → **Ramp through the cycle** on, drag the last point up, the first down, add a point. Save.
+31. **Edit + ramp.** Open "Balanced 2" → **Edit ramp** (Ramp page editor), drag the last point up, the first down, add a point. **Save ramp**.
     → Points snap to 5 °F / whole seconds with a tick; nothing above 560 °F or below 350 °F; row shows **Terpy-enhanced**. *If not:* screenshot the editor.
 32. **Never-exceed clamp.** Note your current never-exceed, set Settings → never-exceed to **540 °F**. Reopen "Balanced 2" and try to drag temperature and ramp points higher.
     → Nothing goes above 540 °F (warn limit drops to ≤ 540 too). Set never-exceed back afterwards. *If not:* note the highest value it accepted.
@@ -109,18 +111,18 @@ Proxy cold. Settings → Device shows "First-connect backup on file".
     → Review lists old → new; "Written and verified." + buzz; slot 4 card shows "From your library: Balanced 2"; the Proxy's slot 4 has the new name/temp. *If not:* screenshot the review (mismatch / rollback offer).
 34. **Write interlock.** Start a cycle, open Device slots → Write to slot.
     → "A cycle is running. Stop it first." and the button is disabled. Tap Stop. *If not:* safety fail.
-35. **Ramp follows the slot.** Select slot 4 on the device, start with the **device button**. Watch the Heat tab.
-    → Ramp card "Running"; after Ready the target line follows your curve; "N writes · path live" (write down the path name shown). At the end: "Last: Balanced 2 — Finished with the cycle". Terpy never starts heat. *If not:* note whether the curve ran early by about the preheat length.
+35. **Ramp follows the slot.** Select slot 4 on the device, start with the **device button**. Watch the Ramp tab.
+    → Status shows "Running"; after Ready the setpoint follows your curve and the marker moves along it (write down the status text shown). At the end: "Last: Balanced 2 — Finished with the cycle". Terpy never starts heat. *If not:* note whether the curve ran early by about the preheat length.
 36. **Stop ramp.** Start slot 4 from Terpy (hold) → after Ready tap **Stop ramp**.
     → Cycle keeps running at the device's own target; card says "Stopped by you". *If not:* screenshot.
 37. **Ramp interrupted.** Start slot 4, after Ready turn the phone's Bluetooth off (Control Center) for 30 s, then on.
-    → Device finishes its base cycle; after reconnect the Heat card shows ⚠ "Ramp interrupted (link lost)". *If not:* export diagnostics.
+    → Device finishes its base cycle; after reconnect the Ramp page shows ⚠ "Ramp interrupted (link lost)". *If not:* export diagnostics.
 38. **Home quick edit.** Home → long-press the dial → move temp/time → **Review and save to slot N** → write.
     → Review shows only temp/time; Home chip shows the new values. *If not:* note whether the review sheet appeared at all.
 39. **Slot set.** Profiles → Slot sets → New → assign two slots → Save → **Write set**.
     → One review with both slots; one write; both verified. *If not:* screenshot.
-40. **Reset ramp learning.** Settings → **Reset ramp learning** → confirm.
-    → Confirms ramp memory is cleared; profiles and device slots are unchanged. *If not:* note if the row is missing.
+40. **Reset ramp learning.** Ramp tab → Slot bindings → **Reset ramp learning** → confirm.
+    → Confirms ramp memory is cleared; profiles and device slots are unchanged. *If not:* note if the button is missing.
 41. **Export / import.** Profiles → ⊕ → Export library → Files. Delete one profile; ⊕ → Import JSON… → the file.
     → "Imported N profiles · …"; name clashes get a "2" suffix; nothing overwritten. *If not:* screenshot.
 42. **Restore originals.** Device slots → **Review restore…** → Write.
@@ -273,7 +275,7 @@ Open the **Lights** tab.
 
 ## Phase 11 — Owner-report fixes (2026-11-13: ramp presets, calibration, Home sliders)
 
-105. **Temperature ramps section.** Heat tab → scroll below "Temperature ramping" → "Temperature ramps". Every row shows a name, a one-line intent and a mini curve. Tap **Rise**: the row gets a check and "Armed: Rise"; the "Temperature ramping" card now says the next cycle on this slot runs it. **No heat starts.** Drag Intensity to 50 % and back to 150 %: the mini curves flatten / deepen, and the armed ramp follows. Hold-to-start a cycle: the ramp runs (status "Running"). While running, the ramp rows are greyed out ("Stop the cycle to change the ramp"). Stop. Tap **Remove**: the ramp is gone, the slot itself is unchanged. Repeat once with a §7.4 curve (e.g. **Session step**).
+105. **Ramp presets.** Ramp tab → Presets. Every row shows a name, a one-line intent and a mini curve. Tap **Rise**: the row gets a check and "Armed: Rise"; the Status card now says the next cycle on this slot runs it, and a note under the presets says what was armed (and Undo). **No heat starts.** Drag Intensity to 50 % and back to 150 %: the mini curves flatten / deepen, and the armed ramp follows. Hold-to-start a cycle: the ramp runs (status "Running"). While running, the ramp rows are greyed out ("Stop the cycle to change the ramp"). Stop. Tap **Remove ramp** in Status: the ramp is gone, the slot itself is unchanged. Repeat once with a §7.4 curve (e.g. **Session step**).
 106. **Pull calibration.** 1v1 → Calibrate (or Onboarding step 4). Start: step 1 "Rest" counts down 4 s with the progress bar filling to a quarter. Step 2: take three normal pulls (Demo: hold "Hold to draw" ~1.5 s, let go fully, three times — or tap **Do the pulls for me (Demo)**). The counter goes 0/3 → 3/3 and the result card shows **Resting level**, **Span** and **Pulls 3**. Then tap Start, hold the demo button for > 10 s: it fails with "A pull never ended…" and a **Try again** button. On the real Proxy: note the resting level and span you got.
 107. **Home temperature sliders.** Home → long-press the dial → Edit sheet. Temperature and Time sliders: value text sits right-aligned on one line, thumb is never clipped at either end, the fill lines up with the track, range ends show under each track. Every drag step is 5 °F / 5 s. Switch Settings → Units to °C: the value reads in °C with "… °F on the device" under it, and the dial reads "Target NNN °C". Check all three themes (Glassware, Soft Clay, Tagged) and one accessibility text size (title and value stack instead of overlapping). With no device connected the dial shows "--" instead of 0°.
 108. **Start-flavor sheet follows the slot.** With the Proxy connected and idle, run **Start a flavor** for a slot other than the active one. The sheet's text names that slot's profile and temperature within ~2 s of connecting (the chip row highlights it). Start a cycle from Home, then run the shortcut: the sheet opens but the slot does **not** change mid-cycle and Start is disabled until the cycle ends.
@@ -385,6 +387,31 @@ Run after sideloading the R1 build. Nothing here starts heat; where a step needs
 176. **Score reveal text.** Finish a 1v1 round with VoiceOver on.
      → Both sides' component values are spoken; the rank-up announcement plays once.
 
+## Phase 15 — v2 R2: Heat and Ramp are two pages (steps 180–189)
+
+Nothing here starts heat. Use Demo mode for anything you don't want on the real Proxy.
+
+180. **Tabs and gear.** Look at the tab bar and the top of each tab.
+     → Home · Heat · Ramp · Lights · 1v1. A gear sits top right on every tab (on Home, next to the battery). Tapping it opens Settings inside that tab with a back button; the cycle strip stays visible during a cycle. Re-tapping the tab returns to its root and leaves Settings.
+181. **Heat has no ramp setup.** Open Heat.
+     → Live status, graph, Start/Stop/Boost, timers, preset and Edit slot, recent cycles. No ramp card and no ramp list. With a ramp armed, one line "Ramp armed: <name> ›" opens the Ramp tab.
+182. **Ramp page.** Open Ramp.
+     → Status (slot, toggle, what is armed or "No ramp. This slot holds one temperature."), Curve (when a ramp exists), Presets, My ramps, Slot bindings with Reset ramp learning.
+183. **Arm says what it did.** Arm a preset on a slot whose profile has a custom ramp.
+     → A note says it replaced that ramp, with **Undo**; Undo restores the old ramp. Arming on a slot with no library profile says Terpy added one. No heat starts, nothing is written to the device.
+184. **Curve and editor.** Tap the curve.
+     → The editor opens (drag points, add/remove, snap 5 °F / 1 s). Save ramp: "Saved." The armed badge no longer names a preset you changed by hand. Back with unsaved edits asks first.
+185. **My ramps.** New custom ramp; then Duplicate, Rename and Remove ramp from a row's menu.
+     → New opens the editor on a profile mirroring the slot. Remove shows Undo and restores the curve.
+186. **Slot bindings.** Choose a ramp for a different slot; then "No ramp".
+     → The row says "Follows <name>" / "No ramp"; nothing is written to the device; choices are greyed with a reason while a cycle runs.
+187. **Live marker.** Start a cycle (hold) on a slot with a ramp; open the Ramp tab after Ready.
+     → Status "Running", the setpoint matches the device, "Next: <temp> at <s> s", and the marker moves along the curve. Note whether the marker leads or lags the real target (it is approximate). Stop ramp: the cycle keeps running.
+188. **Home and Profiles.** Home with a ramp armed; the profile editor.
+     → Home shows one line "Ramp armed: <name> ›". The profile editor has no inline curve: "Edit ramp" opens the same editor and a saved ramp is kept when you then Save the profile.
+189. **Reset learning.** Ramp tab → Reset ramp learning → confirm; then with no device claimed.
+     → "Ramp learning reset…" appears under the button and it stays usable; with no device it says there is nothing to reset.
+
 ## Wrap-up (optional, destructive, do last)
 
 103. **Reset app data.** Data & privacy → Reset → type RESET.
@@ -426,4 +453,5 @@ Run after sideloading the R1 build. Nothing here starts heat; where a step needs
 | 110–129 v1.0.1 stability (draw, reconnect, stop, care, backup, haptics) | | |
 | 130–150 v1.4 themes, moments, progression, House | | |
 | 160–176 v2 R1 flow, feel, UI fixes | | |
+| 180–189 v2 R2 Ramp page, Settings gear | | |
 | Failed step numbers | | |
