@@ -98,11 +98,14 @@ struct RowChevron: View {
 /// while the content scrolls (v2 R1 C3). Hairline on top, theme background behind it.
 struct PinnedBar: ViewModifier {
     @Environment(\.theme) private var theme
+    /// 0 in sheets and covers; the tab bar's height inside a tab, so the bar sits above it, not under it.
+    @Environment(\.tabBarClearance) private var clearance
 
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, theme.space.margin)
             .padding(.vertical, Space.s)
+            .padding(.bottom, clearance)
             .frame(maxWidth: .infinity)
             .background(alignment: .top) {
                 theme.palette.background.opacity(0.94)

@@ -101,30 +101,40 @@ struct ProfileRowView: View {
     }
 }
 
-/// Short-lived banner with an optional Undo (library delete).
+/// Short-lived result banner with an optional Undo (library delete, add, duplicate...). Mount it as a
+/// bottom `safeAreaInset` so it is on screen wherever the list is scrolled, next to the thumb that just
+/// tapped; it adds its own tab-bar clearance and nothing at all while there is no notice.
 struct ProfileNoticeBanner: View {
     @Environment(\.theme) private var theme
+    @Environment(\.tabBarClearance) private var clearance
     var store: ProfileStore
 
     var body: some View {
         if let n = store.notice {
-            HStack(spacing: Space.m) {
+            AdaptiveRow(spacing: Space.s) {
                 Text(n.text)
                     .font(theme.type.callout)
                     .foregroundStyle(theme.palette.textPrimary)
-                Spacer(minLength: 0)
-                if n.canUndo { TButton("Undo", systemImage: "arrow.uturn.backward", kind: .primary) { store.undoDelete() } }
-                Button { store.dismissNotice() } label: {
-                    Image(systemName: "xmark").foregroundStyle(theme.palette.textSecondary).frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: Space.xs) {
+                    if n.canUndo { TButton("Undo", systemImage: "arrow.uturn.backward", kind: .primary) { store.undoDelete() } }
+                    Button { store.dismissNotice() } label: {
+                        Image(systemName: "xmark").foregroundStyle(theme.palette.textSecondary).frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(TTapStyle())
+                    .accessibilityLabel("Dismiss")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss")
             }
             .padding(Space.m)
             .themedSurface(.card)
+            .padding(.horizontal, theme.space.margin)
+            .padding(.bottom, Space.s + clearance)
             .transition(theme.reduceMotion ? AnyTransition.opacity
-                                           : AnyTransition.move(edge: .top).combined(with: .opacity))
+                                           : AnyTransition.move(edge: .bottom).combined(with: .opacity))
+            .accessibilityElement(children: .contain)
+            .onAppear { AccessibilityNotification.Announcement(n.text).post() }
         }
     }
 }
@@ -188,7 +198,25 @@ struct SlotReviewSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollIndicators(.hidden)
         .interactiveDismissDisabled(flow.stage == .writing || flow.stage == .rollingBack)
+        // The write button stays on screen however many slots changed or how large the text is.
+        .safeAreaInset(edge: .bottom, spacing: 0) { stickyActions }
+    }
+
+    @ViewBuilder private var stickyActions: some View {
+        if flow.stage == .review, !flow.plans.isEmpty {
+            VStack(spacing: Space.s) {
+                TButton("Write \(flow.changeCount) change\(flow.changeCount == 1 ? "" : "s") to the device",
+                        systemImage: "square.and.arrow.down", kind: .primary, fullWidth: true) {
+                    Task { await flow.confirm() }
+                }
+                .disabled(!flow.canExecute)
+                .accessibilityIdentifier("slotReview.write")
+                TButton("Cancel", fullWidth: true) { flow.dismiss() }
+            }
+            .padding(.top, Space.s)
+        }
     }
 
     @ViewBuilder private func review(celsius: Bool) -> some View {
@@ -205,16 +233,16 @@ struct SlotReviewSheet: View {
         }
         ForEach(flow.plans, id: \.slot) { plan in
             TCard(compact: true) {
-                HStack {
+                AdaptiveRow {
                     Text("Slot \(plan.slot + 1)").font(theme.type.headline).foregroundStyle(p.textPrimary)
                     Spacer()
                     if !plan.adjustments.isEmpty { TBadge("Clamped", systemImage: "arrow.down.right.and.arrow.up.left", tone: .warning) }
                 }
                 ForEach(Array(plan.changes.enumerated()), id: \.offset) { _, c in
-                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    AdaptiveRow(spacing: Space.s, alignment: .firstTextBaseline) {
                         Text(SlotChangeText.fieldName(c.field).capitalized)
                             .font(theme.type.caption).foregroundStyle(p.textSecondary)
-                            .frame(width: 92, alignment: .leading)
+                            .frame(minWidth: 92, alignment: .leading)
                         Text(SlotChangeText.value(c.old, celsius: celsius))
                             .font(theme.type.numeralsSmall).foregroundStyle(p.textSecondary).strikethrough()
                         Image(systemName: "arrow.right").font(.caption).foregroundStyle(p.textSecondary)
@@ -238,12 +266,6 @@ struct SlotReviewSheet: View {
         if !flow.plans.isEmpty {
             Text("Terpy backs up the current values, writes each field in order and reads it back. Ramps and lighting stay in Terpy.")
                 .font(theme.type.caption).foregroundStyle(p.textSecondary)
-            TButton("Write \(flow.changeCount) change\(flow.changeCount == 1 ? "" : "s") to the device",
-                    systemImage: "square.and.arrow.down", kind: .primary, fullWidth: true) {
-                Task { await flow.confirm() }
-            }
-            .disabled(!flow.canExecute)
-            TButton("Cancel", fullWidth: true) { flow.dismiss() }
         }
     }
 }
@@ -255,11 +277,54 @@ extension View {
     }
 }
 
+/// Presents the review sheet with its own chrome instead of `tSheet`: the X is disabled while the device
+/// is being written or rolled back (the swipe is already blocked), so the "Restore previous values"
+/// offer can't be lost by closing mid-write, and the sheet opens full height once there is a plan to read.
 private struct SlotReviewPresenter: ViewModifier {
+    @Environment(\.theme) private var theme
     @Bindable var flow: SlotSyncFlow
+
+    private var locked: Bool { flow.stage == .writing || flow.stage == .rollingBack }
+
     func body(content: Content) -> some View {
-        content.tSheet(isPresented: $flow.isPresented, title: flow.job?.title ?? "Write to device") {
-            SlotReviewSheet(flow: flow)
+        content.sheet(isPresented: $flow.isPresented) {
+            VStack(alignment: .leading, spacing: Space.l) {
+                header
+                SlotReviewSheet(flow: flow)
+            }
+            .padding(theme.space.margin)
+            .environment(\.theme, theme)
+            .environment(\.tabBarClearance, 0)   // sheets cover the tab bar
+            .presentationDetents(flow.plans.isEmpty ? [.medium, .large] : [.large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground {
+                ThemedBackdrop(animated: false).environment(\.theme, theme)
+            }
+            .preferredColorScheme(theme.colorScheme)
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            Text(flow.job?.title ?? "Write to device")
+                .font(theme.type.title)
+                .foregroundStyle(theme.palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button {
+                flow.isPresented = false
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.body.weight(theme.symbolWeight))
+                    .foregroundStyle(theme.palette.textPrimary)
+                    .frame(width: 44, height: 44)
+                    .themedSurface(.circle)
+            }
+            .buttonStyle(TTapStyle())
+            .disabled(locked)
+            .opacity(locked ? 0.35 : 1)
+            .accessibilityLabel("Close")
+            .accessibilityHint(locked ? "Unavailable while the device is being written." : "")
         }
     }
 }
@@ -308,10 +373,9 @@ struct SlotQuickEditView: View {
             }
             .disabled(dev.phase.isRunning || !model.deviceAvailable)
             if dev.phase.isRunning {
-                Text("Stop the cycle to edit the profile.").font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
+                DisabledReason("Stop the cycle to edit the profile.")
             } else if !model.deviceAvailable {
-                Text("Connect your device (or turn on Demo mode) to edit its slots.")
-                    .font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
+                DisabledReason("Connect your device (or turn on Demo mode) to edit its slots.")
             }
         }
         .onAppear {
