@@ -1,8 +1,11 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
-// Faceoff round Live Activity (§7.11): round, scores and the bot's line.
+// Faceoff round Live Activity (§7.11): round, scores and the bot's line. A round heats the device, so
+// it carries Stop too: the same `StopHeatIntent` the Heat activity uses, unchanged (it only stops heat;
+// no intent reachable from here starts it).
 
 struct FaceoffLiveActivity: Widget {
     var body: some WidgetConfiguration {
@@ -15,29 +18,32 @@ struct FaceoffLiveActivity: Widget {
             let bot = Color(terpyHex: context.attributes.botColorHex)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         Text("YOU").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                         Text("\(s.playerScore)").font(.title.weight(.heavy)).foregroundStyle(WidgetStyle.ember)
                     }
-                    .padding(.leading, 6)
+                    .padding(.leading, Space.xs)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 2) {
+                    VStack(alignment: .trailing, spacing: Space.xs) {
                         Text(context.attributes.botName.uppercased()).font(.caption2.weight(.semibold))
                             .foregroundStyle(.secondary).lineLimit(1)
                         Text("\(s.botScore)").font(.title.weight(.heavy)).foregroundStyle(bot)
                     }
-                    .padding(.trailing, 6)
+                    .padding(.trailing, Space.xs)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    VStack(spacing: 2) {
+                    VStack(spacing: Space.xs) {
                         Text("Round \(s.round) of \(s.bestOf)").font(.headline)
                         Text(s.status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text("“\(s.botLine)”").font(.caption).italic().lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .center)
+                    HStack(spacing: Space.s) {
+                        Text("“\(s.botLine)”").font(.caption).italic().lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        FaceoffStopButton()
+                    }
                 }
             } compactLeading: {
                 Text("\(s.playerScore)").font(.caption.weight(.heavy)).foregroundStyle(WidgetStyle.ember)
@@ -59,7 +65,7 @@ struct FaceoffLockScreenView: View {
     var state: FaceoffActivityAttributes.ContentState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             HStack {
                 Text("1v1 · \(attributes.mode)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
@@ -75,10 +81,33 @@ struct FaceoffLockScreenView: View {
                     Text("Rip \(rip)").font(.subheadline.weight(.bold))
                 }
             }
-            Text(state.status).font(.subheadline)
-            Text("“\(state.botLine)”").font(.caption).italic().foregroundStyle(.secondary).lineLimit(2)
+            // Status and the bot's line on the left, Stop on the right: the activity has a fixed height,
+            // so Stop shares a row rather than adding one.
+            HStack(alignment: .center, spacing: Space.s) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(state.status).font(.subheadline).lineLimit(1)
+                    Text("“\(state.botLine)”").font(.caption).italic().foregroundStyle(.secondary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                FaceoffStopButton()
+            }
         }
         .foregroundStyle(.white)
-        .padding(14)
+        .padding(Space.m)
+    }
+}
+
+/// Stop for the round activity. Reuses `StopHeatIntent` as is; label colour chosen for contrast on the fill.
+struct FaceoffStopButton: View {
+    var body: some View {
+        Button(intent: StopHeatIntent()) {
+            Label("Stop", systemImage: "stop.fill")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(WidgetStyle.label(onHex: WidgetStyle.lowHex))
+                .frame(minHeight: 28)   // space-ok: tap target height
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(WidgetStyle.low)
+        .accessibilityLabel("Stop heat")
     }
 }

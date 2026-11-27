@@ -234,7 +234,8 @@ final class BackgroundServices: TerpyIntentHandler {
         return .init(phase: d.phase.rawValue, tempF: Int(d.heaterF.rounded()), targetF: Int(d.targetF.rounded()),
                      progress: d.progress, endsAt: endsAt, profileName: d.activeProfile.name,
                      profileColorHex: d.activeProfile.colorHex, batteryPct: lastBatteryPct,
-                     connected: d.link.isConnected, statusText: d.link.label, boosts: d.boostCount)
+                     connected: d.link.isConnected, statusText: d.link.label, boosts: d.boostCount,
+                     celsius: model.units == .celsius)
     }
 
     private func snapshot(_ d: DeviceStore, now: Date, available: Bool) -> WidgetSnapshot {
@@ -253,7 +254,8 @@ final class BackgroundServices: TerpyIntentHandler {
                               batteryPct: lastBatteryPct, charging: d.isCharging, lastSession: last,
                               lastRipScore: rip, rankName: nil, rating: nil,
                               todayCycles: recorder.todayCount(now: now, demo: d.isDemo),
-                              palette: ThemeCatalog.widgetPalette(model.themeID))
+                              palette: ThemeCatalog.widgetPalette(model.themeID),
+                              celsius: model.units == .celsius)
     }
 
     // MARK: App lifecycle

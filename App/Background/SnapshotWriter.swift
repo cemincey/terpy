@@ -8,6 +8,10 @@ import WidgetKit
 @MainActor
 final class SnapshotWriter {
     static let minReloadInterval: TimeInterval = 60
+    /// While the app is running it rewrites the snapshot (fresh `updatedAt`) and reloads at least this
+    /// often even if nothing changed, so a widget that gates "Connected" / "Heating" on freshness
+    /// (`WidgetSnapshot.staleAfter`, 120 s) doesn't call a live, idle app "last seen" minutes ago.
+    static let heartbeat: TimeInterval = 90
 
     private var lastWritten: WidgetSnapshot?
     private var lastFingerprint: String?
@@ -31,12 +35,13 @@ final class SnapshotWriter {
 
         var comparable = snap
         comparable.updatedAt = lastWritten?.updatedAt ?? snap.updatedAt
-        guard force || comparable != lastWritten else { return }
+        let heartbeatDue = lastWritten.map { snap.updatedAt.timeIntervalSince($0.updatedAt) >= Self.heartbeat } ?? false
+        guard force || heartbeatDue || comparable != lastWritten else { return }
         guard groupAvailable, SnapshotStore.write(snap) else { return }
         lastWritten = snap
 
         let fp = Self.fingerprint(snap)
-        guard force || fp != lastFingerprint else { return }
+        guard force || heartbeatDue || fp != lastFingerprint else { return }
         lastFingerprint = fp
         scheduleReload()
     }
@@ -66,7 +71,7 @@ final class SnapshotWriter {
     /// What the widgets visibly depend on (battery in 5 % steps; temperature is not shown).
     private static func fingerprint(_ s: WidgetSnapshot) -> String {
         [s.deviceName, "\(s.isDemo)", "\(s.connected)", s.statusText, s.phase,
-         "\((s.batteryPct ?? -5) / 5)", "\(s.charging)",
+         "\((s.batteryPct ?? -5) / 5)", "\(s.charging)", "\(s.celsius ?? false)",
          "\(s.lastSession?.endedAt.timeIntervalSince1970 ?? 0)", "\(s.lastRipScore ?? -1)",
          s.rankName ?? "", "\(s.rating ?? -1)", "\(s.todayCycles)"].joined(separator: "|")
     }
