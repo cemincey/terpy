@@ -25,7 +25,6 @@ struct HoldToStartButton: View {
                 guard enabled else { return }
                 if fired { fired = false; return }   // release after a completed hold
                 hint = true
-                Haptics.selection()
             } label: {
                 HStack(spacing: Space.s) {
                     Image(systemName: "flame.fill")

@@ -57,7 +57,7 @@ struct FaceoffRosterSettingsView: View {
                         .contentShape(Rectangle())
                         .themedSurface(.control)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(TTapStyle())
                     .accessibilityElement(children: .combine)
                     .accessibilityHint("Rename")
                 }

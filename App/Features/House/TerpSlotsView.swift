@@ -24,7 +24,6 @@ struct TerpSlotsView: View {
         let economy = EconomyHub.store(for: model)
         let reels = economy.config.slots.reels
         TScreen(id: "house.slots", title: "Terp Slots", subtitle: "Three reels · one payline", showsNavBar: true) {
-            HouseRunningStop()
             if economy.houseEnabled {
                 HouseBalanceLine(balance: heldBalance ?? economy.balance)
                 SlotMachineWindow(reels: reels, stops: stops, spinning: spinningReels,
@@ -34,12 +33,10 @@ struct TerpSlotsView: View {
                 SlotSpinControl(bet: bet, enabled: !busy && economy.balance >= bet,
                                 onTap: { spinOnce() }, onHoldChanged: { holdChanged($0) })
                 if economy.balance < bet {
-                    Text("The balance is below this bet.")
-                        .font(theme.type.caption)
-                        .foregroundStyle(theme.palette.textSecondary)
+                    HouseBrokeNote(balance: economy.balance, needed: bet)
                 }
                 if let error {
-                    Text(error).font(theme.type.callout).foregroundStyle(theme.palette.danger)
+                    TNote(error, tone: .error) { self.error = nil }
                 }
                 TButton("Odds and paytable", systemImage: "list.number", fullWidth: true) { showOdds = true }
                     .accessibilityIdentifier("house.slots.odds")

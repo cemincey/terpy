@@ -1,6 +1,57 @@
 import SwiftUI
 import TerpyKit
 
+// MARK: - Leaving a match
+
+/// Every way out of a match asks first (v2 R1 A3): leaving forfeits an open wager and does not stop a
+/// running heat cycle, so the dialog says both, and offers Stop. `settled` is true once the match is
+/// over (the wager was already paid), so only the heating warning applies.
+struct QuitMatchDialog: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var isPresented: Bool
+    var store: FaceoffStore
+    var settled = false
+
+    private var heating: Bool { model.device.phase.isRunning }
+
+    private var stake: Int {
+        guard !settled, let wager = EconomyHub.store(for: model).openWager(matchID: store.matchID) else { return 0 }
+        return wager.stake + (wager.prop?.stake ?? 0)
+    }
+
+    private var message: String {
+        var parts: [String] = []
+        if heating { parts.append("Your device may still be heating: leaving the match does not stop it.") }
+        if stake > 0 { parts.append("Your \(stake)-Terp wager is forfeited.") }
+        if parts.isEmpty { parts.append(settled ? "Back to the 1v1 lobby." : "No rating change.") }
+        return parts.joined(separator: " ")
+    }
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(settled ? "Leave the results?" : "Leave this match?",
+                                   isPresented: $isPresented, titleVisibility: .visible) {
+            if heating {
+                Button("Stop heat and leave", role: .destructive) {
+                    model.device.stopHeat()
+                    store.quit()
+                }
+            }
+            Button(heating ? "Leave, keep heating" : (settled ? "Leave" : "Leave match"), role: .destructive) {
+                store.quit()
+            }
+            Button(settled ? "Stay" : "Keep playing", role: .cancel) {}
+        } message: {
+            Text(message)
+        }
+    }
+}
+
+extension View {
+    func quitMatchDialog(isPresented: Binding<Bool>, store: FaceoffStore, settled: Bool = false) -> some View {
+        modifier(QuitMatchDialog(isPresented: isPresented, store: store, settled: settled))
+    }
+}
+
 // MARK: - Pre-round card (§7.8.2)
 
 struct FaceoffPreRoundView: View {
@@ -8,84 +59,147 @@ struct FaceoffPreRoundView: View {
     @Environment(AppModel.self) private var model
     var store: FaceoffStore
     @State private var confirmLoad = false
+    @State private var confirmQuit = false
+    @State private var wagerDraft = WagerDraft()
+    @State private var askAboutStake = false
+    @State private var readyNote: String?
 
     var body: some View {
+        if let match = store.match {
+            content(match)
+                .safeAreaInset(edge: .bottom, spacing: 0) { readyBar }
+                .quitMatchDialog(isPresented: $confirmQuit, store: store)
+                .confirmationDialog(stakeDialogTitle, isPresented: $askAboutStake, titleVisibility: .visible) {
+                    Button("Place wager and start") { placeThenStart() }
+                    Button("Start without a wager") { store.startCountdown() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("It isn't booked yet. Without placing it, this match runs with no wager and nothing is staked.")
+                }
+        }
+    }
+
+    private var stakeDialogTitle: String {
+        "Place your \(wagerDraft.stake)-Terp wager?"
+    }
+
+    private func content(_ match: FaceoffMatch) -> some View {
         let p = theme.palette
         let dev = model.device
-        if let match = store.match {
-            TScreen(id: "faceoff.preround", title: "Round \(match.currentRound)",
-                    subtitle: "\(match.config.mode.title) · \(match.maxRounds == 1 ? "one round" : "best of \(match.maxRounds)")") {
-                scoreLine(match)
+        return TScreen(id: "faceoff.preround", title: "Round \(match.currentRound)",
+                subtitle: "\(match.config.mode.title) · \(match.maxRounds == 1 ? "one round" : "best of \(match.maxRounds)")") {
+            scoreLine(match)
 
-                TCard(sticker: true, stickerShadow: p.accent2) {
-                    HStack(spacing: Space.m) {
-                        if let persona = match.persona {
-                            PersonaEmblem(persona: persona, size: 60)
-                        } else {
-                            Image(systemName: "figure.walk.motion")
-                                .font(.largeTitle.weight(theme.symbolWeight))
-                                .foregroundStyle(p.accentText)
-                                .frame(width: 60, height: 60)
-                        }
-                        VStack(alignment: .leading, spacing: Space.xs) {
-                            Text(store.opponentName)
-                                .font(theme.type.title)
-                                .foregroundStyle(p.textPrimary)
-                            Text(match.persona?.title ?? (store.ghost?.label ?? "Your best session"))
-                                .font(theme.type.caption)
-                                .foregroundStyle(p.textSecondary)
-                        }
+            TCard(sticker: true, stickerShadow: p.accent2) {
+                HStack(spacing: Space.m) {
+                    if let persona = match.persona {
+                        PersonaEmblem(persona: persona, size: 60)
+                    } else {
+                        Image(systemName: "figure.walk.motion")
+                            .font(.largeTitle.weight(theme.symbolWeight))
+                            .foregroundStyle(p.accentText)
+                            .frame(width: 60, height: 60)
                     }
-                    if let line = match.rounds.isEmpty ? store.introLine : store.lastBanter {
-                        Text("“\(line)”")
-                            .font(theme.type.body.italic())
+                    VStack(alignment: .leading, spacing: theme.space.captionGap) {
+                        Text(store.opponentName)
+                            .font(theme.type.title)
                             .foregroundStyle(p.textPrimary)
-                    }
-                    if match.persona != nil {
-                        Text("\(match.config.difficulty.label) difficulty\(match.config.keepItClose ? " · keep it close" : "")")
+                        Text(match.persona?.title ?? (store.ghost?.label ?? "Your best session"))
                             .font(theme.type.caption)
                             .foregroundStyle(p.textSecondary)
                     }
                 }
-                .accessibilityElement(children: .combine)
-
-                if match.persona != nil { rulesCard(match) }
-
-                TCard {
-                    Text("Your profile")
-                        .font(theme.type.caption.weight(.semibold))
-                        .foregroundStyle(p.textSecondary)
-                    let prof = dev.activeProfile
-                    if store.rules == .botsRules, let loaded = store.loaded {
-                        Text("\(loaded.preset.name) · \(Int(loaded.preset.targetF)) °F · \(Int(loaded.preset.durationS)) s on profile \(loaded.slot + 1)")
-                            .font(theme.type.body.weight(.semibold))
-                            .foregroundStyle(p.textPrimary)
-                    } else {
-                        Text("\(prof.name) · \(prof.tempF) °F · \(prof.seconds) s")
-                            .font(theme.type.body.weight(.semibold))
-                            .foregroundStyle(p.textPrimary)
-                    }
-                    Text("When you're ready, Terpy counts down. Then you start the heat (device button or Start). The scored window opens when the chamber is up to temperature.")
+                if let line = match.rounds.isEmpty ? store.introLine : store.lastBanter {
+                    Text("“\(line)”")
+                        .font(theme.type.body.italic())
+                        .foregroundStyle(p.textPrimary)
+                }
+                if match.persona != nil {
+                    Text("\(match.config.difficulty.label) difficulty\(match.config.keepItClose ? " · keep it close" : "")")
                         .font(theme.type.caption)
                         .foregroundStyle(p.textSecondary)
                 }
+            }
+            .accessibilityElement(children: .combine)
 
-                HouseWagerCard(store: store)   // N5 §6.3: stake + prop bet (hidden for Ghost / Keep it close / House off)
+            if match.persona != nil { rulesCard(match) }
 
-                if !dev.isConnected {
-                    Label("Connect your Proxy or turn on Demo mode to play a round.", systemImage: "antenna.radiowaves.left.and.right.slash")
-                        .font(theme.type.callout)
-                        .foregroundStyle(p.warning)
+            profileCard(dev)
+
+            if let notice = store.wagerNotice {
+                TNote(notice, tone: .warning) { store.wagerNotice = nil }
+            }
+            HouseWagerCard(store: store, draft: $wagerDraft)   // N5 §6.3: stake + prop bet (hidden for Ghost / Keep it close / House off)
+
+            if !dev.isConnected {
+                TCard {
+                    Label("No device connected", systemImage: "antenna.radiowaves.left.and.right.slash")
+                        .font(theme.type.headline)
+                        .foregroundStyle(p.textPrimary)
+                    OfflineActions(message: "Connect your Proxy or turn on Demo mode to play a round.", allowClaim: false)
                 }
+            }
 
-                TButton("Ready", systemImage: "flag.checkered", kind: .primary, fullWidth: true) {
-                    store.startCountdown()
-                }
+            TButton("Quit match", systemImage: "xmark", fullWidth: true) { confirmQuit = true }
+                .accessibilityIdentifier("faceoff.quit")
+        }
+    }
+
+    private func profileCard(_ dev: DeviceStore) -> some View {
+        let p = theme.palette
+        return TCard {
+            Text("Your profile")
+                .font(theme.type.caption.weight(.semibold))
+                .foregroundStyle(p.textSecondary)
+            let prof = dev.activeProfile
+            if store.rules == .botsRules, let loaded = store.loaded {
+                Text("\(loaded.preset.name) · \(Int(loaded.preset.targetF)) °F · \(Int(loaded.preset.durationS)) s on profile \(loaded.slot + 1)")
+                    .font(theme.type.body.weight(.semibold))
+                    .foregroundStyle(p.textPrimary)
+            } else {
+                Text("\(prof.name) · \(prof.tempF) °F · \(prof.seconds) s")
+                    .font(theme.type.body.weight(.semibold))
+                    .foregroundStyle(p.textPrimary)
+            }
+            Text("When you're ready, Terpy counts down. Then you start the heat (device button or Start). The scored window opens when the chamber is up to temperature.")
+                .font(theme.type.caption)
+                .foregroundStyle(p.textSecondary)
+        }
+    }
+
+    /// Pinned: Ready is always on screen, with the reason when it's off.
+    private var readyBar: some View {
+        let dev = model.device
+        return VStack(spacing: Space.s) {
+            if let readyNote {
+                TNote(readyNote, tone: .error) { self.readyNote = nil }
+            }
+            TButton("Ready", systemImage: "flag.checkered", kind: .primary, fullWidth: true) { readyTapped() }
                 .disabled(!dev.isConnected || store.presetBusy)
                 .accessibilityIdentifier("faceoff.ready")
-
-                TButton("Quit match", systemImage: "xmark", fullWidth: true) { store.quit() }
+            if !dev.isConnected {
+                DisabledReason("Connect your Proxy or use Demo mode to play a round.")
+            } else if store.presetBusy {
+                DisabledReason("Loading the profile. Ready unlocks when it's done.")
             }
+        }
+        .pinnedBar()
+    }
+
+    private func readyTapped() {
+        readyNote = nil
+        if HouseWagerCard.unplacedStake(wagerDraft, store: store, model: model) != nil {
+            askAboutStake = true
+        } else {
+            store.startCountdown()
+        }
+    }
+
+    private func placeThenStart() {
+        if let refusal = HouseWagerCard.place(wagerDraft, store: store, model: model) {
+            readyNote = "The wager wasn't placed: \(refusal) Nothing was charged and the match hasn't started."
+        } else {
+            store.startCountdown()
         }
     }
 
@@ -111,7 +225,7 @@ struct FaceoffPreRoundView: View {
                 .font(theme.type.headline)
                 .foregroundStyle(p.textPrimary)
             TSegmented([FaceoffRules.yourRules, .botsRules], selection: Binding(
-                get: { store.rules }, set: { store.setRules($0) })) { $0 == .yourRules ? "Your Rules" : "Bot's Rules" }
+                get: { store.rules }, set: { store.setRules($0) }), groupLabel: "Rules") { $0 == .yourRules ? "Your Rules" : "Bot's Rules" }
                 .disabled(!store.canChangeRules)
             if store.rules == .yourRules {
                 Text("Play your own profile. A heat-difficulty factor evens out hot and gentle profiles, so technique decides it.")
@@ -128,7 +242,7 @@ struct FaceoffPreRoundView: View {
                     }
                     .disabled(store.presetBusy || !model.device.canLoadFaceoffPreset)
                     if let blocker = model.device.faceoffPresetBlocker {
-                        Text(blocker).font(theme.type.caption).foregroundStyle(p.textSecondary)
+                        DisabledReason(blocker)
                     }
                     Text("Or skip it and play the bot's rules on your current profile (temperature adherence is then judged against it).")
                         .font(theme.type.caption)
@@ -146,7 +260,7 @@ struct FaceoffPreRoundView: View {
             }
             if match.config.mode == .daily { DailyReplayNote() }
             if let e = store.presetError {
-                Text(e).font(theme.type.caption).foregroundStyle(p.danger)
+                TNote(e, tone: .error) { store.presetError = nil }
             }
         }
         .confirmationDialog(confirmTitle, isPresented: $confirmLoad, titleVisibility: .visible) {
@@ -190,15 +304,24 @@ struct FaceoffCountdownView: View {
                 .foregroundStyle(p.textPrimary)
                 .multilineTextAlignment(.center)
             Spacer()
-            TButton("Cancel", systemImage: "xmark") { store.quit() }
+            // Back to the pre-round card: nothing is forfeited and the match stays open.
+            TButton("Back", systemImage: "chevron.left") { store.cancelCountdown() }
+                .accessibilityLabel("Cancel the countdown and go back")
+                .accessibilityIdentifier("faceoff.countdown.back")
                 .padding(.bottom, Space.xl)
         }
-        .padding(.horizontal, Space.xl)
+        .padding(.horizontal, theme.space.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
-        // N3 §4.3: one tick per number.
-        .onAppear { MomentFeedback.countdownTick() }
-        .onChange(of: value) { _, _ in MomentFeedback.countdownTick() }
+        // N3 §4.3: one tick per number, and one spoken number for VoiceOver.
+        .onAppear {
+            MomentFeedback.countdownTick()
+            AccessibilityNotification.Announcement("Get ready. \(value)").post()
+        }
+        .onChange(of: value) { _, now in
+            MomentFeedback.countdownTick()
+            AccessibilityNotification.Announcement("\(now)").post()
+        }
     }
 }
 
@@ -208,21 +331,45 @@ struct FaceoffLiveView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     var store: FaceoffStore
+    @State private var confirmQuit = false
 
     var body: some View {
         let p = theme.palette
         let live = store.live
         let dev = model.device
-        VStack(spacing: Space.m) {
-            botHalf
-            Rectangle().fill(p.stroke).frame(height: max(theme.shape.hairline, 1))
-                .accessibilityHidden(true)
-            youHalf(live)
-            Spacer(minLength: 0)
-            controls(live, dev)
+        ScrollView {
+            VStack(spacing: theme.space.rowGap) {
+                // Quit and End round live at the top of the page, a whole screen away from Stop.
+                roundActions(live)
+                botHalf
+                Rectangle().fill(p.stroke).frame(height: max(theme.shape.hairline, 1))
+                    .accessibilityHidden(true)
+                youHalf(live)
+            }
+            .padding(.horizontal, theme.space.margin)
+            .padding(.vertical, Space.m)
         }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.m)
+        .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .bottom, spacing: 0) { controls(live, dev) }
+        .quitMatchDialog(isPresented: $confirmQuit, store: store)
+        // N3: say the phase out loud when it changes (VoiceOver otherwise misses "Window open").
+        .onChange(of: live.phase) { _, phase in
+            AccessibilityNotification.Announcement(Self.spoken(phase, capped: live.cappedWindow)).post()
+        }
+        .onChange(of: live.linkNote) { _, note in
+            if let note { AccessibilityNotification.Announcement(note).post() }
+        }
+    }
+
+    private func roundActions(_ live: FaceoffStore.LiveState) -> some View {
+        AdaptiveRow(spacing: Space.s) {
+            TButton("End round", systemImage: "flag.fill", kind: .chip, fullWidth: true) { store.endRoundNow() }
+                .disabled(live.phase == .waitingForHeat)
+                .accessibilityHint(live.phase == .waitingForHeat ? "Available once the heat has started." : "Scores the round now.")
+                .accessibilityIdentifier("faceoff.endRound")
+            TButton("Quit", systemImage: "xmark", kind: .chip, fullWidth: true) { confirmQuit = true }
+                .accessibilityIdentifier("faceoff.quit")
+        }
     }
 
     private var botHalf: some View {
@@ -274,11 +421,11 @@ struct FaceoffLiveView: View {
     private func youHalf(_ live: FaceoffStore.LiveState) -> some View {
         let p = theme.palette
         return TCard {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveRow(alignment: .firstTextBaseline) {
                 Text("You")
                     .font(theme.type.headline)
                     .foregroundStyle(p.textPrimary)
-                Spacer()
+                Spacer(minLength: 0)
                 Text(phaseLabel(live))
                     .font(theme.type.caption.weight(.semibold))
                     .foregroundStyle(p.textSecondary)
@@ -317,42 +464,40 @@ struct FaceoffLiveView: View {
             .font(theme.type.caption.weight(.semibold))
             .foregroundStyle(p.textSecondary)
             if let note = live.linkNote {
-                Label(note, systemImage: "antenna.radiowaves.left.and.right.slash")
-                    .font(theme.type.caption)
-                    .foregroundStyle(p.warning)
+                TNote(note, tone: .warning)
             }
         }
     }
 
+    /// Pinned at the bottom. Stop keeps this slot and stays one tap; Start is hold-to-start (Q2), so a
+    /// double-tap can never become Start-then-Stop in the same spot.
     @ViewBuilder
     private func controls(_ live: FaceoffStore.LiveState, _ dev: DeviceStore) -> some View {
-        let p = theme.palette
-        VStack(spacing: Space.m) {
-            if dev.isDemo, live.phase != .waitingForHeat {
-                HoldToDraw(holding: Binding(get: { store.demoHolding }, set: { store.demoHolding = $0 }))
+        let showsDraw = dev.isDemo && live.phase != .waitingForHeat
+        let showsStart = !dev.phase.isRunning && live.phase == .waitingForHeat
+        if showsDraw || dev.phase.isRunning || showsStart || dev.actionError != nil {
+            VStack(spacing: Space.s) {
+                if let e = dev.actionError {
+                    TNote(e, tone: .error) { dev.actionError = nil }
+                }
+                if showsDraw {
+                    HoldToDraw(holding: Binding(get: { store.demoHolding }, set: { store.demoHolding = $0 }))
+                }
+                if dev.phase.isRunning {
+                    // Stop is always one tap away (§12.1).
+                    TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat() }
+                        .accessibilityLabel("Stop heat")
+                        .accessibilityIdentifier("faceoff.stop")
+                } else if showsStart {
+                    HoldToStartButton(blockedReason: model.screenshotMode ? nil : dev.heat.startBlockReason) { dev.startHeat() }
+                        .accessibilityIdentifier("faceoff.startHeat")
+                    Text("Or press the device button. Terpy never starts heat on its own.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
             }
-            if dev.phase.isRunning {
-                // Stop is always one tap away (§12.1).
-                TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat() }
-                    .accessibilityLabel("Stop heat")
-                    .accessibilityIdentifier("faceoff.stop")
-            } else if live.phase == .waitingForHeat {
-                TButton("Start heat", systemImage: "flame.fill", kind: .primary, fullWidth: true) { dev.startHeat() }
-                    .disabled(!dev.isConnected)
-                    .accessibilityIdentifier("faceoff.startHeat")
-                Text("Or press the device button. Terpy never starts heat on its own.")
-                    .font(theme.type.caption)
-                    .foregroundStyle(p.textSecondary)
-                    .multilineTextAlignment(.center)
-            }
-            if let e = dev.actionError {
-                Text(e).font(theme.type.caption).foregroundStyle(p.danger)
-            }
-            HStack {
-                TButton("End round", systemImage: "flag.fill") { store.endRoundNow() }
-                    .disabled(live.phase == .waitingForHeat)
-                TButton("Quit", systemImage: "xmark") { store.quit() }
-            }
+            .pinnedBar()
         }
     }
 
@@ -371,6 +516,18 @@ struct FaceoffLiveView: View {
         case .paused: "Paused by the device"
         case .cycleEnded: "Cycle ended"
         case .finished: "Scoring…"
+        }
+    }
+
+    /// What VoiceOver says when the phase changes.
+    private static func spoken(_ phase: FaceoffRoundPhase, capped: Bool) -> String {
+        switch phase {
+        case .waitingForHeat: "Start the heat when you're ready."
+        case .preheating: "Preheating. The window opens at temperature."
+        case .live: capped ? "Window open, at the preheat cap." : "Window open."
+        case .paused: "Paused by the device."
+        case .cycleEnded: "Cycle ended."
+        case .finished: "Scoring."
         }
     }
 
@@ -408,6 +565,7 @@ private struct HoldToDraw: View {
 struct FaceoffRoundResultView: View {
     @Environment(\.theme) private var theme
     var store: FaceoffStore
+    @State private var confirmQuit = false
 
     var body: some View {
         let p = theme.palette
@@ -417,9 +575,6 @@ struct FaceoffRoundResultView: View {
             TScreen(id: "faceoff.roundresult", title: revealing ? "Round \(rec.round)" : headline(rec),
                     subtitle: revealing ? "\(match.config.mode.title) vs \(store.opponentName)"
                         : "Round \(rec.round) · You \(match.playerWins) – \(match.opponentWins) \(store.opponentName)") {
-                // Stop stays one tap away while the device cycle is still running (§12.1).
-                FaceoffRunningStop()
-
                 // N3: count-up, component bars, the bot's score, then the winner stamp (and the
                 // theme's round-sized celebration on a win). Tap to skip.
                 ScoreReveal(record: rec, weights: store.scoring.weights, opponentName: store.opponentName,
@@ -474,14 +629,20 @@ struct FaceoffRoundResultView: View {
                     }
                 }
 
+                if !match.isFinished {
+                    TButton("Quit match", systemImage: "xmark", fullWidth: true) { confirmQuit = true }
+                        .accessibilityIdentifier("faceoff.quit")
+                }
+            }
+            // The next step stays on screen however long the breakdown is; Stop is the cover's strip.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 TButton(match.isFinished ? "Match result" : "Next round", systemImage: "arrow.right", kind: .primary, fullWidth: true) {
                     store.continueAfterRound()
                 }
                 .accessibilityIdentifier("faceoff.next")
-                if !match.isFinished {
-                    TButton("Quit match", systemImage: "xmark", fullWidth: true) { store.quit() }
-                }
+                .pinnedBar()
             }
+            .quitMatchDialog(isPresented: $confirmQuit, store: store)
         }
     }
 
@@ -515,6 +676,7 @@ struct FaceoffMatchResultView: View {
     var store: FaceoffStore
     @State private var showRoster = false
     @State private var celebrated = false
+    @State private var confirmLeave = false
 
     /// The rank-up takeover is on screen (it waits while a cycle runs; see `FaceoffMatchFlow`).
     private var takeoverShowing: Bool { store.rankUpPending && !model.device.phase.isRunning }
@@ -524,8 +686,6 @@ struct FaceoffMatchResultView: View {
         if let result = store.result, let match = store.match {
             TScreen(id: "faceoff.matchresult", title: title(result.outcome),
                     subtitle: "\(match.config.mode.title) vs \(store.opponentName) · \(match.playerWins)–\(match.opponentWins)") {
-                FaceoffRunningStop()
-
                 TCard(sticker: true, stickerShadow: p.accent2) {
                     Text("Terp Rating")
                         .font(theme.type.caption.weight(.semibold))
@@ -628,12 +788,19 @@ struct FaceoffMatchResultView: View {
                     }
                 }
 
-                TButton("Rematch", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) { store.rematch() }
-                    .accessibilityIdentifier("faceoff.rematch")
                 HouseDoubleOrNothingButton(store: store)   // N5: quiet second option after a wagered win
-                TButton("Done", systemImage: "checkmark", fullWidth: true) { store.quit() }
-                    .accessibilityIdentifier("faceoff.done")
             }
+            // Rematch and Done stay on screen under the long result; Stop is the cover's strip.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                AdaptiveRow(spacing: Space.s) {
+                    TButton("Done", systemImage: "checkmark", fullWidth: true) { leave() }
+                        .accessibilityIdentifier("faceoff.done")
+                    TButton("Rematch", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) { store.rematch() }
+                        .accessibilityIdentifier("faceoff.rematch")
+                }
+                .pinnedBar()
+            }
+            .quitMatchDialog(isPresented: $confirmLeave, store: store, settled: true)
             .task(id: takeoverShowing) {
                 // Match win sound + Full haptic once, after any rank-up takeover.
                 guard !takeoverShowing, !celebrated, result.outcome == .win else { return }
@@ -642,13 +809,9 @@ struct FaceoffMatchResultView: View {
             }
             .sheet(isPresented: $showRoster) {
                 NavigationStack {
-                    VStack(spacing: 0) {
+                    FaceoffRosterView(store: store, mode: .ladder)
                         // Stop must stay reachable while the device may still be heating (§12.1).
-                        FaceoffRunningStop()
-                            .padding(.horizontal, Space.l)
-                            .padding(.top, Space.s)
-                        FaceoffRosterView(store: store, mode: .ladder)
-                    }
+                        .safeAreaInset(edge: .bottom, spacing: 0) { CycleStrip() }
                         .toolbar {
                             ToolbarItem(placement: .topBarTrailing) {
                                 Button("Done") { showRoster = false }
@@ -662,6 +825,11 @@ struct FaceoffMatchResultView: View {
                 .preferredColorScheme(theme.colorScheme)
             }
         }
+    }
+
+    /// Done: leave at once when the device is idle; ask first when it may still be heating.
+    private func leave() {
+        if model.device.phase.isRunning { confirmLeave = true } else { store.quit() }
     }
 
     private static func isOpponent(_ item: FaceoffUnlockItem) -> Bool {
@@ -690,7 +858,7 @@ struct FaceoffMatchResultView: View {
                     Label(unlockLabel(item), systemImage: item.symbol)
                         .font(theme.type.callout)
                         .foregroundStyle(p.textPrimary)
-                    Spacer(minLength: 4)
+                    Spacer(minLength: Space.xs)
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(p.textSecondary)
@@ -699,7 +867,7 @@ struct FaceoffMatchResultView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityHint("Opens the Ladder roster")
         } else {
             Label(unlockLabel(item), systemImage: item.symbol)

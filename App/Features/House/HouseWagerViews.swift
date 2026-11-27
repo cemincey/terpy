@@ -6,9 +6,18 @@ import TerpyKit
 // never change bot behaviour, scoring or rating, and nothing here starts heat.
 
 /// Pre-match card: a compact stake picker, one optional prop bet, and the placed wager once booked.
+/// The stake and prop bet the owner has picked on the pre-round card but not placed yet. It lives on the
+/// pre-round screen so the primary Ready button can book it, or ask, instead of dropping it silently.
+struct WagerDraft: Equatable {
+    var stake = 0
+    var prop: PropBetKind? = nil
+    var propStake = 0
+}
+
 struct HouseWagerCard: View {
     @Environment(AppModel.self) private var model
     var store: FaceoffStore
+    @Binding var draft: WagerDraft
 
     var body: some View {
         let economy = EconomyHub.store(for: model)
@@ -17,8 +26,42 @@ struct HouseWagerCard: View {
                 HouseWagerPlacedCard(wager: wager)
             } else if match.rounds.isEmpty,
                       let quote = economy.quote(botID: persona.id, difficulty: match.config.difficulty) {
-                HouseWagerPicker(store: store, quote: quote)
+                HouseWagerPicker(store: store, quote: quote, draft: $draft)
             }
+        }
+    }
+
+    /// The picked stake when the picker is on screen, a stake is chosen and nothing is booked yet.
+    @MainActor
+    static func unplacedStake(_ draft: WagerDraft, store: FaceoffStore, model: AppModel) -> Int? {
+        let economy = EconomyHub.store(for: model)
+        guard draft.stake > 0, economy.houseEnabled, let match = store.match, match.persona != nil,
+              match.rounds.isEmpty, wagerable(match, model: model),
+              economy.openWager(matchID: store.matchID) == nil,
+              economy.allowedStakes.contains(draft.stake) else { return nil }
+        return draft.stake
+    }
+
+    /// Book the draft. Returns a plain-words refusal, or nil when the wager is placed.
+    @MainActor
+    static func place(_ draft: WagerDraft, store: FaceoffStore, model: AppModel) -> String? {
+        let economy = EconomyHub.store(for: model)
+        guard let match = store.match, let persona = match.persona,
+              let quote = economy.quote(botID: persona.id, difficulty: match.config.difficulty) else {
+            return "There's no wager available for this match."
+        }
+        let scores = store.countedRoundScores
+        let request: PropBetRequest? = draft.prop.flatMap { kind in
+            draft.propStake > 0 ? PropBetRequest(kind: kind, stake: draft.propStake, recentCountedScores: scores) : nil
+        }
+        do {
+            try economy.placeWager(matchID: store.matchID, stake: draft.stake, quote: quote, prop: request,
+                                   context: RewardsHub.coordinator(for: model).wagerContext(for: match))
+            Haptics.selection()
+            HouseFeedback.announce("Wager placed. Stake \(draft.stake) Terps.")
+            return nil
+        } catch {
+            return HouseErrorText.message(error)
         }
     }
 
@@ -34,10 +77,21 @@ private struct HouseWagerPicker: View {
     @Environment(AppModel.self) private var model
     var store: FaceoffStore
     var quote: WagerQuote
-    @State private var stake = 0
-    @State private var prop: PropBetKind? = nil
-    @State private var propStake = 0
+    @Binding var draft: WagerDraft
     @State private var error: String? = nil
+
+    private var stake: Int {
+        get { draft.stake }
+        nonmutating set { draft.stake = newValue }
+    }
+    private var prop: PropBetKind? {
+        get { draft.prop }
+        nonmutating set { draft.prop = newValue }
+    }
+    private var propStake: Int {
+        get { draft.propStake }
+        nonmutating set { draft.propStake = newValue }
+    }
 
     var body: some View {
         let economy = EconomyHub.store(for: model)
@@ -61,7 +115,7 @@ private struct HouseWagerPicker: View {
                 if stake > 0 { stakeDetails(economy) }
             }
             if let error {
-                Text(error).font(theme.type.caption).foregroundStyle(p.danger)
+                TNote(error, tone: .error) { self.error = nil }
             }
         }
         .onChange(of: stake) { _, _ in fixPropStake(economy: EconomyHub.store(for: model)) }
@@ -82,11 +136,13 @@ private struct HouseWagerPicker: View {
             .accessibilityLabel("Stake \(stake) Terps, a win pays \(quote.payout(stake: stake)) Terps")
         WagerNote(text: "Odds \(HouseFormat.odds(hundredths: quote.oddsHundredths)). A draw returns the stake; leaving the match forfeits it.")
         propSection(economy)
-        TButton("Place wager", systemImage: "checkmark.circle", fullWidth: true) { place(economy) }
+        TButton("Place wager", systemImage: "checkmark.circle", fullWidth: true) { place() }
             .disabled(!model.device.isConnected)
             .accessibilityIdentifier("faceoff.wager.place")
         if !model.device.isConnected {
             WagerNote(text: "Connect your Proxy or turn on Demo mode first.")
+        } else {
+            WagerNote(text: "Not placed yet. Tap Place wager, or Ready will ask before it starts.")
         }
     }
 
@@ -150,19 +206,9 @@ private struct HouseWagerPicker: View {
         if prop == nil || !room.contains(propStake) { propStake = room.first ?? 0 }
     }
 
-    private func place(_ economy: EconomyStore) {
-        guard let match = store.match else { return }
+    private func place() {
         error = nil
-        let request: PropBetRequest? = prop.flatMap { kind in
-            propStake > 0 ? PropBetRequest(kind: kind, stake: propStake, recentCountedScores: recentBestRounds) : nil
-        }
-        do {
-            try economy.placeWager(matchID: store.matchID, stake: stake, quote: quote, prop: request,
-                                   context: RewardsHub.coordinator(for: model).wagerContext(for: match))
-            Haptics.selection()
-        } catch {
-            self.error = HouseErrorText.message(error)
-        }
+        error = HouseWagerCard.place(draft, store: store, model: model)
     }
 }
 
@@ -212,6 +258,7 @@ struct HouseWagerSettlementLine: View {
             let w = record.wager
             TCard {
                 Label(Self.mainText(record), systemImage: s.result == .won ? "checkmark.seal.fill" : "dice")
+                    .onAppear { HouseFeedback.announce(Self.mainText(record)) }
                     .font(theme.type.headline)
                     .foregroundStyle(theme.palette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -274,9 +321,18 @@ struct HouseDoubleOrNothingButton: View {
         let previous = store.matchID
         store.rematch()
         guard store.matchID != previous, let next = store.match, let persona = next.persona,
-              let quote = economy.quote(botID: persona.id, difficulty: next.config.difficulty) else { return }
-        _ = try? economy.placeDoubleOrNothing(after: previous, matchID: store.matchID, quote: quote,
-                                              context: RewardsHub.coordinator(for: model).wagerContext(for: next))
+              let quote = economy.quote(botID: persona.id, difficulty: next.config.difficulty) else {
+            store.wagerNotice = "Double or nothing wasn't placed, so this rematch has no wager."
+            return
+        }
+        do {
+            _ = try economy.placeDoubleOrNothing(after: previous, matchID: store.matchID, quote: quote,
+                                             context: RewardsHub.coordinator(for: model).wagerContext(for: next))
+            HouseFeedback.announce("Double or nothing placed.")
+        } catch {
+            // The rematch has already started on the pre-round card, which shows this note.
+            store.wagerNotice = "Double or nothing wasn't placed: \(HouseErrorText.message(error)) This rematch has no wager."
+        }
     }
 }
 
@@ -313,7 +369,6 @@ private struct WagerChipRow<Option: Hashable>: View {
         ForEach(options, id: \.self) { option in
             TButton(label(option), kind: .chip, isSelected: option == selected) {
                 onSelect(option)
-                Haptics.selection()
             }
         }
     }

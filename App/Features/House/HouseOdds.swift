@@ -17,7 +17,7 @@ struct HouseOddsContent: View {
         let economy = EconomyHub.store(for: model)
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
-                HouseRunningStop()
+                CycleStrip()   // a sheet covers the shell's strip, so it carries its own Stop
                 ForEach(games) { game in
                     section(game, economy)
                 }

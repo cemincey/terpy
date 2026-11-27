@@ -33,44 +33,32 @@ struct FaceoffRosterView: View {
     }
 
     private func row(_ bot: BotPersona) -> some View {
-        let p = theme.palette
         let unlocked = store.isUnlocked(bot)
         let h2h = store.record(bot)
         return Button { detail = bot } label: {
-            HStack(spacing: Space.m) {
-                PersonaEmblem(persona: bot, size: 46, locked: !unlocked)
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(store.name(bot))
-                        .font(theme.type.body.weight(.semibold))
-                        .foregroundStyle(p.textPrimary)
-                    Text(unlocked ? bot.title : store.lockReason(bot))
-                        .font(theme.type.caption)
-                        .foregroundStyle(p.textSecondary)
-                }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: Space.xs) {
-                    if store.isBeaten(bot) {
-                        TBadge("Beaten", systemImage: "checkmark.seal.fill", tone: .success)
-                    } else if !unlocked {
-                        TBadge("Locked", systemImage: "lock.fill")
-                    }
-                    if h2h.wins + h2h.losses + h2h.draws > 0 {
-                        Text("\(h2h.wins)–\(h2h.losses)\(h2h.draws > 0 ? "–\(h2h.draws)" : "")")
-                            .font(theme.type.numeralsSmall)
-                            .foregroundStyle(p.textPrimary)
-                    }
-                }
-            }
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.m)
-            .frame(minHeight: 64)
-            .contentShape(Rectangle())
-            .themedSurface(.control)
+            ListRow(title: store.name(bot), subtitle: unlocked ? bot.title : store.lockReason(bot),
+                    leading: { PersonaEmblem(persona: bot, size: 46, locked: !unlocked) },
+                    trailing: { rowTrailing(bot, unlocked: unlocked, h2h: h2h) })
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TTapStyle())
         .accessibilityElement(children: .combine)
         .accessibilityHint(unlocked ? "Shows details and Start" : "Locked. \(store.lockReason(bot))")
         .accessibilityIdentifier("faceoff.bot.\(bot.id)")
+    }
+
+    private func rowTrailing(_ bot: BotPersona, unlocked: Bool, h2h: HeadToHead) -> some View {
+        VStack(alignment: .trailing, spacing: Space.xs) {
+            if store.isBeaten(bot) {
+                TBadge("Beaten", systemImage: "checkmark.seal.fill", tone: .success)
+            } else if !unlocked {
+                TBadge("Locked", systemImage: "lock.fill")
+            }
+            if h2h.wins + h2h.losses + h2h.draws > 0 {
+                Text("\(h2h.wins)–\(h2h.losses)\(h2h.draws > 0 ? "–\(h2h.draws)" : "")")
+                    .font(theme.type.numeralsSmall)
+                    .foregroundStyle(theme.palette.textPrimary)
+            }
+        }
     }
 }
 
@@ -117,22 +105,29 @@ private struct BotDetail: View {
                 Text("Head to head: \(h2h.wins) W · \(h2h.losses) L · \(h2h.draws) D · best round \(Int(h2h.bestRoundScore.rounded()))")
                     .font(theme.type.caption)
                     .foregroundStyle(p.textSecondary)
-                if unlocked {
-                    TButton("Start \(mode.title)", systemImage: "flag.checkered", kind: .primary, fullWidth: true) {
-                        close()
-                        // Let the sheet finish dismissing before the match cover presents.
-                        Task {
-                            try? await Task.sleep(for: .milliseconds(450))
-                            store.begin(mode: mode, botID: bot.id)
-                        }
-                    }
-                    .accessibilityIdentifier("faceoff.start")
-                } else {
-                    Label(store.lockReason(bot), systemImage: "lock.fill")
-                        .font(theme.type.callout.weight(.semibold))
-                        .foregroundStyle(p.textSecondary)
+            }
+        }
+        .scrollIndicators(.hidden)
+        // Start stays on screen below the bot's stats, at any sheet height or text size.
+        .safeAreaInset(edge: .bottom, spacing: 0) { startBar(unlocked: unlocked) }
+    }
+
+    @ViewBuilder
+    private func startBar(unlocked: Bool) -> some View {
+        if unlocked {
+            TButton("Start \(mode.title)", systemImage: "flag.checkered", kind: .primary, fullWidth: true) {
+                close()
+                // Let the sheet finish dismissing before the match cover presents.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(450))
+                    store.begin(mode: mode, botID: bot.id)
                 }
             }
+            .padding(.top, Space.s)
+            .accessibilityIdentifier("faceoff.start")
+        } else {
+            DisabledReason(store.lockReason(bot))
+                .padding(.top, Space.s)
         }
     }
 

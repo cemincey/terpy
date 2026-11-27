@@ -24,7 +24,6 @@ struct PrizeWheelView: View {
         let economy = EconomyHub.store(for: model)
         let segments = economy.config.wheel.segments
         TScreen(id: "house.wheel", title: "Weekly wheel", subtitle: "One free spin each week", showsNavBar: true) {
-            HouseRunningStop()
             if economy.houseEnabled {
                 HouseBalanceLine(balance: heldBalance ?? economy.balance)
                 WheelDisc(segments: segments, rotation: rotation, highlighted: spinning ? nil : shown?.outcome.segmentIndex)
@@ -34,7 +33,7 @@ struct PrizeWheelView: View {
                 }
                 spinButton(economy)
                 if let error {
-                    Text(error).font(theme.type.callout).foregroundStyle(theme.palette.danger)
+                    TNote(error, tone: .error) { self.error = nil }
                 }
                 TButton("Odds", systemImage: "list.number", fullWidth: true) { showOdds = true }
             } else {

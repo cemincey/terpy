@@ -285,81 +285,21 @@ struct HouseBalanceLine: View {
     }
 }
 
-// MARK: - Stop stays reachable
-
-/// Stop is one tap away on every House screen while a heat cycle runs (§7: game screens are never
-/// in the way of Stop). The House itself never starts heat.
-struct HouseRunningStop: View {
-    @Environment(\.theme) private var theme
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let dev = model.device
-        if dev.phase.isRunning {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat() }
-                    .accessibilityLabel("Stop heat")
-                    .accessibilityIdentifier("house.stop")
-                Text("Your device is heating.")
-                    .font(theme.type.caption)
-                    .foregroundStyle(theme.palette.textSecondary)
-            }
-        }
-    }
-}
-
 // MARK: - Rows
 
-/// A full-width themed row (at least 54 pt) for House lists.
+/// A full-width themed row for House lists: a thin wrapper over the shared `ListRow`.
 struct HouseRow<Trailing: View>: View {
-    @Environment(\.theme) private var theme
     var title: String
     var subtitle: String?
     var systemImage: String
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        let p = theme.palette
-        HStack(spacing: Space.m) {
-            Image(systemName: systemImage)
-                .font(.title3.weight(theme.symbolWeight))
-                .foregroundStyle(p.accentText)
-                .frame(width: 28)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text(title)
-                    .font(theme.type.body.weight(.semibold))
-                    .foregroundStyle(p.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(theme.type.caption)
-                        .foregroundStyle(p.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Spacer(minLength: 8)
-            trailing()
-        }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.m)
-        .frame(minHeight: 54)
-        .contentShape(Rectangle())
-        .themedSurface(.control)
-        .accessibilityElement(children: .combine)
+        ListRow(title: title, subtitle: subtitle, systemImage: systemImage, trailing: trailing)
     }
 }
 
-struct HouseChevron: View {
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        Image(systemName: "chevron.right")
-            .font(.footnote.weight(.bold))
-            .foregroundStyle(theme.palette.textSecondary)
-            .accessibilityHidden(true)
-    }
-}
+typealias HouseChevron = RowChevron
 
 /// Label + value that stacks at accessibility text sizes (data rows on House screens).
 struct HouseValueRow: View {
@@ -458,9 +398,27 @@ struct HouseEntryLink: View {
                 HouseRow(title: "The House", subtitle: "\(economy.balance) Terps · play money",
                          systemImage: "dice.fill") { HouseChevron() }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityHint("Opens the House: Terps, capsules, slots and scratch-offs")
             .accessibilityIdentifier(accessibilityID)
+        }
+    }
+}
+
+/// Why a Terps button is greyed out, in plain words, with the way to earn more (v2 R1 B4). Shown under
+/// the disabled Pull / Buy / Spin button so the owner never meets a dead control with no reason.
+struct HouseBrokeNote: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    var balance: Int
+    var needed: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            TNote("You have \(balance) Terps and this needs \(needed). Terps come from technique in 1v1 matches, the Daily, weekly quests and care on time.",
+                  tone: .info)
+            TButton("Go to 1v1", systemImage: "trophy.fill", fullWidth: true) { model.selectedTab = .faceoff }
+                .accessibilityIdentifier("house.broke.goto1v1")
         }
     }
 }
