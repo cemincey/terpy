@@ -13,7 +13,11 @@ struct StickerBookView: View {
         let store = ProgressionHub.store(for: model)
         let earned: Set<String> = store.earnedStickerIDs
         TScreen(id: "progression.stickers", title: "Sticker book",
-                subtitle: "\(earned.count) of \(StickerBook.all.count) earned", showsNavBar: true) {
+                subtitle: "\(earned.count) of \(StickerBook.all.count) earned" + (store.isDemo ? " · Demo" : ""),
+                showsNavBar: true) {
+            if store.isDemo {
+                TBadge("Demo: these stickers are separate from your real ones", systemImage: "play.circle.fill", tone: .accent)
+            }
             ForEach(StickerGroup.allCases, id: \.self) { group in
                 StickerGroupSection(group: group, earned: earned, columns: columns) { selected = $0 }
             }
@@ -106,7 +110,7 @@ struct StickerCell: View {
             .themedSurface(.control)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TTapStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
         .accessibilityHint("Opens details")

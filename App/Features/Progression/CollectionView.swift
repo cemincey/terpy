@@ -6,24 +6,29 @@ import TerpyKit
 /// title, lighting look into the Studio, app icon). Locked items say how to get them; nothing here is for sale.
 struct CollectionView: View {
     @Environment(AppModel.self) private var model
-    @State private var message: String?
+    @State private var result: CollectionResult?
 
     var body: some View {
         let store = ProgressionHub.store(for: model)
         let total: Int = store.catalog.items.count
         let have: Int = store.catalog.items.filter { store.isOwned($0.id) }.count
         TScreen(id: "collection", title: "Collection", subtitle: "\(have) of \(total) collected", showsNavBar: true) {
-            if let message {
-                CollectionMessage(text: message)
-            }
             if store.isDemo {
                 CollectionDemoCard(store: store)
             }
             ForEach(CollectionInfo.kindOrder, id: \.self) { kind in
-                CollectionKindSection(kind: kind, store: store, message: $message)
+                CollectionKindSection(kind: kind, store: store, result: $result)
             }
         }
     }
+}
+
+/// What the last Use / Remove did, shown beside the row that was tapped (not at the top of the page).
+struct CollectionResult: Equatable {
+    var kind: CosmeticKind
+    var itemID: String?
+    var text: String
+    var isError: Bool
 }
 
 /// A short plain-language problem (an icon that wouldn't change). Icon + text, announced to VoiceOver.
@@ -71,7 +76,7 @@ struct CollectionKindSection: View {
     @Environment(AppModel.self) private var model
     let kind: CosmeticKind
     var store: ProgressionStore
-    @Binding var message: String?
+    @Binding var result: CollectionResult?
     @State private var effectRun = 0
     @State private var effectShowing = false
 
@@ -96,8 +101,13 @@ struct CollectionKindSection: View {
                         lookColors: lookColors(item),
                         onUse: { use(item) },
                         onRemove: { remove() })
+                    if let r = result, r.kind == kind, r.itemID == item.id {
+                        TNote(r.text, tone: r.isError ? .error : .success) { result = nil }
+                    }
                 }
             }
+            // The equipped item moves to the top of its kind; animate it so the tapped row doesn't jump.
+            .animation(theme.reduceMotion ? nil : theme.spring, value: equippedID)
         }
     }
 
@@ -145,14 +155,23 @@ struct CollectionKindSection: View {
 
     private func use(_ item: Cosmetic) {
         Task {
-            message = await CollectionActions.use(item, model: model)
+            if let problem = await CollectionActions.use(item, model: model) {
+                result = CollectionResult(kind: kind, itemID: item.id, text: problem, isError: true)
+            } else {
+                let text: String = item.kind == .lightingLook
+                    ? CollectionActions.lookResultText(model: model)
+                    : "Now using \(item.name)."
+                result = CollectionResult(kind: kind, itemID: item.id, text: text, isError: false)
+            }
         }
     }
 
     private func remove() {
+        let equippedID: String? = store.equipped.id(for: kind)
         Task {
             await CollectionActions.remove(kind, model: model)
-            message = nil
+            result = CollectionResult(kind: kind, itemID: equippedID,
+                                      text: "Back to the theme's own \(CollectionInfo.noun(kind)).", isError: false)
         }
     }
 }
@@ -240,7 +259,7 @@ struct CollectionItemRow: View {
 
     @ViewBuilder private var action: some View {
         if owned && equipped {
-            TButton("Remove", kind: .secondary, action: onRemove)
+            TButton("Use default", kind: .secondary, action: onRemove)
                 .accessibilityLabel("Remove \(item.name)")
                 .accessibilityHint("Goes back to the theme's own \(CollectionInfo.noun(item.kind))")
         } else if owned {

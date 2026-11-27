@@ -4,14 +4,23 @@ import UIKit
 
 /// Sound + haptics for the N3 moments (§4.2, §4.3), in one place so every screen fires the same
 /// pair. Sound obeys Settings → Sound effects (`SoundService.enabled`); haptics obey the Haptics
-/// level: **Off** silences everything, **Subtle** keeps today's behaviour (no new taps are added
-/// here), **Full** adds the Core Haptics pattern. Nothing here ever touches the device.
+/// level: **Off** silences everything, **Subtle** gives one short success tap on a win or a rank up
+/// (through `Haptics`), **Full** plays the Core Haptics pattern instead. Nothing here ever touches the device.
 @MainActor
 enum MomentFeedback {
     /// The Full-level pattern only (Subtle/Off: nothing new).
     static func fullHaptic(_ pattern: HapticPattern) {
         guard Haptics.level == .full else { return }
         Haptics.play(pattern)
+    }
+
+    /// A win or a rank up: the pattern at Full, one short success tap at Subtle, nothing at Off.
+    private static func winHaptic(_ pattern: HapticPattern) {
+        switch Haptics.level {
+        case .off: break
+        case .subtle: Haptics.notify(.success)
+        case .full: Haptics.play(pattern)
+        }
     }
 
     /// 3-2-1 before a round (sound only: the store already taps for each number).
@@ -30,7 +39,7 @@ enum MomentFeedback {
         switch winner {
         case .player:
             SoundService.shared.play(.roundWin)
-            fullHaptic(.win)
+            winHaptic(.win)
         case .opponent:
             SoundService.shared.play(.roundLoss)
         case .draw:
@@ -40,12 +49,12 @@ enum MomentFeedback {
 
     static func matchWin() {
         SoundService.shared.play(.matchWin)
-        fullHaptic(.win)
+        winHaptic(.win)
     }
 
     static func rankUp() {
         SoundService.shared.play(.rankUp)
-        fullHaptic(.rankUp)
+        winHaptic(.rankUp)
     }
 
     /// True when long reveals should jump straight to their end (VoiceOver reads the result instead).

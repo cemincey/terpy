@@ -26,22 +26,29 @@ private struct CollectionUnlockedRow: View {
     let items: [Cosmetic]
     let selectedLookID: String?
     let equippedID: String?
+    /// What the last tap did, under the row (it used to be thrown away).
+    @State private var result: CollectionResult?
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Space.m) {
-                ForEach(items) { item in
-                    CollectionUnlockedButton(
-                        item: item,
-                        look: CollectionActions.look(for: item, model: model),
-                        selected: selectedLookID == item.value,
-                        equipped: equippedID == item.id)
+        VStack(alignment: .leading, spacing: Space.s) {
+            ScrollView(.horizontal) {
+                HStack(spacing: Space.m) {
+                    ForEach(items) { item in
+                        CollectionUnlockedButton(
+                            item: item,
+                            look: CollectionActions.look(for: item, model: model),
+                            selected: selectedLookID == item.value,
+                            equipped: equippedID == item.id) { result = $0 }
+                    }
                 }
+                .padding(.horizontal, Space.xs)
+                .padding(.vertical, Space.xs)
             }
-            .padding(.horizontal, Space.xs)
-            .padding(.vertical, Space.xs)
+            .scrollIndicators(.hidden)
+            if let r = result {
+                TNote(r.text, tone: r.isError ? .error : .success) { result = nil }
+            }
         }
-        .scrollIndicators(.hidden)
     }
 }
 
@@ -52,16 +59,31 @@ private struct CollectionUnlockedButton: View {
     let look: LightingLook?
     let selected: Bool
     let equipped: Bool
+    var onResult: (CollectionResult) -> Void
 
     var body: some View {
         let p = theme.palette
         Button {
-            Task { await CollectionActions.use(item, model: model) }
+            Task {
+                let problem = await CollectionActions.use(item, model: model)
+                onResult(CollectionResult(kind: item.kind, itemID: item.id,
+                                          text: problem ?? CollectionActions.lookResultText(model: model),
+                                          isError: problem != nil))
+            }
         } label: {
             VStack(spacing: Space.xs) {
                 LightingGradientStrip(colors: look?.colors ?? [])
                     .frame(width: 72, height: 40)
                     .overlay(Capsule().stroke(selected ? p.accentText : p.stroke, lineWidth: selected ? 2 : 1))
+                    .overlay(alignment: .topTrailing) {
+                        // A check as well as the heavier outline, so the chosen look isn't colour-only.
+                        if selected {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.footnote)
+                                .foregroundStyle(p.accentText)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 Text(item.name)
                     .font(theme.type.caption)
                     .foregroundStyle(selected ? p.accentText : p.textSecondary)
@@ -73,7 +95,7 @@ private struct CollectionUnlockedButton: View {
             }
             .frame(minWidth: 84, minHeight: 44)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TTapStyle())
         .disabled(look == nil)
         .accessibilityLabel("\(item.name), \(item.rarity.rawValue) lighting look")
         .accessibilityValue(equipped ? "In use" : "")

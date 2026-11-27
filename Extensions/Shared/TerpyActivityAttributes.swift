@@ -29,6 +29,10 @@ struct TerpyActivityAttributes: ActivityAttributes {
         var connected: Bool
         var statusText: String
         var boosts: Int
+        /// The owner's temperature unit. Optional so activities started by an older build still decode
+        /// (nil = Fahrenheit, which is what they were drawn in). `tempF` / `targetF` stay °F; the
+        /// extension converts for display with `WidgetTemp`.
+        var celsius: Bool? = nil
 
         var isRunning: Bool { phase != "idle" }
 
@@ -65,4 +69,20 @@ struct FaceoffActivityAttributes: ActivityAttributes {
     var botName: String
     var mode: String
     var botColorHex: UInt32
+}
+
+/// Temperature text for widgets and Live Activities in the owner's unit. Values travel as °F.
+enum WidgetTemp {
+    static func value(_ f: Int, celsius: Bool?) -> Int {
+        celsius == true ? Int((Double(f - 32) * 5 / 9).rounded()) : f
+    }
+
+    /// "512°" (no unit letter; used where the unit is shown elsewhere or space is tight).
+    static func degrees(_ f: Int, celsius: Bool?) -> String { "\(value(f, celsius: celsius))°" }
+
+    /// "512°F" / "267°C".
+    static func full(_ f: Int, celsius: Bool?) -> String { degrees(f, celsius: celsius) + (celsius == true ? "C" : "F") }
+
+    /// Spoken unit for VoiceOver.
+    static func unitWord(celsius: Bool?) -> String { celsius == true ? "Celsius" : "Fahrenheit" }
 }

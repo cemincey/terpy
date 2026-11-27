@@ -34,7 +34,7 @@ struct CycleRecapCard: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TTapStyle())
                 .accessibilityLabel("Dismiss recap")
             }
             let rows = Self.rows(recap, celsius: useCelsius)
@@ -108,5 +108,35 @@ struct CycleRecapCard: View {
         if let st = r.steadinessPct { parts.append("steadiness \(Int(st.rounded())) percent") }
         if let line = r.newBestLine { parts.append(line) }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// Hosts the recap card where a screen shows it. `HeatStore` clears the recap after a few seconds; under
+/// VoiceOver that is too quick to read, so the slot keeps the last recap on screen until the owner
+/// dismisses it (or a new cycle starts). Without VoiceOver it behaves exactly as before.
+struct CycleRecapSlot: View {
+    @Environment(\.theme) private var theme
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    var live: CycleRecap?
+    var running: Bool
+    var useCelsius: Bool
+    var onDismiss: () -> Void
+    @State private var held: CycleRecap?
+
+    var body: some View {
+        let shown: CycleRecap? = running ? nil : (live ?? (voiceOver ? held : nil))
+        Group {
+            if let recap = shown {
+                CycleRecapCard(recap: recap, useCelsius: useCelsius) {
+                    held = nil
+                    onDismiss()
+                }
+                .transition(theme.reduceMotion ? AnyTransition.opacity
+                                               : AnyTransition.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .onChange(of: live) { _, new in if let new { held = new } }
+        .onChange(of: running) { _, now in if now { held = nil } }
+        .onAppear { held = live }
     }
 }

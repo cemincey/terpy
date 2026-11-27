@@ -48,6 +48,9 @@ struct SensorCheckView: View {
                           systemImage: "antenna.radiowaves.left.and.right.slash")
                         .font(theme.type.callout)
                         .foregroundStyle(p.textSecondary)
+                    if !model.demoMode {
+                        TButton("Reconnect", systemImage: "arrow.clockwise", fullWidth: true) { model.device.retry() }
+                    }
                 }
             }
 
@@ -65,7 +68,7 @@ struct SensorCheckView: View {
                         isOn: Binding(get: { watchOn }, set: { on in Task { await setWatch(on) } }),
                         accessibilityID: "sensor.watch")
                 if let watchError {
-                    Text(watchError).font(theme.type.caption).foregroundStyle(p.danger)
+                    TNote(watchError, tone: .error)
                 }
                 if watchOn {
                     if let bytes = snap?.watchBytes {
@@ -93,16 +96,7 @@ struct SensorCheckView: View {
     // MARK: Pieces
 
     private func row(_ label: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label).font(theme.type.callout).foregroundStyle(theme.palette.textSecondary)
-            Spacer(minLength: 12)
-            Text(value)
-                .font(.system(.callout, design: .monospaced))
-                .foregroundStyle(theme.palette.textPrimary)
-                .multilineTextAlignment(.trailing)
-                .textSelection(.enabled)
-        }
-        .accessibilityElement(children: .combine)
+        SettingsValueRow(label, value, monospaced: true)
     }
 
     @ViewBuilder private func noReading(_ snap: DeviceStore.SensorSnapshot) -> some View {

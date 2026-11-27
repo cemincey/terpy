@@ -35,6 +35,24 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// The chosen theme's widget palette (v1.1 N2). Optional so snapshots written by older builds
     /// still decode; nil → the extension uses `WidgetPalette.fallback` (the pre-v1.1 colours).
     var palette: WidgetPalette? = nil
+    /// The owner's temperature unit (nil = Fahrenheit, for snapshots written by older builds).
+    var celsius: Bool? = nil
+
+    /// After this long without a write from the app, a widget stops claiming a live state.
+    static let staleAfter: TimeInterval = 120
+
+    func isStale(at date: Date) -> Bool { date.timeIntervalSince(updatedAt) > Self.staleAfter }
+
+    /// "Last seen 5 minutes ago": what a widget shows instead of "Connected" / "Heating" once the
+    /// snapshot is older than `staleAfter` (the app may have been closed or killed since).
+    func lastSeenText(at date: Date) -> String {
+        let f = RelativeDateTimeFormatter()
+        f.unitsStyle = .full
+        return "Last seen " + f.localizedString(for: updatedAt, relativeTo: date)
+    }
+
+    /// The status line to show: the snapshot's own while fresh, else when it was last seen.
+    func statusLine(at date: Date) -> String { isStale(at: date) ? lastSeenText(at: date) : statusText }
 
     static let placeholder = WidgetSnapshot(
         updatedAt: Date(), deviceName: "Proxy", isDemo: true, connected: true,
