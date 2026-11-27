@@ -93,7 +93,7 @@ enum CollectionActions {
     static func use(_ item: Cosmetic, model: AppModel) async -> String? {
         let store = ProgressionHub.store(for: model)
         guard store.equip(item.id) != nil else { return "That item isn't in your collection yet." }
-        Haptics.selection()
+        // No haptic here: the Use button's press style already ticked on touch-down.
         switch item.kind {
         case .lightingLook:
             // Loads the look into the Studio. The Studio's own guards decide whether it is shown on the
@@ -124,7 +124,6 @@ enum CollectionActions {
         let store = ProgressionHub.store(for: model)
         let equippedID: String? = store.equipped.id(for: kind)
         store.unequip(kind)
-        Haptics.selection()
         guard kind == .appIcon, let id = equippedID, let item = store.catalog.item(id),
               let icon = AlternateIcons.Icon.forCosmeticValue(item.value),
               AlternateIcons.shared.current == icon else { return }
