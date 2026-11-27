@@ -9,7 +9,7 @@ extension Theme {
     func surfaceShape(_ role: SurfaceRole) -> AnyShape {
         // Plates have 0 radius everywhere (DESIGN.md §7.1); only the dial's own circle stays round.
         if surface == .plate { return role == .circle ? AnyShape(Circle()) : AnyShape(Rectangle()) }
-        switch role {
+        return switch role {
         case .card: AnyShape(RoundedRectangle(cornerRadius: shape.cardRadius, style: .continuous))
         case .control: AnyShape(RoundedRectangle(cornerRadius: shape.controlRadius, style: .continuous))
         case .capsule: AnyShape(Capsule(style: .continuous))

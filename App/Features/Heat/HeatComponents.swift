@@ -238,6 +238,10 @@ struct HeatGraph: View {
         let temps = points.compactMap { pt in pt.tempF.map { GraphPoint(t: pt.t, y: v($0)) } }
         let draws = points.filter { ($0.draw ?? 0) > 0.3 }
         let top = max(v(600), (temps.map(\.y).max() ?? 0) + 10)
+        let graphInk: Color = switch theme.heatFill {
+        case .gradient: color
+        case .dither: p.accent
+        }
         Chart {
             ForEach(draws, id: \.t) { d in
                 RuleMark(x: .value("Draw", d.t))
@@ -251,7 +255,7 @@ struct HeatGraph: View {
             }
             ForEach(temps) { pt in
                 LineMark(x: .value("Seconds", pt.t), y: .value("Temperature", pt.y))
-                    .foregroundStyle(color)
+                    .foregroundStyle(graphInk)
                     .interpolationMethod(.monotone)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }

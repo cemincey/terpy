@@ -13,7 +13,7 @@ struct HomeView: View {
         // The dial adjusts the target only where a profile edit can be written (Demo today). Elsewhere
         // it says nothing it can't do; "Edit <profile>" below opens the real, reviewed editor.
         let adjust: ((Double) -> Void)? = dev.canEditProfiles ? { dev.setActiveProfileTemp($0) } : nil
-        TScreen(id: "home") {
+        TScreen(id: "home", mode: .ritual) {
             StatusRail()
 
             TDial(

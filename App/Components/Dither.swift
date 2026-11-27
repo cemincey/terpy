@@ -181,7 +181,7 @@ struct DitherDissolveEffect: ViewModifier, Animatable {
     var progress: Double
     var cell: CGFloat
 
-    var animatableData: Double {
+    nonisolated var animatableData: Double {
         get { progress }
         set { progress = newValue }
     }
