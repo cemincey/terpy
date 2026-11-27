@@ -11,7 +11,7 @@ struct LightsView: View {
 
     var body: some View {
         let store = model.device.lighting
-        TScreen(id: "lights", title: "Lights", subtitle: "Lighting Studio") {
+        TScreen(id: "lights", title: "Lights", subtitle: "Lighting Studio", showsGear: true) {
             LightingStatusCard(store: store, touched: touched)
             TSectionLabel(text: "Lantern")
             LightingLanternCard(store: store, touched: $touched)

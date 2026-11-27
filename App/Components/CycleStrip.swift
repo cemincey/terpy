@@ -15,7 +15,7 @@ struct CycleStrip: View {
             let cooling = dev.phase == .cooldown
             HStack(spacing: Space.m) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(dev.phase.label.uppercased())
+                    Text((dev.phase.label + (ProfilesHub.ramps(for: model).active != nil ? " · Ramp" : "")).uppercased())
                         .font(theme.type.caption.weight(.semibold))
                         .tracking(1.2)
                         .foregroundStyle(p.textSecondary)

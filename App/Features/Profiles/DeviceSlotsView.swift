@@ -80,7 +80,7 @@ struct DeviceSlotsView: View {
                         Text("From your library: \(bound.name)").font(theme.type.caption).foregroundStyle(p.textSecondary)
                         if bound.ramp != nil {
                             Text(ramps.enabled ? "Its ramp runs when this slot's cycle starts — from Terpy or the device button."
-                                               : "Ramps are off (Heat tab).")
+                                               : "Ramps are off (Ramp tab).")
                                 .font(theme.type.caption).foregroundStyle(p.textSecondary)
                         }
                     }

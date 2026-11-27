@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable, Sendable {
-    case home, heat, lights, faceoff, settings
+    case home, heat, ramp, lights, faceoff
 
     var id: String { rawValue }
 
@@ -9,9 +9,9 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .home: "Home"
         case .heat: "Heat"
+        case .ramp: "Ramp"
         case .lights: "Lights"
         case .faceoff: "1v1"
-        case .settings: "Settings"
         }
     }
 
@@ -19,9 +19,9 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .home: "house.fill"
         case .heat: "flame.fill"
+        case .ramp: "chart.line.uptrend.xyaxis"
         case .lights: "lightbulb.max.fill"
         case .faceoff: "trophy.fill"
-        case .settings: "gearshape.fill"
         }
     }
 }

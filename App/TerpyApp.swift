@@ -82,14 +82,19 @@ struct TScreen<Content: View>: View {
     var title: String?
     var subtitle: String?
     var showsNavBar = false
+    /// Adds the Settings gear to the header (the five tab roots).
+    var showsGear = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: theme.space.blockGap) {
                 if let title {
-                    TScreenHeader(title: title, subtitle: subtitle)
-                        .padding(.bottom, theme.space.captionGap)
+                    HStack(alignment: .top, spacing: theme.space.rowGap) {
+                        TScreenHeader(title: title, subtitle: subtitle)
+                        if showsGear { SettingsGearButton() }
+                    }
+                    .padding(.bottom, theme.space.captionGap)
                 }
                 content()
             }

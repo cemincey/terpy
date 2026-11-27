@@ -92,6 +92,9 @@ struct HomeView: View {
             .buttonStyle(TTapStyle())
             .accessibilityIdentifier("profilesEntry")
 
+            // One line when a ramp is armed or running; it opens the Ramp tab (v2 R2).
+            RampHintLine()
+
             // N1 U4: Care gets a Home entry, shown only when something is due.
             if let due = M8Hub.care(model).dueSummary {
                 NavigationLink {
@@ -162,7 +165,7 @@ struct HomeView: View {
                     Text("Claim your Puffco from the Device card in Settings, or try everything in Demo mode.")
                         .font(theme.type.callout)
                         .foregroundStyle(theme.palette.textSecondary)
-                    TButton("Open Settings", systemImage: "gearshape", fullWidth: true) { model.selectedTab = .settings }
+                    TButton("Open Settings", systemImage: "gearshape", fullWidth: true) { model.openSettings() }
                     TButton("Turn on Demo mode", systemImage: "play.circle", kind: .primary, fullWidth: true) {
                         model.setDemoMode(true)
                     }
@@ -208,8 +211,11 @@ struct StatusRail: View {
                     }
                 }
                 if !ax { Spacer(minLength: Space.s) }
-                if model.deviceAvailable {
-                    BatteryPill(level: dev.battery, charging: dev.isCharging)
+                HStack(spacing: Space.s) {
+                    if model.deviceAvailable {
+                        BatteryPill(level: dev.battery, charging: dev.isCharging)
+                    }
+                    SettingsGearButton()
                 }
             }
         }
@@ -328,14 +334,13 @@ struct ProfilesEntryCard: View {
     var body: some View {
         let p = theme.palette
         let store = ProfilesHub.store(for: model)
-        let next = ProfilesHub.ramps(for: model).nextRamp
         TCard(compact: true) {
             HStack(spacing: 0) {
                 Text("Profiles").font(theme.type.headline).foregroundStyle(p.textPrimary)
                 Spacer()
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(p.textSecondary)
             }
-            Text(Self.line(next: next, count: store.profiles.count))
+            Text(Self.line(count: store.profiles.count))
                 .font(theme.type.callout)
                 .foregroundStyle(p.textSecondary)
         }
@@ -343,8 +348,7 @@ struct ProfilesEntryCard: View {
         .accessibilityHint("Opens your profile library")
     }
 
-    static func line(next: Profile?, count: Int) -> String {
-        if let next { return "Next cycle ramps with " + next.name + "." }
+    static func line(count: Int) -> String {
         return "\(count) in your library · presets · device slots"
     }
 }

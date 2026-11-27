@@ -5,7 +5,7 @@ import XCTest
 /// and a flaky tap can't poison later shots. Attachments are exported by screenshots.yml.
 final class TerpyScreenshots: XCTestCase {
     /// Five themes in one run. Dark-only themes (Tagged, Sage, Grandaddy Purp) shoot dark only,
-    /// halving their matrix: 7 variants × 9 screens = 63 shots.
+    /// halving their matrix: 7 variants × 10 screens = 70 shots.
     static let variants: [(theme: String, appearance: String)] = [
         ("glassware", "dark"), ("glassware", "light"),
         ("softClay", "light"), ("softClay", "dark"),
@@ -15,7 +15,7 @@ final class TerpyScreenshots: XCTestCase {
     ]
 
     static let screens = ["welcome", "themes", "bluetooth", "scan",
-                          "home", "heat", "lights", "faceoff", "settings"]
+                          "home", "heat", "ramp", "lights", "faceoff", "settings"]
 
     override func setUp() {
         super.setUp()

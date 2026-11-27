@@ -260,9 +260,12 @@ final class RampStore {
     }
 
     /// Settings-style reset (the next ramp probes the live path again at normal pacing).
-    func resetMemory() {
-        guard let key = device.profileDeviceKey else { return }
+    /// Returns false (and does nothing) when no device is known yet, so the UI can say so.
+    @discardableResult
+    func resetMemory() -> Bool {
+        guard let key = device.profileDeviceKey else { return false }
         defaults.removeObject(forKey: Self.memoryKey(key))
+        return true
     }
 
     static func describe(_ s: RampStatus) -> String {
@@ -332,6 +335,18 @@ extension RampStore {
         }
         armRevision += 1
         return saved
+    }
+
+    /// Forgets the built-in-preset record for `profileID` on every slot. Call it after the profile's
+    /// ramp is edited or restored by hand, so "Armed: <preset>" never describes a different curve.
+    func clearArmedRecord(forProfile profileID: String) {
+        guard device.profileDeviceKey != nil else { return }
+        for slot in 0..<profiles.limits.slotCount {
+            guard let k = armedKey(slot), let data = defaults.data(forKey: k),
+                  let a = try? JSONDecoder().decode(ArmedPreset.self, from: data), a.profileID == profileID else { continue }
+            defaults.removeObject(forKey: k)
+        }
+        armRevision += 1
     }
 
     /// Removes the ramp from the active slot's profile (the slot itself is untouched).
