@@ -108,6 +108,16 @@ enum CollectionActions {
         }
     }
 
+    /// What to tell the owner after a lighting look is used: it always loads into the Lights studio; the
+    /// studio only sends it to the device when connected and not heating.
+    static func lookResultText(model: AppModel) -> String {
+        if model.deviceAvailable && !model.device.phase.isRunning {
+            return "Loaded in Lights and applied to your device."
+        }
+        let why = model.deviceAvailable ? "a cycle is running" : "your device isn't connected"
+        return "Loaded in the Lights studio only: \(why), so it isn't on the device."
+    }
+
     /// Take the equipped item of a kind off. The theme goes back to its own look; an equipped app icon
     /// goes back to the theme's icon (or the Terpy T).
     static func remove(_ kind: CosmeticKind, model: AppModel) async {

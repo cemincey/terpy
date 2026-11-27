@@ -11,8 +11,11 @@ struct QuestsView: View {
         let store = ProgressionHub.store(for: model)
         let board: QuestBoard = store.quests
         TScreen(id: "progression.quests", title: "Quests",
-                subtitle: board.weekKey.isEmpty ? "This week" : ProgressionCopy.weekLabel(board.weekKey),
+                subtitle: (board.weekKey.isEmpty ? "This week" : ProgressionCopy.weekLabel(board.weekKey)) + (store.isDemo ? " · Demo" : ""),
                 showsNavBar: true) {
+            if store.isDemo {
+                TBadge("Demo quests: separate from your real ones", systemImage: "play.circle.fill", tone: .accent)
+            }
             if board.quests.isEmpty {
                 emptyCard
             } else {
@@ -43,9 +46,12 @@ struct QuestsView: View {
             Label("No board yet", systemImage: "checklist")
                 .font(theme.type.headline)
                 .foregroundStyle(p.textPrimary)
-            Text("Your three quests for the week show up here.")
+            Text("Your three quests for the week show up here. The board is made when Terpy opens; you can also try again now.")
                 .font(theme.type.callout)
                 .foregroundStyle(p.textSecondary)
+            TButton("Check for this week's board", systemImage: "arrow.clockwise", fullWidth: true) {
+                RewardsHub.coordinator(for: model).appOpened()
+            }
         }
     }
 }
@@ -76,8 +82,19 @@ struct QuestRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             ProgressionBar(progress: quest.target > 0 ? Double(quest.progress) / Double(quest.target) : 0)
+            if quest.category == .care && !quest.completed {
+                // Care quests are done in Care: one tap there.
+                NavigationLink { CareView() } label: {
+                    Label("Open Care", systemImage: "drop.fill")
+                        .font(theme.type.callout.weight(.semibold))
+                        .foregroundStyle(p.accentText)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(TTapStyle())
+            }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: Space.s) { progressLabel; Spacer(minLength: 8); badges }
+                HStack(spacing: Space.s) { progressLabel; Spacer(minLength: Space.s); badges }
                 VStack(alignment: .leading, spacing: Space.s) { progressLabel; HStack(spacing: Space.s) { badges } }
                 VStack(alignment: .leading, spacing: Space.s) { progressLabel; badges }
             }

@@ -74,7 +74,7 @@ struct LevelCardContent: View {
                         .foregroundStyle(p.accentText)
                 }
             }
-            if !dynamicType.isAccessibilitySize { Spacer(minLength: 8) }
+            if !dynamicType.isAccessibilitySize { Spacer(minLength: Space.s) }
             Text("\(xp) XP")
                 .font(theme.type.numeralsSmall)
                 .foregroundStyle(p.textSecondary)
@@ -121,11 +121,11 @@ struct StreakCardContent: View {
     var body: some View {
         let p = theme.palette
         TCard {
-            HStack(alignment: .firstTextBaseline) {
+            AdaptiveRow(spacing: Space.s, alignment: .firstTextBaseline) {
                 Label("Daily streak", systemImage: "calendar.badge.checkmark")
                     .font(theme.type.headline)
                     .foregroundStyle(p.textPrimary)
-                Spacer(minLength: 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(streakText)
                     .font(theme.type.numeralsSmall)
                     .foregroundStyle(p.textPrimary)
@@ -211,14 +211,14 @@ struct ProgressionLobbyEntries: View {
             NavigationLink { StickerBookView() } label: {
                 FaceoffRow(title: "Sticker book", subtitle: "\(earned) of \(total) earned", systemImage: "rosette") { chevron }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("progression.stickersEntry")
             NavigationLink { QuestsView() } label: {
                 FaceoffRow(title: "Weekly quests",
                            subtitle: "\(store.questsDone) of \(WeeklyQuests.perWeek) done this week",
                            systemImage: "checklist") { chevron }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TTapStyle())
             .accessibilityIdentifier("progression.questsEntry")
         }
     }
