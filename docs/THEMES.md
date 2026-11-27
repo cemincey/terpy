@@ -193,3 +193,15 @@ shadows only darken the mesh, so they cannot lower these ratios.
 
 Glass surfaces are translucent, so their real contrast depends on the backdrop; the screenshot run is
 the check (see `docs/handoff/M2.md`).
+
+## R3 engine capabilities (not a sixth shipping theme)
+
+`Theme.opus` is an internal OPUS MAGNUM fixture for the token engine. The existing factories opt into none of the new capability defaults. Use `-demo -screenshotMode -plate-engine-preview` to resolve it in the simulator; the screenshot harness forces reduced motion. `-appearance light` resolves Albedo; dark uses `-variant <name>` or Citrinitas by default.
+
+- `surface` and `plate`: square plates, registration marks, double rule in Ritual, inverted state support.
+- `motion.stepped` and `reveal`: quantized interpolation and Bayer-mask transitions; no new motion for existing themes.
+- `heatFill`, `segmented`, `loader`: Bayer heat fills, segmented progress and dither breath.
+- `screenMode`, `crt`, `glyphs`: density, optional static scanlines/grain, and template asset mapping for state badges.
+- `variants` and `variantID`: palette swatches and a stable preference ID. Backup fields are optional; widget snapshots carry the resolved colors when a registered theme provides variants.
+
+The fixture does not ship Alchemy’s fonts, glyph assets, dial design or per-screen polish. R4 verifies render parity and records measured contrast with CRT enabled.

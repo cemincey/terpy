@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import TerpyKit
 
 // Theme tokens (TERPY_MASTER_PROMPT.md §8.1). Feature views read colors, fonts, shapes and
 // motion only from `Theme` via `@Environment(\.theme)` — never hard-coded values.
@@ -44,15 +45,19 @@ enum ThemeCatalog {
         var supportsLight: Bool
         var widget: WidgetPalette
         var appIconName: String?
+        var variants: [ThemeVariant]
     }
 
-    private static var cache: [ThemeID: Entry] = [:]
+    private static var cache: [String: Entry] = [:]
 
-    private static func entry(_ id: ThemeID) -> Entry {
-        if let e = cache[id] { return e }
-        let t = Theme.make(id, ThemeContext(dark: true))
-        let e = Entry(supportsLight: t.supportsLight, widget: t.widget, appIconName: t.appIconName)
-        cache[id] = e
+    private static func entry(_ id: ThemeID, variant: String? = nil) -> Entry {
+        let key = "\(id.rawValue)|\(variant ?? "")"
+        if let e = cache[key] { return e }
+        var ctx = ThemeContext(dark: true)
+        ctx.variant = variant
+        let t = Theme.make(id, ctx)
+        let e = Entry(supportsLight: t.supportsLight, widget: t.widget, appIconName: t.appIconName, variants: t.variants)
+        cache[key] = e
         return e
     }
 
@@ -61,13 +66,17 @@ enum ThemeCatalog {
     /// Alternate app-icon set a theme matches (`AlternateIcons`); nil = the primary Tagged "T".
     static func appIconName(_ id: ThemeID) -> String? { entry(id).appIconName }
 
-    /// Widget / Live Activity palette for a theme. Always the dark variant: widgets draw on a dark
-    /// container background.
-    static func widgetPalette(_ id: ThemeID) -> WidgetPalette { entry(id).widget }
+    /// Widget / Live Activity palette for a theme (and its sub-palette). Always the dark variant:
+    /// widgets draw on a dark container background.
+    static func widgetPalette(_ id: ThemeID, variant: String? = nil) -> WidgetPalette { entry(id, variant: variant).widget }
+
+    /// Sub-palettes a theme offers (empty for the original five).
+    static func variants(_ id: ThemeID) -> [ThemeVariant] { entry(id).variants }
 }
 
 /// How surfaces are drawn.
-enum SurfaceStyle: Sendable { case glass, clay, sticker }
+/// `.plate` (v2 R3): 0-radius hairline plates with registration marks; inversion for pressed/selected.
+enum SurfaceStyle: Sendable { case glass, clay, sticker, plate }
 
 enum HapticStyle: Sendable { case soft, physical, snappy }
 
@@ -104,6 +113,9 @@ struct GlassTint: Sendable {
 
 /// The full-screen backdrop behind every screen. Read only by `ThemedBackdrop`.
 enum BackdropStyle: Sendable {
+    /// Plate theme: the flat base ground. The CRT texture is drawn by `CRTOverlay` (the `crt` token),
+    /// never by the backdrop, so it covers sheets' content and plates too.
+    case crt
     /// 3×3 MeshGradient (9 colours, row-major), drifting on a `driftSeconds` loop (nil = static).
     case mesh([Color], driftSeconds: Double?)
     /// Solid `palette.background` (Soft Clay).
@@ -117,9 +129,10 @@ enum BackdropStyle: Sendable {
 }
 
 /// How wins are celebrated. Read only by `CelebrationBurst` (App/Components/Celebration.swift).
-/// Only `.spray` (Tagged) has a view today; the others are built in N3.
 enum CelebrationStyle: Sendable {
     case embers, clayPop, spray, leaves, neonPulse
+    /// Plate theme: an inversion frame, then an expanding ring of Bayer dither (`DissolveBurst`).
+    case dissolve
 }
 
 struct ThemePalette: Sendable {
@@ -187,11 +200,18 @@ struct ThemeMotion: Sendable {
     var response: Double
     var damping: Double
     var reduceMotion: Bool
+    /// Non-nil = this theme moves in visible frames and never springs or eases (v2 R3, DESIGN.md §9).
+    var stepped: SteppedMotion? = nil
 
+    /// The one place interaction animations come from; stepped themes return a stepped animation.
     var spring: Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: response, dampingFraction: damping)
+        if let stepped { return reduceMotion ? .stepped(.instant) : .stepped(stepped) }
+        return reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: response, dampingFraction: damping)
     }
-    var crossfade: Animation { .easeInOut(duration: reduceMotion ? 0.15 : 0.3) }
+    var crossfade: Animation {
+        if stepped != nil { return reduceMotion ? .stepped(.instant) : .stepped(.medium) }
+        return .easeInOut(duration: reduceMotion ? 0.15 : 0.3)
+    }
 }
 
 struct Theme: Sendable {
@@ -226,6 +246,16 @@ struct Theme: Sendable {
     var winEffect: WinEffect? = nil   // replaces `celebration` when set (CelebrationBurst)
     // v2 R1 rhythm roles. Every theme shares the scale (`Space`); a theme may change a role later.
     var space = ThemeSpacing()
+    // v2 R3 engine tokens (EngineTokens.swift). All default to "off": the five original themes ignore them.
+    var plate: PlateStyle? = nil            // plate frame details (with `surface == .plate`)
+    var crt: CRTStyle? = nil                // scanlines + grain overlay; nil = none
+    var segmented: SegmentedStyle? = nil    // non-nil = progress and gauges draw as cells
+    var heatFill: HeatFill = .gradient      // dial / gauge / slider heat fill
+    var loader: LoaderStyle = .system       // stand-in for a bare ProgressView
+    var reveal: RevealStyle = .fade         // screen and plate entrance
+    var glyphs: GlyphSet? = nil             // semantic state glyph assets
+    var variants: [ThemeVariant] = []       // sub-palettes (picker shown when more than one)
+    var variantID: String? = nil            // the sub-palette this theme was resolved with
 
     var colorScheme: ColorScheme { isDark ? .dark : .light }
 }
@@ -239,6 +269,8 @@ struct ThemeContext: Sendable {
     var reduceMotion = false
     /// Equipped cosmetics (§5.4). Empty by default, so previews and tests get the plain theme.
     var cosmetics = ThemeCosmetics()
+    /// Sub-palette id for themes that have variants (nil = the theme's default). Unknown ids fall back.
+    var variant: String? = nil
 }
 
 extension Theme {

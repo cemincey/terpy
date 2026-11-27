@@ -12,7 +12,7 @@ struct ThemedBackdrop: View {
         switch theme.backdrop {
         case .mesh(let colors, let drift):
             MeshBackdrop(colors: colors, driftSeconds: moving ? drift : nil)
-        case .flat:
+        case .flat, .crt:
             theme.palette.background
         case .wall:
             TaggedWall()

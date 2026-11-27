@@ -108,7 +108,7 @@ struct LightingStatusCard: View {
                         .frame(height: 10)
                     AdaptiveRow(spacing: Space.xs) {
                         TBadge(store.isProxy ? "Proxy lighting" : "Legacy lighting", systemImage: "cpu", tone: .neutral)
-                        if store.busy { ProgressView().controlSize(.small).accessibilityLabel("Writing to device") }
+                        if store.busy { TLoader(small: true).accessibilityLabel("Writing to device") }
                     }
                     AdaptiveRow(spacing: Space.xs) {
                         TBadge(store.lantern.lanternOn ? "Lantern on" : "Lantern off",

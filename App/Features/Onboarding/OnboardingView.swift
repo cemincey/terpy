@@ -181,7 +181,7 @@ struct TerpyMark: View {
                 .themedSurface(.circle)
             Circle()
                 .trim(from: 0, to: 0.72)
-                .stroke(AngularGradient(colors: p.heatStops, center: .center),
+                .stroke(theme.heatShapeStyle(startDegrees: 0, endDegrees: 360),
                         style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
                 .rotationEffect(.degrees(126))
                 .padding(size * 0.16)
@@ -293,7 +293,7 @@ private struct ScanStep: View {
                 }
             } else {
                 HStack(spacing: Space.m) {
-                    ProgressView().tint(p.accentText)
+                    TLoader(tinted: true)
                     Text("Scanning for Puffco devices… Wake yours with a button press.")
                         .font(theme.type.callout)
                         .foregroundStyle(p.textSecondary)
@@ -382,7 +382,7 @@ private struct ConnectStep: View {
                     if dev.link.isConnected {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(p.accentText)
                     } else if dev.link.detail == nil {
-                        ProgressView().tint(p.accentText)
+                        TLoader(tinted: true)
                     } else {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(p.danger)
                     }

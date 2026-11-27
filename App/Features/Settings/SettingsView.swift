@@ -23,6 +23,7 @@ struct SettingsView: View {
 
             TSectionLabel(text: "Theme")
             ThemePickerGrid(selection: model.themeID) { model.setTheme($0) }
+            ThemeVariantPicker()
             TCard {
                 Text("Appearance")
                     .font(theme.type.headline)
@@ -33,6 +34,14 @@ struct SettingsView: View {
                                groupLabel: "Appearance") { $0.label }
                 } else {
                     Text("\(model.themeID.displayName) is dark-only; your light/system choice returns when you switch themes.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                }
+                if theme.crt != nil {
+                    TToggle("CRT texture",
+                            isOn: Binding(get: { model.crtEnabled }, set: { model.setCRT($0) }),
+                            accessibilityID: "toggle.crt")
+                    Text("Faint static scanlines and grain. Increase Contrast turns them off whatever this says.")
                         .font(theme.type.caption)
                         .foregroundStyle(p.textSecondary)
                 }

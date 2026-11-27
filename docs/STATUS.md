@@ -2,8 +2,19 @@
 
 _Updated 2026-11-27. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md, TERPY_V1_1_PROMPT.md and TERPY_V2_PROMPT.md)._
 
-## v2 R2 — Heat and Ramp are two pages (v1.6.0) · on branch `r2` · not yet on the phone
-`main` holds R1 (v1.5.0: flow, feel, UI fixes; merged `48d05cf`). `r2` adds the Ramp tab and the Settings gear.
+## v2 R3 — Theme engine for Alchemy · `r3` · no release bump
+
+Theme capabilities now include plate surfaces, stepped animation, dither patterns and transitions, segmented meters and gauges, a themed loader, Ritual/Laboratory modes, a static CRT overlay, glyph-set hooks and sub-palette preferences. The five registered themes keep their existing factories and default token values. No device, heat or protocol logic changed.
+
+- Verify the prototype in the simulator with `-demo -screenshotMode -plate-engine-preview -screen home -appearance dark`, optionally `-variant Nigredo`; `-appearance light` resolves Albedo. This is not a selectable production theme. The prototype uses system mono, not the final Alchemy type stack.
+- Core verification: Linux CI run `45957301280` passed (557 XCTest cases, 1 skipped, 0 failures; 21 additional Swift Testing cases passed). Windows ran the compiled package suite with `swift test --skip-build` with the same counts. A fresh Windows rebuild timed out; Linux CI rebuilt the package.
+- App verification: IPA run `45958073655` passed on `c7d647c`; the app and widget are packaged in `build-output/r3/Terpy-unsigned-ipa/Terpy-1.6.0-unsigned.ipa` (6.9 MB, 1.6.0 build 6). Swift syntax, spacing and haptics gates passed. No R3 screenshot run; pixel-level parity of the five themes and contrast with the CRT overlay remain unverified.
+- R4: register Alchemy, ship fonts and vector glyph assets, finish dial and control treatments, verify screens, widgets and Live Activities, and inspect dark and Albedo screenshots. R3/legacy regression steps: 190–194 in `ON_DEVICE_TESTS.md`.
+
+---
+
+## v2 R2 — Heat and Ramp are two pages (v1.6.0) · merged to `main`
+R2 merged and pushed as `88b8486`. The Ramp tab and Settings gear still need their on-device check.
 
 ### What should now work
 - Tabs Home · Heat · Ramp · Lights · 1v1; Settings is the gear at the top right of each tab and opens inside that tab.
@@ -14,8 +25,8 @@ _Updated 2026-11-27. Re-read this at the start of every session (with TERPY_MAST
 - `swiftc -parse` clean on all Swift files, `check-spacing.ps1` and `check-haptics.ps1` exit 0; TerpyKit untouched. **CI IPA green on the first compile** (run 45954170827, `r2`, `macos-15-intel`, 6.8 MB, `com.terpy.app` 1.6.0 (6), iOS 26.0 min, widget extension embedded, unlock key present). Sideload `build-output/r2/Terpy-unsigned-ipa/Terpy-1.6.0-unsigned.ipa`. Not rendered, not on hardware, no screenshot run (R1 had the one).
 
 ### Next
-- Owner: sideload, run `ON_DEVICE_TESTS.md` Phase 14 (160–176) and Phase 15 (180–189). Merge `r2` once it looks right.
-- Then R3 (theme engine for Alchemy), R4 (Alchemy), R5 (competitor gap analysis), R6 (parity build).
+- Owner: sideload, run `ON_DEVICE_TESTS.md` Phase 14 (160–176) and Phase 15 (180–189).
+- See R3 above; next theme milestone is R4.
 
 ---
 

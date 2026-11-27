@@ -184,6 +184,7 @@ final class BackgroundServices: TerpyIntentHandler {
         _ = d.isDemo
         _ = d.source
         _ = model.themeID   // widget palette (v1.1 N2)
+        _ = model.themeVariant   // …and its sub-palette (v2 R3)
     }
 
     private func deviceChanged() {
@@ -254,7 +255,7 @@ final class BackgroundServices: TerpyIntentHandler {
                               batteryPct: lastBatteryPct, charging: d.isCharging, lastSession: last,
                               lastRipScore: rip, rankName: nil, rating: nil,
                               todayCycles: recorder.todayCount(now: now, demo: d.isDemo),
-                              palette: ThemeCatalog.widgetPalette(model.themeID),
+                              palette: ThemeCatalog.widgetPalette(model.themeID, variant: model.themeVariant),
                               celsius: model.units == .celsius)
     }
 

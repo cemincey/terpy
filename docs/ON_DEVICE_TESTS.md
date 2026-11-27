@@ -412,6 +412,16 @@ Nothing here starts heat. Use Demo mode for anything you don't want on the real 
 189. **Reset learning.** Ramp tab → Reset ramp learning → confirm; then with no device claimed.
      → "Ramp learning reset…" appears under the button and it stays usable; with no device it says there is nothing to reset.
 
+## Phase 16 — v2 R3: existing-theme regression (steps 190–194)
+
+Use Demo mode. Alchemy is not selectable in this milestone.
+
+190. **Existing themes.** Switch through Glassware, Soft Clay, Tagged, Sage and Grandaddy Purp. Check that selection, surfaces, dial and tab styling match the previous build.
+191. **Activity.** Open Heat and a screen that shows a loading indicator. Check that meters and the spinner retain their familiar appearance in the five themes.
+192. **Accessibility.** Repeat with Reduce Motion and Increase Contrast. Check that the active-cycle Stop control stays visible and VoiceOver still reads meters and badges.
+193. **Backup.** Export and restore a settings backup in Demo. Check that the current theme is restored and that a backup from before R3 still opens.
+194. **R4 simulator follow-up.** Launch the plate-engine preview in dark and light. Check for crisp plate rules, readable text and a CRT overlay that never blocks a tap. The screenshot harness forces Reduce Motion; check stepped motion separately once Alchemy is selectable. Confirm the overlay is absent under Increase Contrast. Measure contrast from the actual captures during R4.
+
 ## Wrap-up (optional, destructive, do last)
 
 103. **Reset app data.** Data & privacy → Reset → type RESET.
@@ -454,4 +464,5 @@ Nothing here starts heat. Use Demo mode for anything you don't want on the real 
 | 130–150 v1.4 themes, moments, progression, House | | |
 | 160–176 v2 R1 flow, feel, UI fixes | | |
 | 180–189 v2 R2 Ramp page, Settings gear | | |
+| 190–194 v2 R3 theme-engine regression | | |
 | Failed step numbers | | |

@@ -41,11 +41,18 @@ enum OnboardingStep: String, CaseIterable, Sendable {
 /// Launch arguments (used by `UITests/TerpyScreenshots`):
 /// `-demo` turns Demo mode on · `-screenshotMode` freezes demo values, disables animation and
 /// persistence · `-theme glassware|softClay|tagged|sage|grandaddyPurp` · `-appearance system|light|dark` ·
-/// `-screen welcome|themes|bluetooth|scan|home|heat|lights|faceoff|settings`.
+/// `-screen welcome|themes|bluetooth|scan|home|heat|ramp|lights|faceoff|settings` · `-variant <palette>` (themes with sub-palettes).
 @MainActor
 @Observable
 final class AppModel {
     private(set) var themeID: ThemeID
+    /// Sub-palette inside the theme (Alchemy's OPUS palette); nil = the theme's default. Themes without
+    /// variants ignore it.
+    private(set) var themeVariant: String?
+    /// Settings → CRT texture (themes that have one). Default on; Increase Contrast turns it off regardless.
+    private(set) var crtEnabled: Bool
+    /// Ritual or Laboratory for the screen the owner is on (`TScreen` sets it); read by the CRT overlay.
+    var screenMode: ScreenMode = .laboratory
     private(set) var appearance: AppearanceMode
     private(set) var demoMode: Bool
     private(set) var hasOnboarded: Bool
@@ -67,6 +74,8 @@ final class AppModel {
     var onboardingStep: OnboardingStep = .welcome
 
     let screenshotMode: Bool
+    /// Internal simulator harness only: use the plate engine without registering a new theme.
+    let plateEnginePreview: Bool
     /// Bluetooth: scan, claimed devices, transports (App/BLE).
     let connections: ConnectionManager
     /// The live device surface for every screen (Demo or the claimed Proxy).
@@ -79,6 +88,7 @@ final class AppModel {
         static let onboarded = "terpy.onboarded", units = "terpy.units", haptics = "terpy.haptics"
         static let sound = "terpy.soundEffects"
         static let reduceMotion = "terpy.reduceMotion", reduceTransparency = "terpy.reduceTransparency"
+        static let themeVariant = "terpy.themeVariant", crt = "terpy.crt"
     }
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments, defaults: UserDefaults = .standard) {
@@ -92,8 +102,11 @@ final class AppModel {
         }
         let shots = arguments.contains("-screenshotMode")
         screenshotMode = shots
+        plateEnginePreview = shots && arguments.contains("-demo") && arguments.contains("-plate-engine-preview")
 
         themeID = ThemeID(rawValue: arg("theme") ?? (shots ? "" : defaults.string(forKey: Key.theme) ?? "")) ?? .glassware
+        themeVariant = arg("variant") ?? (shots ? nil : defaults.string(forKey: Key.themeVariant))
+        crtEnabled = shots || defaults.object(forKey: Key.crt) == nil ? true : defaults.bool(forKey: Key.crt)
         appearance = AppearanceMode(rawValue: arg("appearance") ?? (shots ? "" : defaults.string(forKey: Key.appearance) ?? "")) ?? .system
         demoMode = arguments.contains("-demo") || (!shots && defaults.bool(forKey: Key.demo))
         hasOnboarded = !shots && defaults.bool(forKey: Key.onboarded)
@@ -170,6 +183,11 @@ final class AppModel {
     // MARK: Mutations (persisted unless in screenshot mode)
 
     func setTheme(_ id: ThemeID) { themeID = id; save(id.rawValue, Key.theme) }
+    func setThemeVariant(_ id: String?) {
+        themeVariant = id
+        if let id { save(id, Key.themeVariant) } else if !screenshotMode { defaults.removeObject(forKey: Key.themeVariant) }
+    }
+    func setCRT(_ on: Bool) { crtEnabled = on; save(on, Key.crt) }
     func setAppearance(_ a: AppearanceMode) { appearance = a; save(a.rawValue, Key.appearance) }
     func setUnits(_ u: TempUnit) { units = u; save(u.rawValue, Key.units) }
     func setHaptics(_ h: HapticsLevel) { haptics = h; Haptics.level = screenshotMode ? .off : h; save(h.rawValue, Key.haptics) }

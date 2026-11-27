@@ -161,8 +161,7 @@ struct CapsuleStage: View {
         .frame(maxWidth: .infinity)
         .frame(height: 220)
         .clipped()
-        .animation(theme.reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.5, dampingFraction: 0.62),
-                   value: phase)
+        .animation(theme.motion.springLike(response: 0.5, damping: 0.62, reducedDuration: 0.15), value: phase)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Capsule machine")
         .accessibilityValue(spokenState)

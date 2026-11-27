@@ -7,7 +7,9 @@ enum SurfaceState: Sendable { case raised, pressed, selected }
 
 extension Theme {
     func surfaceShape(_ role: SurfaceRole) -> AnyShape {
-        switch role {
+        // Plates have 0 radius everywhere (DESIGN.md §7.1); only the dial's own circle stays round.
+        if surface == .plate { return role == .circle ? AnyShape(Circle()) : AnyShape(Rectangle()) }
+        return switch role {
         case .card: AnyShape(RoundedRectangle(cornerRadius: shape.cardRadius, style: .continuous))
         case .control: AnyShape(RoundedRectangle(cornerRadius: shape.controlRadius, style: .continuous))
         case .capsule: AnyShape(Capsule(style: .continuous))
@@ -17,9 +19,10 @@ extension Theme {
 }
 
 /// The one place surfaces are drawn: Liquid Glass / material (Glassware), extruded or inset
-/// clay (Soft Clay), or a sticker with a hard offset shadow (Tagged).
+/// clay (Soft Clay), a sticker with a hard offset shadow (Tagged), or a ruled plate (Alchemy).
 struct ThemedSurface: ViewModifier {
     @Environment(\.theme) private var theme
+    @Environment(\.screenMode) private var screenMode
     var role: SurfaceRole
     var state: SurfaceState = .raised
     /// Tagged only: color of the hard offset shadow. Defaults to the theme accent.
@@ -33,6 +36,46 @@ struct ThemedSurface: ViewModifier {
         case .glass: glass(content, shape)
         case .clay: clay(content, shape)
         case .sticker: sticker(content, shape)
+        case .plate: plate(content, shape)
+        }
+    }
+
+    // MARK: Plate (Alchemy, v2 R3)
+    /// Raised = hairline frame on the faint ink well (registration marks on cards, a second rule in
+    /// Ritual). Pressed or selected = inversion: ink ground, and the content reads the inverted palette.
+    /// No shadow, blur, material or gradient here.
+    @ViewBuilder
+    private func plate(_ content: Content, _ shape: AnyShape) -> some View {
+        let p = theme.palette
+        let style: PlateStyle = theme.plate ?? PlateStyle()
+        let hair: CGFloat = theme.shape.hairline
+        let square: Bool = role != .circle
+        if state != .raised {
+            content
+                .environment(\.theme, theme.inverted)
+                .background(shape.fill(fill ?? p.textPrimary))
+                .overlay(shape.stroke(p.textPrimary, lineWidth: hair))
+        } else {
+            let doubled: Bool = style.doubleRuleInRitual && screenMode == .ritual && square
+            let marked: Bool = role == .card && square
+            content
+                .background(shape.fill(fill ?? p.surface))
+                .overlay(shape.stroke(p.stroke, lineWidth: hair))
+                .overlay {
+                    if doubled {
+                        Rectangle()
+                            .inset(by: hair + style.ruleGap)
+                            .stroke(p.stroke, lineWidth: hair)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .overlay {
+                    if marked {
+                        RegistrationMarks(length: style.markLength, offset: style.markOffset)
+                            .stroke(p.textPrimary, lineWidth: hair)
+                            .allowsHitTesting(false)
+                    }
+                }
         }
     }
 

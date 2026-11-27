@@ -75,7 +75,7 @@ struct DeviceSettingsView: View {
                     }
                 }
             } else if loading && readout == nil {
-                TCard { ProgressView("Reading the device…").tint(p.accentText) }
+                TCard { TLoader("Reading the device…", tinted: true) }
             } else if readout == nil {
                 // The read finished without an answer: say so and offer the way forward, not a blank page.
                 TCard {

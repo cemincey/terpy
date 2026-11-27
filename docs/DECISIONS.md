@@ -206,3 +206,9 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Live marker is approximate** [UNCONFIRMED]: position = curve length minus time remaining. The setpoint text is the device's live target. On-device step 187 settles it.
 - **Docs:** ON_DEVICE_TESTS steps 31, 35, 37, 40, 105 reworded for the Ramp tab, header note about the gear, new Phase 15 (steps 180–189); SMOKE_TEST gets a "where things are" line; `docs/UPDATE_NOTES.md` added. Screenshot test lists `ramp` (the next screenshot run will include it). **No screenshot run was spent on R2** (prompt: one in R1, one in R4).
 - **Not done:** R2 has had no device test and its screens were never rendered; first type-check is CI (below).
+
+## 2026-11-27 — R2 merged; R3 theme engine
+- `r2` merged to `main` and pushed at `88b8486`. R3 remains on `r3`; no tag or release bump.
+- Source: local OPUS MAGNUM I.1 (`D:/Research/Alchemical/DESIGN.md` and `palettes.json`). Engine defaults preserve the existing theme paths; the OPUS factory is reachable only in the internal Demo screenshot harness, not in the picker. Features branch on drawing capabilities, not Alchemy's theme identifier.
+- R3 implements the reusable engine: plate and registration marks, stepped timing, Bayer fills/dissolve, segmented gauges, themed loaders, CRT and density tokens, glyph-set hooks, and optional backup fields for variant and CRT. The heat chart keeps its existing line/target geometry and uses ink under the dither token; the final instrument treatment is R4.
+- R4 also owns the production theme, signed-off palette/contrast treatment with the overlay on, glyph assets, type, per-screen polish, and visual verification. Neither an IPA compile nor the pure Swift tests establish pixel parity.

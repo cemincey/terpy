@@ -1,4 +1,5 @@
 import SwiftUI
+import TerpyKit
 
 /// Hero heat dial (§7.2): live heater temp, target, phase ring, time remaining, boost count.
 /// VoiceOver: one adjustable element stepping the target by 5 °F.
@@ -157,6 +158,11 @@ struct TDial: View {
                 .fill(p.surface)
                 .overlay(Circle().stroke(p.stroke, lineWidth: theme.shape.outline))
                 .background(Circle().fill(p.accent2).offset(x: theme.shape.hardOffset, y: theme.shape.hardOffset))
+        case .plate:
+            // A ruled disc; the full instrument (ticks, numerals) is designed with the theme in R4.
+            Circle()
+                .fill(p.surface)
+                .overlay(Circle().stroke(p.stroke, lineWidth: theme.shape.hairline))
         }
     }
 
@@ -211,7 +217,9 @@ struct TDial: View {
     private var temperatureRing: some View {
         let f = temperatureFraction
         return ZStack {
-            if theme.dialSkin == .solid {
+            if case .dither(let cell) = theme.heatFill {
+                ditherArcs(f, cell: cell)
+            } else if theme.dialSkin == .solid {
                 solidArcs(f)
             } else {
                 DialSkinRing(skin: theme.dialSkin, fraction: f, radius: temperatureRadius, width: ringWidth,
@@ -227,6 +235,16 @@ struct TDial: View {
         .animation(ringAnimation, value: f)
         .padding(diameter / 2 - temperatureRadius)
         .accessibilityHidden(true)
+    }
+
+    /// Dither heat ring: the track, then a Bayer ramp whose density rises with the temperature.
+    private func ditherArcs(_ f: Double, cell: CGFloat) -> some View {
+        let p = theme.palette
+        return ZStack {
+            DialArc(from: 0, to: 1, capDegrees: 0)
+                .stroke(p.track, style: StrokeStyle(lineWidth: ringWidth, lineCap: .butt))
+            DitherArcFill(fraction: f, radius: temperatureRadius, width: ringWidth, cell: cell, ink: p.accent)
+        }
     }
 
     /// The default solid ring (every theme's own look).
@@ -480,10 +498,14 @@ struct TGauge: View {
             case .ring:
                 VStack(spacing: Space.xs) {
                     ZStack {
-                        Circle().stroke(p.track, lineWidth: 7)
-                        Circle().trim(from: 0, to: v)
-                            .stroke(fill, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
+                        if theme.segmented != nil {
+                            GaugeRingCells(fraction: v, fill: fill, track: p.track)
+                        } else {
+                            Circle().stroke(p.track, lineWidth: 7)
+                            Circle().trim(from: 0, to: v)
+                                .stroke(fill, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                        }
                         Text(valueText)
                             .font(theme.type.numeralsSmall)
                             .foregroundStyle(p.textPrimary)
@@ -501,18 +523,31 @@ struct TGauge: View {
                         Spacer()
                         Text(valueText).font(theme.type.numeralsSmall).foregroundStyle(p.textPrimary)
                     }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(p.track)
-                            Capsule().fill(fill).frame(width: geo.size.width * v)
-                        }
-                    }
-                    .frame(height: 8)
+                    TMeter(fraction: v, height: 8, fill: fill, emptyShowsMin: false)
                 }
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue(valueText)
+    }
+}
+
+/// Fixed radial segments; draw the track and fill without a rotating view or a continuous sweep.
+private struct GaugeRingCells: View {
+    var fraction: Double
+    var fill: Color
+    var track: Color
+
+    var body: some View {
+        let cells = 16
+        let filled = SegmentedFill.filledCells(fraction: fraction, cells: cells)
+        ZStack {
+            ForEach(0..<cells, id: \.self) { i in
+                Circle().trim(from: Double(i) / Double(cells), to: (Double(i) + 0.75) / Double(cells))
+                    .stroke(i < filled ? fill : track, lineWidth: 7)
+                    .rotationEffect(.degrees(-90))
+            }
+        }
     }
 }

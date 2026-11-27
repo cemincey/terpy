@@ -8,6 +8,10 @@ public struct TerpySettingsSnapshot: Codable, Sendable, Equatable {
     public enum AutoBackup: String, Codable, Sendable, CaseIterable { case off, daily, weekly }
 
     public var themeID: String
+    /// Sub-palette inside a theme (Alchemy's OPUS palette, v2 R3); nil = the theme's default.
+    public var themeVariant: String?
+    /// CRT texture on/off for themes that have one (v2 R3); nil = on.
+    public var crtOverride: Bool?
     public var accentOverride: String?
     public var appIconID: String?
     public var tempUnit: TempUnit
@@ -46,8 +50,11 @@ public struct TerpySettingsSnapshot: Codable, Sendable, Equatable {
                 autoReconnect: Bool = true, logSessionsInBackground: Bool = true, sessionLiveActivity: Bool = true,
                 demoMode: Bool = false, autoBackup: AutoBackup = .off, pacingEnabled: Bool = false,
                 toleranceBreakEnabled: Bool = false, advancedEnabled: Bool = false,
-                device: DeviceSettingsSnapshot = DeviceSettingsSnapshot()) {
+                device: DeviceSettingsSnapshot = DeviceSettingsSnapshot(),
+                themeVariant: String? = nil, crtOverride: Bool? = nil) {
         self.themeID = themeID
+        self.themeVariant = themeVariant
+        self.crtOverride = crtOverride
         self.accentOverride = accentOverride
         self.appIconID = appIconID
         self.tempUnit = tempUnit
@@ -89,7 +96,7 @@ public struct TerpySettingsSnapshot: Codable, Sendable, Equatable {
              reduceTransparencyOverride, warnAboveF, neverExceedF, holdToStart, notifyReady, notifyCycleDone,
              notifyBatteryLow, notifyChargingDone, notifyDailyChallenge, reminders, keepConnected, autoReconnect,
              logSessionsInBackground, sessionLiveActivity, demoMode, autoBackup, pacingEnabled,
-             toleranceBreakEnabled, advancedEnabled, device
+             toleranceBreakEnabled, advancedEnabled, device, themeVariant, crtOverride
     }
 
     public init(from decoder: Decoder) throws {
@@ -120,6 +127,7 @@ public struct TerpySettingsSnapshot: Codable, Sendable, Equatable {
                   demoMode: v(.demoMode, d.demoMode), autoBackup: v(.autoBackup, d.autoBackup),
                   pacingEnabled: v(.pacingEnabled, d.pacingEnabled),
                   toleranceBreakEnabled: v(.toleranceBreakEnabled, d.toleranceBreakEnabled),
-                  advancedEnabled: v(.advancedEnabled, d.advancedEnabled), device: v(.device, d.device))
+                  advancedEnabled: v(.advancedEnabled, d.advancedEnabled), device: v(.device, d.device),
+                  themeVariant: o(.themeVariant, d.themeVariant), crtOverride: o(.crtOverride, d.crtOverride))
     }
 }

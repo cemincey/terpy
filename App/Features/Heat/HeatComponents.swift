@@ -238,6 +238,10 @@ struct HeatGraph: View {
         let temps = points.compactMap { pt in pt.tempF.map { GraphPoint(t: pt.t, y: v($0)) } }
         let draws = points.filter { ($0.draw ?? 0) > 0.3 }
         let top = max(v(600), (temps.map(\.y).max() ?? 0) + 10)
+        let graphInk: Color = switch theme.heatFill {
+        case .gradient: color
+        case .dither: p.accent
+        }
         Chart {
             ForEach(draws, id: \.t) { d in
                 RuleMark(x: .value("Draw", d.t))
@@ -251,7 +255,7 @@ struct HeatGraph: View {
             }
             ForEach(temps) { pt in
                 LineMark(x: .value("Seconds", pt.t), y: .value("Temperature", pt.y))
-                    .foregroundStyle(color)
+                    .foregroundStyle(graphInk)
                     .interpolationMethod(.monotone)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }
@@ -300,14 +304,8 @@ struct DrawMeter: View {
         return HStack(spacing: Space.m) {
             Image(systemName: l > 0.3 ? "wind" : "wind.circle")
                 .foregroundStyle(l > 0.3 ? p.accentText : p.textSecondary)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(p.track)
-                    Capsule().fill(p.accent2).frame(width: max(8, geo.size.width * l))
-                }
-            }
-            .frame(height: 10)
-            .animation(.easeOut(duration: 0.2), value: l)
+            TMeter(fraction: l, height: 10, fill: p.accent2, minFill: 8)
+                .animation(theme.motion.ease(0.2), value: l)
             Text(l > 0.3 ? "Drawing" : "Draw")
                 .font(theme.type.caption.weight(.semibold))
                 .foregroundStyle(p.textSecondary)

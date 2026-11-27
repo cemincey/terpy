@@ -154,16 +154,8 @@ struct ScoreReveal: View {
             }
             GeometryReader { geo in
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(p.track)
-                        Capsule().fill(p.accent).frame(width: geo.size.width * mineFill)
-                    }
-                    .frame(height: 8)
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(p.track.opacity(0.6))
-                        Capsule().fill(p.accent2).frame(width: geo.size.width * botFill)
-                    }
-                    .frame(height: 4)
+                    TMeter(fraction: Double(mineFill), height: 8, emptyShowsMin: false)
+                    TMeter(fraction: Double(botFill), height: 4, fill: p.accent2, track: p.track.opacity(0.6), emptyShowsMin: false)
                 }
             }
             .frame(height: 14)

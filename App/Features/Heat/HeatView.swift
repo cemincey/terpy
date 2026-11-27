@@ -37,7 +37,7 @@ struct HeatView: View {
                             } else if dev.isDemo && !model.screenshotMode {
                                 TBadge("Demo", systemImage: "play.circle", tone: .neutral)
                             }
-                            if heat.pendingIntent != nil { ProgressView().controlSize(.small).accessibilityLabel("Sending to the device") }
+                            if heat.pendingIntent != nil { TLoader(small: true).accessibilityLabel("Sending to the device") }
                             if heat.cycle?.source == .deviceButton {
                                 TBadge("Device button", systemImage: "hand.point.up.left.fill", tone: .neutral)
                             }

@@ -38,7 +38,7 @@ struct DeviceSlotsView: View {
                 }
             }
             if flow.loadingSlots && flow.slots.isEmpty {
-                HStack(spacing: Space.m) { ProgressView(); Text("Reading slots…").font(theme.type.callout).foregroundStyle(p.textSecondary) }
+                HStack(spacing: Space.m) { TLoader(); Text("Reading slots…").font(theme.type.callout).foregroundStyle(p.textSecondary) }
             }
 
             if !store.profiles.isEmpty && model.deviceAvailable {

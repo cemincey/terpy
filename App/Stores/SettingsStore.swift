@@ -154,6 +154,8 @@ final class SettingsStore {
     func snapshot() -> TerpySettingsSnapshot {
         var s = TerpySettingsSnapshot()
         s.themeID = model.themeID.rawValue
+        s.themeVariant = model.themeVariant
+        s.crtOverride = model.crtEnabled ? nil : false
         s.tempUnit = model.units == .celsius ? .celsius : .fahrenheit
         s.haptics = TerpySettingsSnapshot.Haptics(rawValue: model.haptics.rawValue) ?? .subtle
         s.reduceMotionOverride = model.reduceMotionOverride
@@ -188,6 +190,8 @@ final class SettingsStore {
     /// (device writes need the owner's tap in Settings → Device); Demo mode is left as it is.
     func apply(_ s: TerpySettingsSnapshot) {
         if let id = ThemeID(rawValue: s.themeID) { model.setTheme(id) }
+        model.setThemeVariant(s.themeVariant)
+        model.setCRT(s.crtOverride ?? true)
         model.setUnits(s.tempUnit == .celsius ? .celsius : .fahrenheit)
         if let h = HapticsLevel(rawValue: s.haptics.rawValue) { model.setHaptics(h) }
         if let v = s.reduceMotionOverride { model.setReduceMotion(v) }
