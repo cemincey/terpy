@@ -9,6 +9,9 @@ struct TrophyReveal: View {
     var botName: String
     /// Unlock rows already worded for the owner (e.g. "A lighting look · arrives in an update").
     var unlocked: [(label: String, symbol: String)]
+    /// Opens the trophy shelf. The match flow supplies it (there is no route from this card alone);
+    /// when it is nil no button is shown rather than a dead one.
+    var onSeeShelf: (() -> Void)? = nil
 
     @State private var shown = false
 
@@ -37,13 +40,17 @@ struct TrophyReveal: View {
                         .foregroundStyle(p.textPrimary)
                 }
             }
+            if let onSeeShelf {
+                TButton("See trophy shelf", systemImage: "trophy", fullWidth: true, action: onSeeShelf)
+                    .accessibilityIdentifier("faceoff.trophyReveal.shelf")
+            }
         }
         .scaleEffect(shown || theme.reduceMotion ? 1 : 0.88)
         .opacity(shown ? 1 : 0)
         .onAppear {
             withAnimation(theme.reduceMotion ? .easeIn(duration: 0.3) : theme.spring.delay(0.2)) { shown = true }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: onSeeShelf == nil ? .combine : .contain)
         .accessibilityLabel(spoken)
         .accessibilityIdentifier("faceoff.trophyReveal")
     }

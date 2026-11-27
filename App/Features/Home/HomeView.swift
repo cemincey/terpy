@@ -54,11 +54,8 @@ struct HomeView: View {
             primaryActions
 
             // N3 cycle recap: inline under the controls (never over the dial or Stop).
-            if let recap = dev.heat.recap, !dev.phase.isRunning {
-                CycleRecapCard(recap: recap, useCelsius: model.units == .celsius) { dev.heat.dismissRecap() }
-                    .transition(theme.reduceMotion ? AnyTransition.opacity
-                                                   : AnyTransition.move(edge: .top).combined(with: .opacity))
-            }
+            CycleRecapSlot(live: dev.heat.recap, running: dev.phase.isRunning,
+                           useCelsius: model.units == .celsius) { dev.heat.dismissRecap() }
 
             VStack(alignment: .leading, spacing: Space.s) {
                 TSectionLabel(text: "Quick presets")
