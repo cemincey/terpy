@@ -56,7 +56,7 @@ struct TerpSlotsView: View {
     }
 
     private func betPicker(_ economy: EconomyStore) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text("Bet")
                 .font(theme.type.caption.weight(.semibold))
                 .foregroundStyle(theme.palette.textSecondary)
@@ -180,7 +180,7 @@ private struct SlotMachineWindow: View {
 
     var body: some View {
         let p = theme.palette
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s) {
             ForEach(0..<3, id: \.self) { i in
                 SlotReelColumn(strip: reels.indices.contains(i) ? reels[i] : [],
                                stop: stops.indices.contains(i) ? stops[i] : 0,
@@ -188,13 +188,13 @@ private struct SlotMachineWindow: View {
                                index: i)
             }
         }
-        .padding(10)
+        .padding(Space.m)
         .overlay {
             // The payline across the middle row.
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(winning ? p.success : p.accentText, lineWidth: winning ? 4 : 2)
                 .frame(height: 64)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, Space.xs)
                 .accessibilityHidden(true)
         }
         .themedSurface(.card)
@@ -212,13 +212,13 @@ private struct SlotReelColumn: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(spacing: 6) {
+        VStack(spacing: Space.xs) {
             cell(offset: -1).opacity(0.45)
             cell(offset: 0)
             cell(offset: 1).opacity(0.45)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
+        .padding(.vertical, Space.xs)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(p.surfaceRaised.opacity(0.6)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Reel \(index + 1)")
@@ -282,7 +282,7 @@ private struct SlotSpinControl: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(spacing: 2) {
+        VStack(spacing: Space.xs) {
             Label("Spin · \(bet) Terps", systemImage: "arrow.triangle.2.circlepath")
                 .font(theme.type.label)
             Text("Tap, or hold to keep spinning")

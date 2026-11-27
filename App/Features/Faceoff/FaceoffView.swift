@@ -119,7 +119,7 @@ struct FaceoffLobbyView: View {
                 if theme.decorated { DripDivider() }
 
                 TSectionLabel(text: "Modes")
-                VStack(spacing: 12) {
+                VStack(spacing: Space.m) {
                     ForEach(FaceoffMode.allCases, id: \.self) { mode in
                         modeRow(mode)
                     }
@@ -144,7 +144,7 @@ struct FaceoffLobbyView: View {
                 }
 
                 TSectionLabel(text: "More")
-                VStack(spacing: 12) {
+                VStack(spacing: Space.m) {
                     ProgressionLobbyEntries()
                     NavigationLink { FaceoffTrophyShelfView(store: store) } label: {
                         FaceoffRow(title: "Trophy shelf", subtitle: "\(store.progress.trophies.count) bots beaten",
@@ -201,7 +201,7 @@ struct FaceoffLobbyView: View {
         let losses = store.history.filter { $0.outcome == .loss }.count
         return TCard(sticker: true, stickerShadow: p.accent2) {
             HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text("Terp Rating")
                         .font(theme.type.caption.weight(.semibold))
                         .foregroundStyle(p.textSecondary)
@@ -211,7 +211,7 @@ struct FaceoffLobbyView: View {
                         .monospacedDigit()
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 8) {
+                VStack(alignment: .trailing, spacing: Space.s) {
                     TBadge(store.rating.rank.displayName, systemImage: "rosette", tone: .accent)
                     Text("\(wins)–\(losses) record")
                         .font(theme.type.numeralsSmall)
@@ -281,7 +281,7 @@ struct FaceoffLobbyView: View {
                 .foregroundStyle(p.textPrimary)
             ForEach([("Timing", w.timing), ("Smoothness", w.smoothness), ("Consistency", w.consistency),
                      ("Temperature adherence", w.temperatureAdherence), ("Efficiency", w.efficiency)], id: \.0) { item in
-                HStack(spacing: 10) {
+                HStack(spacing: Space.m) {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(p.accentText)
                     Text(item.0).font(theme.type.callout).foregroundStyle(p.textPrimary)
                     Spacer()

@@ -67,9 +67,9 @@ struct ProfileRowView: View {
 
     var body: some View {
         let p = theme.palette
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
+        HStack(alignment: .center, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(spacing: Space.xs) {
                     Text(profile.name)
                         .font(theme.type.headline)
                         .foregroundStyle(p.textPrimary)
@@ -84,7 +84,7 @@ struct ProfileRowView: View {
                     .foregroundStyle(p.textSecondary)
                 let tags = profile.tags.filter { !$0.hasPrefix("preset:") }
                 if profile.isTerpyEnhanced || !tags.isEmpty {
-                    HStack(spacing: 6) {
+                    HStack(spacing: Space.xs) {
                         if profile.isTerpyEnhanced { EnhancedBadge() }
                         ForEach(tags.prefix(3), id: \.self) { t in TBadge(t, tone: .neutral) }
                     }
@@ -93,8 +93,8 @@ struct ProfileRowView: View {
             Spacer(minLength: 0)
             if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(p.accentText) }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .themedSurface(.control, state: selected ? .selected : .raised)
         .accessibilityElement(children: .combine)
@@ -108,7 +108,7 @@ struct ProfileNoticeBanner: View {
 
     var body: some View {
         if let n = store.notice {
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 Text(n.text)
                     .font(theme.type.callout)
                     .foregroundStyle(theme.palette.textPrimary)
@@ -121,7 +121,7 @@ struct ProfileNoticeBanner: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss")
             }
-            .padding(14)
+            .padding(Space.m)
             .themedSurface(.card)
             .transition(theme.reduceMotion ? AnyTransition.opacity
                                            : AnyTransition.move(edge: .top).combined(with: .opacity))
@@ -141,17 +141,17 @@ struct SlotReviewSheet: View {
         let p = theme.palette
         let celsius = model.units == .celsius
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 switch flow.stage {
                 case .idle, .loading:
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.m) {
                         ProgressView()
                         Text("Reading the device's slots…").font(theme.type.callout).foregroundStyle(p.textSecondary)
                     }
                 case .review:
                     review(celsius: celsius)
                 case .writing:
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.m) {
                         ProgressView()
                         Text("Writing and checking each value… \(flow.written)/\(flow.plans.count) slots")
                             .font(theme.type.callout).foregroundStyle(p.textPrimary)
@@ -176,7 +176,7 @@ struct SlotReviewSheet: View {
                         TButton("Close", fullWidth: true) { flow.dismiss() }
                     }
                 case .rollingBack:
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.m) {
                         ProgressView()
                         Text("Restoring the previous values…").font(theme.type.callout).foregroundStyle(p.textPrimary)
                     }
@@ -204,14 +204,14 @@ struct SlotReviewSheet: View {
             TButton("Close", fullWidth: true) { flow.dismiss() }
         }
         ForEach(flow.plans, id: \.slot) { plan in
-            TCard(padding: 14) {
+            TCard(compact: true) {
                 HStack {
                     Text("Slot \(plan.slot + 1)").font(theme.type.headline).foregroundStyle(p.textPrimary)
                     Spacer()
                     if !plan.adjustments.isEmpty { TBadge("Clamped", systemImage: "arrow.down.right.and.arrow.up.left", tone: .warning) }
                 }
                 ForEach(Array(plan.changes.enumerated()), id: \.offset) { _, c in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                         Text(SlotChangeText.fieldName(c.field).capitalized)
                             .font(theme.type.caption).foregroundStyle(p.textSecondary)
                             .frame(width: 92, alignment: .leading)
@@ -281,7 +281,7 @@ struct SlotQuickEditView: View {
         let flow = ProfilesHub.flow(for: model)
         let limits = store.limits
         let celsius = model.units == .celsius
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: Space.l) {
             // TSlider plays the selection haptic itself; a second one here doubled every tick.
             TSlider("Temperature", value: $tempF, in: limits.minTempF...limits.maxTempF, step: 5,
                     showsRange: true, detail: ProfileFormat.fahrenheitDetail(celsius)) {

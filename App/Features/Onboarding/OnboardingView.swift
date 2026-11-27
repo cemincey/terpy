@@ -42,7 +42,7 @@ struct OnboardingView: View {
             .disabled(index == 0)
             .accessibilityLabel("Back")
             Spacer()
-            HStack(spacing: 6) {
+            HStack(spacing: Space.xs) {
                 ForEach(0..<steps.count, id: \.self) { i in
                     Capsule()
                         .fill(i == index ? theme.palette.accentText : theme.palette.track)
@@ -54,7 +54,7 @@ struct OnboardingView: View {
             Spacer()
             Color.clear.frame(width: 44, height: 44)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Space.m)
     }
 }
 
@@ -67,16 +67,16 @@ private struct StepLayout<Content: View, Actions: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18, content: content)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 8)
+                VStack(alignment: .leading, spacing: Space.l, content: content)
+                    .padding(.horizontal, Space.xl)
+                    .padding(.top, Space.s)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.hidden)
-            VStack(spacing: 12, content: actions)
-                .padding(.horizontal, 24)
-                .padding(.top, 12)
-                .padding(.bottom, 12)
+            VStack(spacing: Space.m, content: actions)
+                .padding(.horizontal, Space.xl)
+                .padding(.top, Space.m)
+                .padding(.bottom, Space.m)
         }
         .accessibilityIdentifier("screen.\(id)")
     }
@@ -92,17 +92,17 @@ private struct WelcomeStep: View {
             Spacer(minLength: 40)
             TerpyMark(size: 132)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
+                .padding(.vertical, Space.xl)
             TScreenHeader(title: "Terpy", subtitle: nil)
             Text("Full, local control of your own Puffco. No account, no cloud, no feed.")
                 .font(theme.type.title)
                 .foregroundStyle(p.textPrimary)
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 bullet("flame.fill", "Heat, presets and live temperature")
                 bullet("lightbulb.max.fill", "Lighting for every heat phase")
                 bullet("trophy.fill", "1v1 technique faceoffs against local bots")
             }
-            .padding(.top, 4)
+            .padding(.top, Space.xs)
         } actions: {
             TButton("Get started", kind: .primary, fullWidth: true) {
                 withAnimation(theme.spring) { model.onboardingStep = .theme }
@@ -115,7 +115,7 @@ private struct WelcomeStep: View {
     }
 
     private func bullet(_ symbol: String, _ text: String) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Space.m) {
             Image(systemName: symbol)
                 .font(.body.weight(theme.symbolWeight))
                 .foregroundStyle(theme.palette.accentText)
@@ -187,7 +187,7 @@ private struct BluetoothStep: View {
                 .frame(width: 132, height: 132)
                 .themedSurface(.circle)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 20)
+                .padding(.vertical, Space.l)
                 .accessibilityHidden(true)
             TScreenHeader(title: "Bluetooth", subtitle: nil)
             Text("Terpy uses Bluetooth only to talk to the Puffco you claim; nothing else nearby can be controlled.")
@@ -242,7 +242,7 @@ private struct ScanStep: View {
                         .foregroundStyle(p.textPrimary)
                 }
             } else {
-                HStack(spacing: 10) {
+                HStack(spacing: Space.m) {
                     ProgressView().tint(p.accentText)
                     Text("Scanning for Puffco devices… Wake yours with a button press.")
                         .font(theme.type.callout)
@@ -283,11 +283,11 @@ private struct ScanStep: View {
     private func row(name: String, model: String, rssi: Int, untested: Bool, action: @escaping () -> Void) -> some View {
         let p = theme.palette
         return Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: Space.m) {
                 Image(systemName: "flame.circle.fill")
                     .font(.system(size: 30, weight: theme.symbolWeight))
                     .foregroundStyle(p.accentText)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(name)
                         .font(theme.type.headline)
                         .foregroundStyle(p.textPrimary)
@@ -301,7 +301,7 @@ private struct ScanStep: View {
                 Spacer()
                 SignalBars(rssi: rssi)
             }
-            .padding(16)
+            .padding(Space.l)
             .themedSurface(.card, stickerShadow: p.accent2)
         }
         .buttonStyle(.plain)
@@ -324,7 +324,7 @@ private struct ConnectStep: View {
             TScreenHeader(title: dev.link.isConnected ? "Name your device" : "Connecting",
                           subtitle: dev.link.isConnected ? "Only Terpy uses this name; nothing is written to the device." : nil)
             TCard {
-                HStack(spacing: 12) {
+                HStack(spacing: Space.m) {
                     if dev.link.isConnected {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(p.accentText)
                     } else if dev.link.detail == nil {
@@ -342,12 +342,12 @@ private struct ConnectStep: View {
                         .foregroundStyle(p.textSecondary)
                 }
                 if let info = dev.info {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         fact("Model", dev.model)
                         fact("Firmware", info.firmware?.display ?? "unknown")
                         if let c = info.chamber { fact("Chamber", c.label) }
                     }
-                    .padding(.top, 4)
+                    .padding(.top, Space.xs)
                 }
                 if let note = dev.backupNote {
                     Label(note, systemImage: "externaldrive.fill")
@@ -361,7 +361,7 @@ private struct ConnectStep: View {
                     .foregroundStyle(p.textPrimary)
                     .textInputAutocapitalization(.words)
                     .submitLabel(.done)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Space.l)
                     .frame(minHeight: 52)
                     .themedSurface(.control)
                     .accessibilityLabel("Device name")
@@ -422,8 +422,8 @@ struct SignalBars: View {
 
     var body: some View {
         let bars = rssi > -55 ? 4 : (rssi > -65 ? 3 : (rssi > -75 ? 2 : 1))
-        VStack(alignment: .trailing, spacing: 4) {
-            HStack(alignment: .bottom, spacing: 3) {
+        VStack(alignment: .trailing, spacing: Space.xs) {
+            HStack(alignment: .bottom, spacing: Space.xs) {
                 ForEach(0..<4, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 1.5)
                         .fill(i < bars ? theme.palette.textPrimary : theme.palette.track)

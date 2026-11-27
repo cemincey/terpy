@@ -268,7 +268,7 @@ struct HouseBalanceLine: View {
     var balance: Int
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
             Image(systemName: "leaf.circle.fill")
                 .foregroundStyle(theme.palette.accentText)
                 .accessibilityHidden(true)
@@ -296,7 +296,7 @@ struct HouseRunningStop: View {
     var body: some View {
         let dev = model.device
         if dev.phase.isRunning {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat() }
                     .accessibilityLabel("Stop heat")
                     .accessibilityIdentifier("house.stop")
@@ -320,13 +320,13 @@ struct HouseRow<Trailing: View>: View {
 
     var body: some View {
         let p = theme.palette
-        HStack(spacing: 12) {
+        HStack(spacing: Space.m) {
             Image(systemName: systemImage)
                 .font(.title3.weight(theme.symbolWeight))
                 .foregroundStyle(p.accentText)
                 .frame(width: 28)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(title)
                     .font(theme.type.body.weight(.semibold))
                     .foregroundStyle(p.textPrimary)
@@ -341,8 +341,8 @@ struct HouseRow<Trailing: View>: View {
             Spacer(minLength: 8)
             trailing()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
         .frame(minHeight: 54)
         .contentShape(Rectangle())
         .themedSurface(.control)
@@ -372,10 +372,10 @@ struct HouseValueRow: View {
     var body: some View {
         let p = theme.palette
         let ax = dynamicType.isAccessibilitySize
-        let layout = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        let layout = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
         layout {
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .foregroundStyle(p.accentText)
@@ -405,7 +405,7 @@ struct HouseRarityBadge: View {
     var body: some View {
         let p = theme.palette
         let c = rarity.houseColor(p)
-        HStack(spacing: 5) {
+        HStack(spacing: Space.xs) {
             Image(systemName: rarity.houseSymbol)
                 .font(.caption.weight(theme.symbolWeight))
                 .foregroundStyle(c)
@@ -415,8 +415,8 @@ struct HouseRarityBadge: View {
                 .foregroundStyle(p.textPrimary)
                 .lineLimit(1)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.xs)
         .background(Capsule().fill(c.opacity(theme.isDark ? 0.22 : 0.16)))
         .overlay(Capsule().stroke(c, lineWidth: 1.5))
         .accessibilityElement(children: .combine)

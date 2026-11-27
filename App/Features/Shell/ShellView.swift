@@ -4,7 +4,8 @@ import SwiftUI
 struct ShellView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    /// Measured height of the floating tab bar.
+    /// Measured height of everything pinned above the content: tab bar, plus the cycle strip and
+    /// action-error banner when shown.
     @State private var tabBarHeight: CGFloat = 76
 
     var body: some View {
@@ -18,15 +19,24 @@ struct ShellView: View {
             case .settings: NavigationStack { SettingsView() }
             }
         }
+        .heatToasts(model)   // one host for every tab: emergency stop / refusal toasts show anywhere
         // The safe-area inset alone doesn't reach scroll content inside the per-tab NavigationStacks,
         // so the last controls on a screen ended up under the bar and couldn't be tapped. Every
         // scrolling screen also reads this clearance (`.clearsTabBar()`) and adds it as a bottom
         // content margin, so it can always scroll fully above the bar.
-        .environment(\.tabBarClearance, tabBarHeight + 16)
+        .environment(\.tabBarClearance, tabBarHeight + Space.l)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            TTabBar(selection: $model.selectedTab)
-                .environment(\.theme, theme.cappingDynamicType(at: .xxLarge))
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
+            // Pinned above the content on every tab: error banner, live-cycle strip (Stop), tab bar.
+            VStack(spacing: Space.s) {
+                ActionErrorBanner()
+                CycleStrip()
+                TTabBar(selection: $model.selectedTab)
+            }
+            .environment(\.theme, theme.cappingDynamicType(at: .xxLarge))
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // pinned chrome stays compact
+            .animation(theme.spring, value: model.device.phase.isRunning)
+            .animation(theme.spring, value: model.device.actionError)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
         }
     }
 }

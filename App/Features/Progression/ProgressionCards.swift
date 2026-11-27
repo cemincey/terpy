@@ -59,10 +59,10 @@ struct LevelCardContent: View {
 
     private var header: some View {
         let p = theme.palette
-        let layout = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                                                     : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        let layout = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                                                     : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
         return layout {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text("Level \(level)")
                     .font(theme.type.numerals)
                     .foregroundStyle(p.textPrimary)
@@ -154,7 +154,7 @@ struct StreakCardContent: View {
 
     private var freezeRow: some View {
         let p = theme.palette
-        return HStack(spacing: 8) {
+        return HStack(spacing: Space.s) {
             ForEach(0..<DailyStreak.freezesPerWeek, id: \.self) { i in
                 Image(systemName: i < status.freezes ? "snowflake" : "circle.dashed")
                     .foregroundStyle(i < status.freezes ? p.accentText : p.textSecondary)

@@ -15,14 +15,14 @@ struct SettingsLinkRow<Destination: View>: View {
         NavigationLink {
             destination()
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .font(.body.weight(theme.symbolWeight))
                         .foregroundStyle(p.accentText)
                         .frame(width: 24)
                 }
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(title).font(theme.type.body).foregroundStyle(p.textPrimary)
                     if let detail {
                         Text(detail).font(theme.type.caption).foregroundStyle(p.textSecondary)

@@ -119,7 +119,7 @@ struct RipMeter: View {
     private var meter: some View {
         let p = theme.palette
         let hot = level > warnAt
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: Space.xs) {
             HStack {
                 Text(label)
                     .font(theme.type.caption.weight(.semibold))
@@ -161,12 +161,12 @@ struct NoDrawReading: View {
 
     var body: some View {
         let p = theme.palette
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s) {
             Image(systemName: "sensor.fill")
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(p.warning)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text("No draw reading")
                     .font(theme.type.caption.weight(.bold))
                     .foregroundStyle(p.textPrimary)
@@ -193,7 +193,7 @@ struct BreakdownTable: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(spacing: 8) {
+        VStack(spacing: Space.s) {
             HStack {
                 Text("Component").frame(maxWidth: .infinity, alignment: .leading)
                 Text("You").lineLimit(1).minimumScaleFactor(0.5).frame(width: 64, alignment: .trailing)
@@ -289,7 +289,7 @@ struct FaceoffRunningStop: View {
     var body: some View {
         let dev = model.device
         if dev.phase.isRunning {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat() }
                     .accessibilityLabel("Stop heat")
                     .accessibilityIdentifier("faceoff.result.stop")
@@ -311,14 +311,14 @@ struct FaceoffRow<Trailing: View>: View {
 
     var body: some View {
         let p = theme.palette
-        HStack(spacing: 12) {
+        HStack(spacing: Space.m) {
             if let systemImage {
                 Image(systemName: systemImage)
                     .font(.title3.weight(theme.symbolWeight))
                     .foregroundStyle(p.accentText)
                     .frame(width: 28)
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(title)
                     .font(theme.type.body.weight(.semibold))
                     .foregroundStyle(p.textPrimary)
@@ -331,8 +331,8 @@ struct FaceoffRow<Trailing: View>: View {
             Spacer(minLength: 8)
             trailing()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
         .frame(minHeight: 54)
         .contentShape(Rectangle())
         .themedSurface(.control)

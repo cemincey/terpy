@@ -16,13 +16,13 @@ struct HouseOddsContent: View {
     var body: some View {
         let economy = EconomyHub.store(for: model)
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Space.l) {
                 HouseRunningStop()
                 ForEach(games) { game in
                     section(game, economy)
                 }
             }
-            .padding(.bottom, 24)
+            .padding(.bottom, Space.xl)
         }
         .scrollIndicators(.hidden)
     }

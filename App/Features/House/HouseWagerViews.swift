@@ -303,8 +303,8 @@ private struct WagerChipRow<Option: Hashable>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { chips }
-            VStack(alignment: .leading, spacing: 8) { chips }
+            HStack(spacing: Space.s) { chips }
+            VStack(alignment: .leading, spacing: Space.s) { chips }
         }
         .accessibilityElement(children: .contain)
     }

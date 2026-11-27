@@ -24,14 +24,14 @@ struct ProfilesView: View {
         TScreen(id: "profiles", title: "Profiles", subtitle: "\(store.profiles.count) in your library", showsNavBar: true) {
             ProfileNoticeBanner(store: store)
 
-            HStack(spacing: 10) {
+            HStack(spacing: Space.m) {
                 NavigationLink { PresetsView() } label: { hubTile("Presets", "sparkles.rectangle.stack") }
                 NavigationLink { DeviceSlotsView() } label: { hubTile("Device slots", "square.grid.2x2") }
                 NavigationLink { SlotSetsView() } label: { hubTile("Slot sets", "square.stack.3d.up") }
             }
             .buttonStyle(.plain)
 
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 Image(systemName: "magnifyingglass").foregroundStyle(p.textSecondary)
                 TextField("Search names, tags, notes", text: $bindable.query)
                     .textInputAutocapitalization(.never)
@@ -46,12 +46,12 @@ struct ProfilesView: View {
                         .buttonStyle(.plain).accessibilityLabel("Clear search")
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Space.m)
             .frame(minHeight: 44)
             .themedSurface(.control)
 
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s) {
                     TButton("Favorites", systemImage: "star.fill", kind: .chip, isSelected: store.favoritesOnly) {
                         store.favoritesOnly.toggle()
                     }
@@ -61,7 +61,7 @@ struct ProfilesView: View {
                         }
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, Space.xs)
             }
             .scrollIndicators(.hidden)
 
@@ -151,13 +151,13 @@ struct ProfilesView: View {
     }
 
     private func hubTile(_ title: String, _ icon: String) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: Space.xs) {
             Image(systemName: icon).font(.title3.weight(theme.symbolWeight)).foregroundStyle(theme.palette.accentText)
             Text(title).font(theme.type.caption.weight(.semibold)).foregroundStyle(theme.palette.textPrimary)
                 .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, minHeight: 72)
-        .padding(.vertical, 8)
+        .padding(.vertical, Space.s)
         .themedSurface(.control)
     }
 }

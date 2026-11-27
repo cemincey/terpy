@@ -71,12 +71,12 @@ struct CollectionAppIconPicker: View {
 
     private func lockedRow(_ item: Cosmetic, roster: PersonaRoster) -> some View {
         let source = CollectionInfo.source(item.obtainedBy, roster: roster)
-        return HStack(spacing: 12) {
+        return HStack(spacing: Space.m) {
             Image(systemName: "lock.fill")
                 .foregroundStyle(theme.palette.textSecondary)
                 .frame(width: 32)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(item.name).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
                 Text("\(item.rarity.rawValue) · \(source)")
                     .font(theme.type.caption)
@@ -92,15 +92,15 @@ struct CollectionAppIconPicker: View {
     private func optionRow(name: String, detail: String, symbol: String, isCurrent: Bool,
                            icon: AlternateIcons.Icon?, cosmetic: Cosmetic?) -> some View {
         let layout: AnyLayout = dynamicType.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 12))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s))
+            : AnyLayout(HStackLayout(spacing: Space.m))
         return layout {
             Image(systemName: symbol)
                 .font(.title3.weight(theme.symbolWeight))
                 .foregroundStyle(theme.palette.accentText)
                 .frame(width: 32)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(name).font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
                 Text(detail).font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
             }

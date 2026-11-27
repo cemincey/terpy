@@ -16,7 +16,7 @@ struct FaceoffRosterView: View {
                 let bots = store.roster.personas(inTier: tier)
                 let isBoss = bots.contains { $0.isFinalBoss }
                 TSectionLabel(text: isBoss ? "Final Boss" : "Tier \(tier) · \(Int(BotTier(rawValue: tier)?.rating ?? 0))")
-                VStack(spacing: 10) {
+                VStack(spacing: Space.m) {
                     ForEach(bots) { bot in
                         row(bot)
                     }
@@ -37,9 +37,9 @@ struct FaceoffRosterView: View {
         let unlocked = store.isUnlocked(bot)
         let h2h = store.record(bot)
         return Button { detail = bot } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 PersonaEmblem(persona: bot, size: 46, locked: !unlocked)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(store.name(bot))
                         .font(theme.type.body.weight(.semibold))
                         .foregroundStyle(p.textPrimary)
@@ -48,7 +48,7 @@ struct FaceoffRosterView: View {
                         .foregroundStyle(p.textSecondary)
                 }
                 Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 4) {
+                VStack(alignment: .trailing, spacing: Space.xs) {
                     if store.isBeaten(bot) {
                         TBadge("Beaten", systemImage: "checkmark.seal.fill", tone: .success)
                     } else if !unlocked {
@@ -61,8 +61,8 @@ struct FaceoffRosterView: View {
                     }
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.m)
             .frame(minHeight: 64)
             .contentShape(Rectangle())
             .themedSurface(.control)
@@ -87,10 +87,10 @@ private struct BotDetail: View {
         let unlocked = store.isUnlocked(bot)
         let h2h = store.record(bot)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(spacing: Space.m) {
                     PersonaEmblem(persona: bot, size: 64, locked: !unlocked)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         Text(bot.title)
                             .font(theme.type.headline)
                             .foregroundStyle(p.textPrimary)
@@ -103,7 +103,7 @@ private struct BotDetail: View {
                     .font(theme.type.callout)
                     .foregroundStyle(p.textPrimary)
                 stats
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(bot.signature.name)
                         .font(theme.type.callout.weight(.bold))
                         .foregroundStyle(p.accentText)
@@ -140,7 +140,7 @@ private struct BotDetail: View {
         let s = bot.stats
         let items: [(String, Int)] = [("Lungs", s.lungs), ("Stamina", s.stamina), ("Heat", s.heat),
                                       ("Consistency", s.consistency), ("Clutch", s.clutch), ("Pace", s.pace)]
-        return VStack(spacing: 6) {
+        return VStack(spacing: Space.xs) {
             ForEach(items, id: \.0) { item in
                 HStack {
                     Text(item.0)

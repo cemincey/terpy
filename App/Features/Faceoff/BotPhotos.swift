@@ -84,11 +84,11 @@ struct BotPhotoCreditsView: View {
                 .foregroundStyle(p.textSecondary)
             ForEach(BotPhotos.credits, id: \.id) { entry in
                 TCard {
-                    HStack(alignment: .top, spacing: 12) {
+                    HStack(alignment: .top, spacing: Space.m) {
                         if let img = BotPhotos.image(entry.id) {
                             BotPortrait(images: [img], size: 44)
                         }
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             Text(entry.credit.commonsFile)
                                 .font(theme.type.callout.weight(.semibold))
                                 .foregroundStyle(p.textPrimary)

@@ -2,16 +2,18 @@ import SwiftUI
 import UIKit
 
 /// Themed container. Data cards never rotate; Tagged stickers may (`sticker: true`, ±1.5°).
+/// Padding comes from the theme (16, or 12 with `compact`); pass `padding` only for a real exception.
 struct TCard<Content: View>: View {
     @Environment(\.theme) private var theme
-    var padding: CGFloat = 16
+    var padding: CGFloat? = nil
+    var compact = false
     var sticker = false
     var stickerShadow: Color?
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12, content: content)
-            .padding(padding)
+        VStack(alignment: .leading, spacing: theme.space.rowGap, content: content)
+            .padding(padding ?? (compact ? theme.space.cardPaddingCompact : theme.space.cardPadding))
             .frame(maxWidth: .infinity, alignment: .leading)
             .themedSurface(.card, stickerShadow: stickerShadow)
             .rotationEffect(.degrees(sticker && theme.decorated ? -1.5 : 0))
@@ -25,7 +27,7 @@ struct TScreenHeader: View {
     var subtitle: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: theme.space.captionGap) {
             Text(title)
                 .font(theme.type.display)
                 .foregroundStyle(theme.palette.textPrimary)
@@ -43,14 +45,16 @@ struct TScreenHeader: View {
                 Text(subtitle)
                     .font(theme.type.callout)
                     .foregroundStyle(theme.palette.textSecondary)
-                    .padding(.top, theme.decorated ? 6 : 0)
+                    .padding(.top, theme.decorated ? Space.s : 0)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Section label above a group of cards.
+/// Section label above a group of cards. One left edge: header, label and card all start at the
+/// screen margin. The extra top padding turns the block gap into a section gap; label to card
+/// stays the block gap.
 struct TSectionLabel: View {
     @Environment(\.theme) private var theme
     var text: String
@@ -61,21 +65,24 @@ struct TSectionLabel: View {
             .tracking(1.2)
             .foregroundStyle(theme.palette.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
+            .padding(.top, theme.space.sectionGap - theme.space.blockGap)
             .accessibilityAddTraits(.isHeader)
     }
 }
 
 /// Themed sheet: re-injects the theme and uses the theme backdrop.
+/// `scrolls: true` wraps the content in a ScrollView (header stays pinned) so it stays reachable at
+/// accessibility text sizes. Leave it false when the content already scrolls (a List or ScrollView).
 struct TSheet<SheetContent: View>: ViewModifier {
     @Environment(\.theme) private var theme
     @Binding var isPresented: Bool
     var title: String
+    var scrolls = false
     @ViewBuilder var sheetContent: () -> SheetContent
 
     func body(content: Content) -> some View {
         content.sheet(isPresented: $isPresented) {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Space.l) {
                 HStack {
                     Text(title)
                         .font(theme.type.title)
@@ -94,10 +101,19 @@ struct TSheet<SheetContent: View>: ViewModifier {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Close")
                 }
-                sheetContent()
-                Spacer(minLength: 0)
+                if scrolls {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Space.l) { sheetContent() }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.hidden)
+                } else {
+                    sheetContent()
+                    Spacer(minLength: 0)
+                }
             }
-            .padding(20)
+            .padding(theme.space.margin)
             .environment(\.theme, theme)
             .environment(\.tabBarClearance, 0)   // sheets cover the tab bar
             .presentationDetents([.medium, .large])
@@ -111,10 +127,8 @@ struct TSheet<SheetContent: View>: ViewModifier {
 }
 
 extension View {
-    func tSheet<C: View>(isPresented: Binding<Bool>, title: String,
+    func tSheet<C: View>(isPresented: Binding<Bool>, title: String, scrolls: Bool = false,
                          @ViewBuilder content: @escaping () -> C) -> some View {
-        modifier(TSheet(isPresented: isPresented, title: title, sheetContent: content))
+        modifier(TSheet(isPresented: isPresented, title: title, scrolls: scrolls, sheetContent: content))
     }
 }
-
-

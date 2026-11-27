@@ -22,15 +22,15 @@ struct RankUpTakeover: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 340)
                 .offset(y: -60)
-            VStack(spacing: 22) {
+            VStack(spacing: Space.xl) {
                 Spacer()
                 Text("Rank up")
                     .font(theme.type.display)
                     .foregroundStyle(p.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14) { ranks }
-                    VStack(spacing: 10) { ranksVertical }
+                    HStack(spacing: Space.m) { ranks }
+                    VStack(spacing: Space.m) { ranksVertical }
                 }
                 Text(Self.line(for: to))
                     .font(theme.type.body)
@@ -40,9 +40,9 @@ struct RankUpTakeover: View {
                 Spacer()
                 TButton("Continue", systemImage: "arrow.right", kind: .primary, fullWidth: true, action: onContinue)
                     .accessibilityIdentifier("faceoff.rankUp.continue")
-                    .padding(.bottom, 24)
+                    .padding(.bottom, Space.xl)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Space.xl)
             .opacity(arrived ? 1 : 0)
             .offset(y: arrived || theme.reduceMotion ? 0 : 24)
         }
@@ -76,7 +76,7 @@ struct RankUpTakeover: View {
 
     private func chip(_ rank: TerpRank, current: Bool) -> some View {
         let p = theme.palette
-        return VStack(spacing: 4) {
+        return VStack(spacing: Space.xs) {
             Image(systemName: current ? "rosette" : "circle.dashed")
                 .font(.title.weight(theme.symbolWeight))
                 .foregroundStyle(current ? p.accentText : p.textSecondary)
@@ -90,8 +90,8 @@ struct RankUpTakeover: View {
                 .font(theme.type.caption)
                 .foregroundStyle(p.textSecondary)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
         .themedSurface(.card, state: current ? .selected : .raised)
         .themeGlow(theme, active: current)
         .accessibilityElement(children: .combine)

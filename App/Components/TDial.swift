@@ -147,7 +147,7 @@ struct TDial: View {
                 Circle().fill(p.surface).themedSurface(.circle, state: .pressed)
                 Circle()
                     .fill(p.surfaceRaised)
-                    .padding(ringWidth + 14)
+                    .padding(ringWidth + 14)   // space-ok: dial ring geometry
                     .shadow(color: p.shadowHighlight, radius: 8, x: -6, y: -6)
                     .shadow(color: p.shadowDepth, radius: 8, x: 6, y: 6)
                 knobTick
@@ -274,12 +274,12 @@ struct TDial: View {
 
     private var center: some View {
         let p = theme.palette
-        return VStack(spacing: 2) {
+        return VStack(spacing: Space.xs) {
             Text(phase.label.uppercased())
                 .font(theme.type.caption.weight(.bold))
                 .tracking(1.5)
                 .foregroundStyle(phase.isRunning ? p.accentText : p.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(heaterKnown ? "\(shown(heaterF))" : "--")
                     .font(theme.type.numeralsHero)
                     .foregroundStyle(p.textPrimary)
@@ -296,7 +296,7 @@ struct TDial: View {
                 .foregroundStyle(p.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            HStack(spacing: 10) {
+            HStack(spacing: Space.m) {
                 Label(phase.isRunning ? timeString(timeRemaining) : "--:--", systemImage: "timer")
                 Label("\(boostCount)", systemImage: "bolt.fill")
             }
@@ -306,7 +306,7 @@ struct TDial: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .foregroundStyle(p.textPrimary)
-            .padding(.top, 6)
+            .padding(.top, Space.xs)
         }
         .frame(width: diameter * 0.62)
     }
@@ -478,7 +478,7 @@ struct TGauge: View {
         Group {
             switch style {
             case .ring:
-                VStack(spacing: 6) {
+                VStack(spacing: Space.xs) {
                     ZStack {
                         Circle().stroke(p.track, lineWidth: 7)
                         Circle().trim(from: 0, to: v)
@@ -489,13 +489,13 @@ struct TGauge: View {
                             .foregroundStyle(p.textPrimary)
                             .minimumScaleFactor(0.6)
                             .lineLimit(1)
-                            .padding(8)
+                            .padding(Space.s)
                     }
                     .frame(width: size, height: size)
                     Text(label).font(theme.type.caption).foregroundStyle(p.textSecondary).lineLimit(1)
                 }
             case .bar:
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     HStack {
                         Text(label).font(theme.type.caption).foregroundStyle(p.textSecondary)
                         Spacer()

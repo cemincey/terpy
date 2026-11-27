@@ -21,7 +21,7 @@ struct RampCurveEditor: View {
     var body: some View {
         let p = theme.palette
         let celsius = model.units == .celsius
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             TSegmented(RampInterpolation.allCases, selection: $curve.interpolation) { $0.label.capitalized }
 
             GeometryReader { geo in
@@ -50,7 +50,7 @@ struct RampCurveEditor: View {
                 .onTapGesture { loc in add(at: loc, in: size) }
             }
             .frame(height: 200)
-            .padding(8)
+            .padding(Space.s)
             .themedSurface(.control)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Ramp curve")
@@ -66,7 +66,7 @@ struct RampCurveEditor: View {
                 }
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: Space.m) {
                 TButton("Add point", systemImage: "plus", fullWidth: true) { addAfterSelection() }
                     .disabled(curve.keyframes.count >= RampCurve.maxKeyframes)
                 TButton("Delete point", systemImage: "trash", kind: .destructive, fullWidth: true) {
@@ -75,7 +75,7 @@ struct RampCurveEditor: View {
                 .disabled(selected == nil || curve.keyframes.count <= 2)
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 HStack {
                     Text("Device boosts").font(theme.type.callout.weight(.semibold)).foregroundStyle(p.textPrimary)
                     Spacer()

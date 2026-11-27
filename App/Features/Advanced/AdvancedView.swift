@@ -61,11 +61,11 @@ struct PathBrowserView: View {
         TScreen(id: "advanced.paths", title: "Paths", showsNavBar: true) {
             TextField("Search paths", text: $query)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(10).themedSurface(.control).foregroundStyle(p.textPrimary)
+                .padding(Space.m).themedSurface(.control).foregroundStyle(p.textPrimary)
             TCard {
                 ForEach(specs, id: \.path) { spec in
                     NavigationLink { PathDetailView(spec: spec) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             Text(spec.path).font(.system(.callout, design: .monospaced)).foregroundStyle(p.textPrimary)
                             Text("\(spec.name) · \(PathDetailView.accessText(spec.access)) · \(spec.meaning)")
                                 .font(theme.type.caption).foregroundStyle(p.textSecondary).lineLimit(2)
@@ -126,7 +126,7 @@ struct PathDetailView: View {
                     TextField("Hex bytes, e.g. 01 or 00 00 c8 42", text: $hexDraft)
                         .font(.system(.body, design: .monospaced))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .padding(10).themedSurface(.control).foregroundStyle(p.textPrimary)
+                        .padding(Space.m).themedSurface(.control).foregroundStyle(p.textPrimary)
                     TButton("Write and read back", systemImage: "arrow.up.circle", fullWidth: true) { Task { await write() } }
                     if let note { SettingsNote(note, tone: .success) }
                     SettingsNote("Goes through the device-safety floor: temperatures and times are range-checked; times need a proven unit.")
@@ -191,12 +191,12 @@ struct RawConsoleView: View {
                     .pickerStyle(.menu).tint(p.accentText)
                     TextField("Path helper (fills the payload)", text: $pathHelper)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .padding(10).themedSurface(.control).foregroundStyle(p.textPrimary)
+                        .padding(Space.m).themedSurface(.control).foregroundStyle(p.textPrimary)
                     TButton("Build payload from path", systemImage: "hammer") { buildPayload() }
                     TextField("Payload hex", text: $payloadHex, axis: .vertical)
                         .font(.system(.body, design: .monospaced))
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .padding(10).themedSurface(.control).foregroundStyle(p.textPrimary)
+                        .padding(Space.m).themedSurface(.control).foregroundStyle(p.textPrimary)
                     TButton("Send", systemImage: "paperplane", kind: .primary, fullWidth: true) { Task { await send() } }
                     SettingsNote("Sequence numbers are added for you. Handle writes, auth, watch and mode frames aren't available; hard-blocked paths are refused.")
                 }

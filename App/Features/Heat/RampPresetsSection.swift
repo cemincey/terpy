@@ -55,7 +55,7 @@ struct RampPresetsSection: View {
                     .font(theme.type.caption).foregroundStyle(p.textSecondary)
             }
         }
-        VStack(spacing: 10) {
+        VStack(spacing: Space.m) {
             ForEach(BuiltInRampPresets.all) { preset in
                 RampPresetRow(preset: preset, intensity: intensity, armed: armed?.presetID == preset.id) {
                     ramps.arm(preset, intensity: intensity)
@@ -85,15 +85,15 @@ private struct RampPresetRow: View {
     var body: some View {
         let p = theme.palette
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 RampPresetSparkline(points: preset.previewPoints(count: 24, intensity: intensity))
                     .stroke(armed ? p.accentText : p.textPrimary,
                             style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .frame(width: 64, height: 34)
-                    .padding(6)
+                    .padding(Space.xs)
                     .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(p.track.opacity(0.5)))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(preset.name)
                         .font(theme.type.headline)
                         .foregroundStyle(p.textPrimary)
@@ -109,8 +109,8 @@ private struct RampPresetRow: View {
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.m)
             .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
             .themedSurface(.control, state: armed ? .selected : .raised)
             .opacity(isEnabled ? 1 : 0.55)

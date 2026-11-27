@@ -90,7 +90,7 @@ struct DeviceSettingsView: View {
 
     private func capsCard(_ settings: SettingsStore) -> some View {
         let unit = model.units
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: Space.m) {
             TSectionLabel(text: "Heat safety")
             TCard {
                 TSlider("Warn above", value: Binding(get: { settings.warnAboveF },
@@ -158,7 +158,7 @@ struct DeviceSettingsView: View {
                     .autocorrectionDisabled()
                     .font(theme.type.body)
                     .foregroundStyle(p.textPrimary)
-                    .padding(10)
+                    .padding(Space.m)
                     .themedSurface(.control)
                 let clean = DeviceNameRule.sanitize(nameDraft)
                 SettingsNote("\(clean.utf8.count)/\(DeviceNameRule.maxBytes) bytes" + (DeviceNameRule.wouldChange(nameDraft) && !clean.isEmpty ? " · saved as \"\(clean)\"" : ""))
@@ -190,7 +190,7 @@ struct DeviceSettingsView: View {
                     SettingsNote("No faults recorded.")
                 }
                 ForEach(Array(faults.enumerated()), id: \.offset) { _, f in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         HStack {
                             Text(f.title).font(theme.type.body.weight(.semibold)).foregroundStyle(p.textPrimary)
                             Spacer()
@@ -200,7 +200,7 @@ struct DeviceSettingsView: View {
                             .font(theme.type.caption).foregroundStyle(p.textSecondary)
                         Text(f.fix).font(theme.type.callout).foregroundStyle(p.textPrimary)
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, Space.xs)
                 }
                 SettingsNote("Fixes are Terpy's plain-English suggestions [UNCONFIRMED], not Puffco's wording. If a fault keeps coming back, contact Puffco support.")
             }

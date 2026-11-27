@@ -221,7 +221,7 @@ private struct CapsulePullButtons: View {
     var body: some View {
         let price = economy.config.capsule.price
         let credits = economy.freeCapsuleCredits
-        VStack(spacing: 10) {
+        VStack(spacing: Space.m) {
             if economy.freePullsLeftToday > 0 {
                 TButton("Free pull", systemImage: "gift.fill", kind: .primary, fullWidth: true) { onPull(.dailyFree) }
                     .accessibilityIdentifier("house.capsule.free")
@@ -254,7 +254,7 @@ private struct CapsuleRevealCard: View {
         let catalog = progression.catalog
         let equipped = outcome.itemID.map { progression.equipped.all.contains($0) } ?? false
         TCard(sticker: true, stickerShadow: outcome.rarity.houseColor(p)) {
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 HouseRarityBadge(rarity: outcome.rarity)
                 if !outcome.isDuplicate { TBadge("New", systemImage: "sparkles", tone: .success) }
                 if outcome.pityTriggered { TBadge("Guaranteed", systemImage: "checkmark.shield") }
@@ -287,7 +287,7 @@ private struct CapsuleRevealCard: View {
 
     @ViewBuilder
     private func actions(progression: ProgressionStore, equipped: Bool) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.m) {
             if let id = outcome.itemID, progression.isOwned(id) {
                 if equipped {
                     TBadge("In use", systemImage: "checkmark.circle.fill", tone: .success)

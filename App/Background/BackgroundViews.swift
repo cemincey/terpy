@@ -103,7 +103,7 @@ struct PreheatConfirmOverlay: View {
                             .font(theme.type.body)
                             .foregroundStyle(p.textSecondary)
                         ScrollView(.horizontal) {
-                            HStack(spacing: 8) {
+                            HStack(spacing: Space.s) {
                                 ForEach(d.profiles) { chip in
                                     TButton(chip.name, kind: .chip, isSelected: chip.id == d.activeProfileID) {
                                         d.selectProfile(chip.id)
@@ -112,7 +112,7 @@ struct PreheatConfirmOverlay: View {
                             }
                         }
                         .scrollIndicators(.hidden)
-                        HStack(spacing: 10) {
+                        HStack(spacing: Space.m) {
                             TButton("Cancel", kind: .secondary, fullWidth: true) { services.cancelPreheat() }
                             TButton("Start heat", systemImage: "flame.fill", kind: .primary, fullWidth: true) {
                                 services.confirmPreheat()
@@ -127,7 +127,7 @@ struct PreheatConfirmOverlay: View {
                         TButton("OK", kind: .secondary, fullWidth: true) { services.cancelPreheat() }
                     }
                 }
-                .padding(24)
+                .padding(Space.xl)
             }
         }
     }

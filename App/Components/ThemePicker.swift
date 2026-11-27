@@ -56,7 +56,7 @@ struct ThemePreviewTile: View {
                                                 increaseContrast: current.increaseContrast,
                                                 reduceMotion: true))
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 TDial(heaterF: 548, targetF: 565, phase: .active, progress: 0.7, timeRemaining: 24,
                       boostCount: 1, profileColor: theme.palette.accent, animated: false, diameter: 290)
                     .scaleEffect(dialSize / 290.0)
@@ -79,7 +79,7 @@ struct ThemePreviewTile: View {
                        systemImage: selected ? "checkmark.circle.fill" : "circle.lefthalf.filled",
                        tone: selected ? .accent : .neutral)
             }
-            .padding(12)
+            .padding(Space.m)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background {
                 ThemedBackdrop(animated: false)
@@ -94,7 +94,7 @@ struct ThemePreviewTile: View {
             .environment(\.theme, theme)
             .environment(\.colorScheme, theme.colorScheme)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TTapStyle())   // answers the touch: dim + selection tick
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(id.displayName) theme. \(id.tagline). \(id.supportsLight ? "Light and dark" : "Dark only")")
         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)

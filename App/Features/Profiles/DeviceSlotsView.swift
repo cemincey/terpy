@@ -26,27 +26,27 @@ struct DeviceSlotsView: View {
                 }
             }
             if flow.loadingSlots && flow.slots.isEmpty {
-                HStack(spacing: 10) { ProgressView(); Text("Reading slots…").font(theme.type.callout).foregroundStyle(p.textSecondary) }
+                HStack(spacing: Space.m) { ProgressView(); Text("Reading slots…").font(theme.type.callout).foregroundStyle(p.textSecondary) }
             }
 
             if !store.profiles.isEmpty && model.deviceAvailable {
                 TSectionLabel(text: "Drag a profile onto a slot")
                 ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Space.s) {
                         ForEach(store.profiles) { prof in
                             Text(prof.name)
                                 .font(theme.type.callout.weight(.semibold))
                                 .foregroundStyle(p.textPrimary)
-                                .padding(.horizontal, 14)
+                                .padding(.horizontal, Space.m)
                                 .frame(minHeight: 44)
                                 .themedSurface(.capsule)
                                 .draggable(prof.id) {
-                                    Text(prof.name).padding(10).themedSurface(.capsule)
+                                    Text(prof.name).padding(Space.m).themedSurface(.capsule)
                                 }
                                 .accessibilityHint("Drag onto a slot to write it")
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, Space.xs)
                 }
                 .scrollIndicators(.hidden)
             }
@@ -72,7 +72,7 @@ struct DeviceSlotsView: View {
                                 .font(theme.type.caption).foregroundStyle(p.textSecondary)
                         }
                     }
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.m) {
                         TButton("Write to slot", systemImage: "square.and.arrow.down", kind: .primary, fullWidth: true) {
                             pickFor = snap.slot
                         }
@@ -164,7 +164,7 @@ struct SlotSetsView: View {
                         Text("Slot \(a.slot + 1): \(store.profile(id: a.profileId)?.name ?? "missing profile")")
                             .font(theme.type.callout).foregroundStyle(p.textSecondary)
                     }
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.m) {
                         TButton("Write set", systemImage: "square.and.arrow.down", kind: .primary, fullWidth: true) {
                             Task { await flow.beginSet(set) }
                         }
@@ -193,10 +193,10 @@ struct SlotSetEditor: View {
     var body: some View {
         let store = ProfilesHub.store(for: model)
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 TextField("Set name", text: $set.name)
                     .font(theme.type.headline)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, Space.m)
                     .frame(minHeight: 44)
                     .themedSurface(.control)
                 ForEach(0..<4, id: \.self) { slot in

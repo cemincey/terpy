@@ -64,7 +64,7 @@ struct QuestRow: View {
     var body: some View {
         let p = theme.palette
         TCard {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: Space.m) {
                 Image(systemName: quest.completed ? "checkmark.circle.fill" : "circle")
                     .font(.title3.weight(theme.symbolWeight))
                     .foregroundStyle(quest.completed ? p.success : p.textSecondary)
@@ -77,9 +77,9 @@ struct QuestRow: View {
             }
             ProgressionBar(progress: quest.target > 0 ? Double(quest.progress) / Double(quest.target) : 0)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { progressLabel; Spacer(minLength: 8); badges }
-                VStack(alignment: .leading, spacing: 8) { progressLabel; HStack(spacing: 8) { badges } }
-                VStack(alignment: .leading, spacing: 8) { progressLabel; badges }
+                HStack(spacing: Space.s) { progressLabel; Spacer(minLength: 8); badges }
+                VStack(alignment: .leading, spacing: Space.s) { progressLabel; HStack(spacing: Space.s) { badges } }
+                VStack(alignment: .leading, spacing: Space.s) { progressLabel; badges }
             }
         }
         .accessibilityElement(children: .ignore)

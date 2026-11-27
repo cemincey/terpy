@@ -117,7 +117,7 @@ struct StatsSummaryCard: View {
 
     var body: some View {
         // Three tiles side by side clip at accessibility sizes; stack them there instead.
-        let row = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+        let row = dynamicType.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
                                                   : AnyLayout(HStackLayout(alignment: .top))
         TCard {
             row {
@@ -135,7 +135,7 @@ struct StatsSummaryCard: View {
     }
 
     private func tile(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(value).font(theme.type.numerals).foregroundStyle(theme.palette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(theme.type.caption).foregroundStyle(theme.palette.textSecondary)
         }
@@ -155,14 +155,14 @@ struct SessionRowLink: View {
         NavigationLink {
             SessionDetailView(record: record, cycle: cycle)
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: Space.m) {
                 // Counted = filled dot, not counted = hollow ring (never color alone).
                 Circle()
                     .fill(record.counted ? p.accent : Color.clear)
                     .overlay(Circle().stroke(record.counted ? Color.clear : p.textSecondary, lineWidth: 1.5))
                     .frame(width: 10, height: 10)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(record.profileName).font(theme.type.body).foregroundStyle(p.textPrimary)
                     Text(M8Format.date(record.startedAt) + " · " + M8Format.duration(record.durationS))
                         .font(theme.type.caption).foregroundStyle(p.textSecondary)

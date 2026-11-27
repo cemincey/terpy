@@ -57,7 +57,7 @@ struct WarmQtipView: View {
         let p = theme.palette
         switch cue {
         case .instructions(let lines):
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
                     Text("\(i + 1). \(line)").font(theme.type.callout).foregroundStyle(p.textPrimary)
                 }

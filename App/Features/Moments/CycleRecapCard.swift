@@ -16,8 +16,8 @@ struct CycleRecapCard: View {
     var body: some View {
         let p = theme.palette
         let ax = dynamicType.isAccessibilitySize
-        TCard(padding: 14) {
-            HStack(alignment: .center, spacing: 10) {
+        TCard(compact: true) {
+            HStack(alignment: .center, spacing: Space.m) {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.title3.weight(theme.symbolWeight))
                     .foregroundStyle(p.accentText)
@@ -39,7 +39,7 @@ struct CycleRecapCard: View {
             }
             let rows = Self.rows(recap, celsius: useCelsius)
             if ax {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     ForEach(rows, id: \.label) { row in stat(row.value, row.label, leading: true) }
                 }
             } else {
@@ -65,7 +65,7 @@ struct CycleRecapCard: View {
 
     private func stat(_ value: String, _ label: String, leading: Bool) -> some View {
         let p = theme.palette
-        return VStack(alignment: leading ? .leading : .center, spacing: 2) {
+        return VStack(alignment: leading ? .leading : .center, spacing: Space.xs) {
             Text(value)
                 .font(theme.type.numeralsSmall)
                 .foregroundStyle(p.textPrimary)

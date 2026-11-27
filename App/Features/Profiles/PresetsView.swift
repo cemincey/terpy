@@ -41,7 +41,7 @@ struct PresetsView: View {
         let prof = v.profile
         return TCard {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(preset.name).font(theme.type.headline).foregroundStyle(p.textPrimary)
                     if let nick = preset.nickname {
                         Text("“\(nick)”").font(theme.type.caption).foregroundStyle(p.textSecondary)
@@ -54,7 +54,7 @@ struct PresetsView: View {
             Text(Self.valueLine(preset, prof, celsius: celsius))
                 .font(theme.type.numeralsSmall).foregroundStyle(p.textPrimary)
             if let r = prof.ramp {
-                HStack(spacing: 6) {
+                HStack(spacing: Space.xs) {
                     EnhancedBadge()
                     Text(ProfileFormat.rampSummary(r, celsius: celsius)).font(theme.type.caption).foregroundStyle(p.textSecondary)
                 }
@@ -66,7 +66,7 @@ struct PresetsView: View {
                 Text("\(a.field.rawValue.capitalized): \(a.requested) → \(a.applied) (\(reason(a.reason)))")
                     .font(theme.type.caption).foregroundStyle(p.warning)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: Space.m) {
                 TButton("Add to library", systemImage: "plus", fullWidth: true) { store.addFromPreset(preset) }
                 TButton("Write to slot…", systemImage: "square.and.arrow.down", kind: .primary, fullWidth: true) {
                     writePreset = preset

@@ -40,7 +40,7 @@ struct ScoreReveal: View {
         let p = theme.palette
         TCard(sticker: true, stickerShadow: p.accent2) {
             header
-            VStack(spacing: 8) {
+            VStack(spacing: Space.s) {
                 ForEach(0..<5, id: \.self) { i in bar(i) }
             }
             if stamped || done { stamp.transition(stampTransition) }
@@ -76,7 +76,7 @@ struct ScoreReveal: View {
     }
 
     private func score(_ who: String, _ value: Double, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(who)
                 .font(theme.type.caption.weight(.semibold))
                 .foregroundStyle(theme.palette.textSecondary)
@@ -115,7 +115,7 @@ struct ScoreReveal: View {
         let mineFill = clamp((t - Double(i) * Self.barSeconds) / Self.barSeconds) * frac(c.mine, c.max)
         let botFill = clamp((t - Self.playerEnd) / Self.botSeconds) * frac(c.theirs, c.max)
         let ax = dynamicType.isAccessibilitySize
-        return VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: Space.xs) {
             HStack {
                 Text(c.name)
                     .font(theme.type.caption.weight(.semibold))
@@ -130,7 +130,7 @@ struct ScoreReveal: View {
                 }
             }
             GeometryReader { geo in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     ZStack(alignment: .leading) {
                         Capsule().fill(p.track)
                         Capsule().fill(p.accent).frame(width: geo.size.width * mineFill)
@@ -155,14 +155,14 @@ struct ScoreReveal: View {
         case .draw: ("Dead even", "equal.circle.fill")
         }
         let win = record.winner == .player
-        return HStack(spacing: 8) {
+        return HStack(spacing: Space.s) {
             Image(systemName: icon).accessibilityHidden(true)
             Text(text).lineLimit(2).minimumScaleFactor(0.7)
         }
         .font(theme.type.headline.weight(.heavy))
         .foregroundStyle(win ? p.onAccent : p.textPrimary)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
         .background(Capsule().fill(win ? p.accent : p.surfaceRaised))
         .overlay(Capsule().stroke(win ? Color.clear : p.stroke, lineWidth: 2))
         .rotationEffect(.degrees(theme.decorated ? -4 : 0))

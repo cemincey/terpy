@@ -145,3 +145,25 @@ Audit findings from `TERPY_V1_1_PROMPT.md` §2, each confirmed against the code 
   - Inspection rewards were removed (the care rule decides care stickers and quests): the inspect-device quest became swap-on-schedule, and the Eagle Eye sticker became Fresh Part.
 - **Many smaller calls** were made by the building agents (XP/Terps details, flavor band ≤ 480 °F, Ghost half-pay rounding, recap "new best" limited to steadiness, sticker and cosmetic names). They're recorded in the agents' reports and commit messages; the ones the owner may want to revisit are listed in STATUS → Open.
 - **CI runner:** macOS arm64 runners (`macos-latest`) repeatedly ended "cancelled" after 15 min with "The job was not acquired by Runner … capacity constraints". This is also the real cause of the 2026-11-13 cancellations noted in N1, so the N1 [UNCONFIRMED] guess (concurrency cancel) was wrong. `ipa.yml` now takes a `runner` input; `macos-15-intel` worked, after a step that selects the newest installed Xcode 26 (that image defaults to Xcode 16.4, which has no iOS 26 SDK). The v1.4 IPA was built with Xcode 26.3 on Intel.
+
+## 2026-11-26 — v2 intake (R0): D1–D8
+Source: `TERPY_V2_PROMPT.md` §1. The owner answered the open questions (v1.4 has been run on the real Proxy and "runs well"; camera/microphone light sync can wait) and did not object to any default, so D1–D8 are recorded as the defaults below. **Not explicitly confirmed**; revisit any of them when the owner says so. D1 only bites at R2, D3 at R3/R4, D5–D8 at R5/R6.
+- **D1** Ramp page: tabs become Home · Heat · Ramp · Lights · 1v1; Settings moves to a gear button in every screen header.
+- **D2** No issue list or screenshots from the owner yet. R1 starts with a code audit (`docs/UX_AUDIT.md`); the one R1 screenshot run goes to finding the visual faults if the owner sends nothing.
+- **D3** Alchemy ships a palette picker over the nine `palettes.json` palettes; default Citrinitas; Albedo is the light mode.
+- **D4** Device LED swatches and profile colours stay true colour inside a framed swatch only.
+- **D5** Server features are not built online; offline equivalents where sensible; the rest go to `docs/RECOMMENDATIONS.md` with cost.
+- **D6** Public-quality bar; distribution, accounts and anything public unchanged.
+- **D7** Peak-only features sit behind model detection, are tested on `MockPuffco`, and are badged "Untested on this model".
+- **D8** Consumption-keyed competitor stats shown as plain stats at most; never rewarded.
+- **Repo state at R0:** `main` @ `ead4895`, level with `origin/main` (not fetched); Windows `swift test` 557 tests, 1 skipped, 0 failures; `D:\Research\Alchemical` is mounted. v1.4 device test: owner says it runs well (no step list or exports sent).
+
+## 2026-11-27 — R1 approved ("your call" on Q1–Q5)
+Source: `docs/UX_AUDIT.md` §6. The owner delegated Q1–Q5, so the recommendations stand. **Not explicitly confirmed**; revisit on request.
+- **Q1 rhythm:** screen margin 16, section gap 24, card padding 16 (compact 12), row gap 12, title/caption gap 4, label→card gap 12. Tokens live in `Theme.space` (4·8·12·16·24·32). `scripts/check-spacing.ps1` fails on new literals in `App/Features`.
+- **Q2 start gesture:** hold-to-start everywhere except the preheat confirmation overlay (already a confirm step; gets the block reason and a bigger Cancel). Stop stays one tap everywhere.
+- **Q3 cycle strip:** slim strip directly above the tab bar, only while a cycle runs, Stop as the full-height right-hand control.
+- **Q4 Settings:** restructure content in R1, move the entry to a gear in R2.
+- **Q5 scope:** all of tiers A and B, C1–C5, C7–C10; C6 (screen diet) after the owner has seen R1a.
+- **Build order:** R1a (foundation, one owner): tokens + scaffolds, `TButtonStyle` haptic/pressed, shared components (`AdaptiveRow`, scrollable `TSheet`, `TSegmented`/`TBadge` fixes, 44 pt stepper), cycle strip + toast host in the shell, Home pinned actions, tab state kept alive. Then R1b and R1c in parallel git worktrees with disjoint file ownership; each applies the tokens to the files it owns.
+- **Verification limit:** app code compiles only on macOS CI. Windows checks are `swift test` (TerpyKit, unaffected), `scripts/check-haptics.ps1`, `scripts/check-spacing.ps1`, and code review. One IPA at the end of R1.

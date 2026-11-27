@@ -86,16 +86,16 @@ struct TScreen<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: theme.space.blockGap) {
                 if let title {
                     TScreenHeader(title: title, subtitle: subtitle)
-                        .padding(.bottom, 4)
+                        .padding(.bottom, theme.space.captionGap)
                 }
                 content()
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 28)
+            .padding(.horizontal, theme.space.margin)
+            .padding(.top, Space.s)
+            .padding(.bottom, Space.xxl)
         }
         .scrollIndicators(.hidden)
         .clearsTabBar()

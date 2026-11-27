@@ -29,7 +29,7 @@ private struct CollectionUnlockedRow: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 ForEach(items) { item in
                     CollectionUnlockedButton(
                         item: item,
@@ -38,8 +38,8 @@ private struct CollectionUnlockedRow: View {
                         equipped: equippedID == item.id)
                 }
             }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 4)
+            .padding(.horizontal, Space.xs)
+            .padding(.vertical, Space.xs)
         }
         .scrollIndicators(.hidden)
     }
@@ -58,7 +58,7 @@ private struct CollectionUnlockedButton: View {
         Button {
             Task { await CollectionActions.use(item, model: model) }
         } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: Space.xs) {
                 LightingGradientStrip(colors: look?.colors ?? [])
                     .frame(width: 72, height: 40)
                     .overlay(Capsule().stroke(selected ? p.accentText : p.stroke, lineWidth: selected ? 2 : 1))

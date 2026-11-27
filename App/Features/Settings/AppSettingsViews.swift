@@ -157,7 +157,7 @@ struct DataPrivacyView: View {
                 TextField("Type \(AppBackupStore.resetWord) to confirm", text: $resetTyped)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                    .padding(10)
+                    .padding(Space.m)
                     .themedSurface(.control)
                 TButton("Reset app data", systemImage: "trash", kind: .destructive, fullWidth: true) {
                     let typed = resetTyped

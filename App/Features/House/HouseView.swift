@@ -59,7 +59,7 @@ private struct HouseBalanceCard: View {
                     TBadge("Demo wallet", systemImage: "play.circle")
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                 HouseBalanceCounter(balance: economy.balance)
                 Text("Terps")
                     .font(theme.type.headline)
@@ -129,7 +129,7 @@ private struct HouseFreebiesSection: View {
 
     var body: some View {
         TSectionLabel(text: "Free today")
-        VStack(spacing: 12) {
+        VStack(spacing: Space.m) {
             NavigationLink { CapsuleMachineView() } label: {
                 HouseRow(title: "Free capsule pull", subtitle: pullStatus, systemImage: "gift.fill") {
                     statusBadge(economy.freePullsLeftToday > 0 || economy.freeCapsuleCredits > 0)
@@ -182,7 +182,7 @@ private struct HouseGamesSection: View {
     var body: some View {
         let c = economy.config
         TSectionLabel(text: "Games")
-        VStack(spacing: 12) {
+        VStack(spacing: Space.m) {
             NavigationLink { CapsuleMachineView() } label: {
                 HouseRow(title: "Capsule machine", subtitle: "\(c.capsule.price) Terps a pull · cosmetics",
                          systemImage: "capsule.lefthalf.filled") { HouseChevron() }
@@ -294,10 +294,10 @@ struct HouseLedgerRow: View {
     var body: some View {
         let p = theme.palette
         let ax = dynamicType.isAccessibilitySize
-        let layout = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        let layout = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.m))
         layout {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(entry.kind.houseLabel)
                     .font(theme.type.callout)
                     .foregroundStyle(p.textPrimary)
@@ -306,7 +306,7 @@ struct HouseLedgerRow: View {
                     .foregroundStyle(p.textSecondary)
             }
             if !ax { Spacer(minLength: 8) }
-            VStack(alignment: ax ? .leading : .trailing, spacing: 2) {
+            VStack(alignment: ax ? .leading : .trailing, spacing: Space.xs) {
                 Text(HouseFormat.signed(entry.amount))
                     .font(theme.type.numeralsSmall)
                     .foregroundStyle(p.textPrimary)

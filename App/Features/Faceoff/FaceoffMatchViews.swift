@@ -18,7 +18,7 @@ struct FaceoffPreRoundView: View {
                 scoreLine(match)
 
                 TCard(sticker: true, stickerShadow: p.accent2) {
-                    HStack(spacing: 14) {
+                    HStack(spacing: Space.m) {
                         if let persona = match.persona {
                             PersonaEmblem(persona: persona, size: 60)
                         } else {
@@ -27,7 +27,7 @@ struct FaceoffPreRoundView: View {
                                 .foregroundStyle(p.accentText)
                                 .frame(width: 60, height: 60)
                         }
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             Text(store.opponentName)
                                 .font(theme.type.title)
                                 .foregroundStyle(p.textPrimary)
@@ -99,7 +99,7 @@ struct FaceoffPreRoundView: View {
         }
         .font(theme.type.numerals)
         .foregroundStyle(p.textPrimary)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, Space.xs)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Score: you \(match.playerWins), \(store.opponentName) \(match.opponentWins)")
     }
@@ -175,7 +175,7 @@ struct FaceoffCountdownView: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(spacing: 24) {
+        VStack(spacing: Space.xl) {
             Spacer()
             Text("\(value)")
                 .font(theme.type.celebration)
@@ -191,9 +191,9 @@ struct FaceoffCountdownView: View {
                 .multilineTextAlignment(.center)
             Spacer()
             TButton("Cancel", systemImage: "xmark") { store.quit() }
-                .padding(.bottom, 24)
+                .padding(.bottom, Space.xl)
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Space.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
         // N3 §4.3: one tick per number.
@@ -213,7 +213,7 @@ struct FaceoffLiveView: View {
         let p = theme.palette
         let live = store.live
         let dev = model.device
-        VStack(spacing: 14) {
+        VStack(spacing: Space.m) {
             botHalf
             Rectangle().fill(p.stroke).frame(height: max(theme.shape.hairline, 1))
                 .accessibilityHidden(true)
@@ -221,14 +221,14 @@ struct FaceoffLiveView: View {
             Spacer(minLength: 0)
             controls(live, dev)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
     }
 
     private var botHalf: some View {
         let p = theme.palette
         return TCard(stickerShadow: p.accent2) {
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 if let persona = store.match?.persona {
                     PersonaEmblem(persona: persona, size: 40)
                 } else {
@@ -245,7 +245,7 @@ struct FaceoffLiveView: View {
             if store.opponent?.bot != nil {
                 TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
                     let level = store.botLevel(at: ctx.date)
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Space.s) {
                         RipMeter(level: level, warnAt: store.scoring.pullWarnThreshold, label: "\(store.opponentName)'s draw")
                         TempCurve(points: botPoints(ctx.date), ghost: store.botCurve(),
                                   target: store.opponent?.bot?.script.targetTempF, color: p.accent2,
@@ -327,7 +327,7 @@ struct FaceoffLiveView: View {
     @ViewBuilder
     private func controls(_ live: FaceoffStore.LiveState, _ dev: DeviceStore) -> some View {
         let p = theme.palette
-        VStack(spacing: 10) {
+        VStack(spacing: Space.m) {
             if dev.isDemo, live.phase != .waitingForHeat {
                 HoldToDraw(holding: Binding(get: { store.demoHolding }, set: { store.demoHolding = $0 }))
             }
@@ -501,8 +501,8 @@ struct FlowBadges: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { ForEach(labels, id: \.self) { TBadge($0, tone: .neutral) } }
-            VStack(alignment: .leading, spacing: 8) { ForEach(labels, id: \.self) { TBadge($0, tone: .neutral) } }
+            HStack(spacing: Space.s) { ForEach(labels, id: \.self) { TBadge($0, tone: .neutral) } }
+            VStack(alignment: .leading, spacing: Space.s) { ForEach(labels, id: \.self) { TBadge($0, tone: .neutral) } }
         }
     }
 }
@@ -645,8 +645,8 @@ struct FaceoffMatchResultView: View {
                     VStack(spacing: 0) {
                         // Stop must stay reachable while the device may still be heating (§12.1).
                         FaceoffRunningStop()
-                            .padding(.horizontal, 16)
-                            .padding(.top, 8)
+                            .padding(.horizontal, Space.l)
+                            .padding(.top, Space.s)
                         FaceoffRosterView(store: store, mode: .ladder)
                     }
                         .toolbar {
@@ -686,7 +686,7 @@ struct FaceoffMatchResultView: View {
         let p = theme.palette
         if Self.isOpponent(item) {
             Button { showRoster = true } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s) {
                     Label(unlockLabel(item), systemImage: item.symbol)
                         .font(theme.type.callout)
                         .foregroundStyle(p.textPrimary)

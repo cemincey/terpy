@@ -38,20 +38,20 @@ struct LightingStatusCard: View {
         let first = store.colors.first ?? .white
         let dark = store.lantern.stealthOn && store.heating
         TCard {
-            HStack(spacing: 18) {
+            HStack(spacing: Space.l) {
                 LightOrb(color: first.color, brightness: dark ? 0 : store.brightness / 100)
                     .frame(width: 96, height: 96)
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     Text(statusTitle)
                         .font(theme.type.title)
                         .foregroundStyle(p.textPrimary)
                     LightingGradientStrip(colors: store.colors)
                         .frame(height: 10)
-                    HStack(spacing: 6) {
+                    HStack(spacing: Space.xs) {
                         TBadge(store.isProxy ? "Proxy lighting" : "Legacy lighting", systemImage: "cpu", tone: .neutral)
                         if store.busy { ProgressView().controlSize(.small).accessibilityLabel("Writing to device") }
                     }
-                    HStack(spacing: 6) {
+                    HStack(spacing: Space.xs) {
                         TBadge(store.lantern.lanternOn ? "Lantern on" : "Lantern off",
                                systemImage: store.lantern.lanternOn ? "lightbulb.fill" : "lightbulb",
                                tone: store.lantern.lanternOn ? .accent : .neutral)
@@ -115,7 +115,7 @@ struct LightingLanternCard: View {
             TToggle("Lantern", isOn: Binding(get: { store.lantern.lanternOn }, set: { store.setLantern($0) }),
                     accessibilityID: "lights.lantern")
                 .disabled(!store.canWrite)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text("Auto-off")
                     .font(theme.type.body)
                     .foregroundStyle(p.textPrimary)
@@ -232,7 +232,7 @@ struct LightingStudioCard: View {
     private var colorSlots: some View {
         let p = theme.palette
         let minimum = store.kind == .mood ? store.mood.minimumColors : 1
-        return HStack(spacing: 10) {
+        return HStack(spacing: Space.m) {
             ForEach(Array(store.colors.enumerated()), id: \.offset) { i, c in
                 let selected = i == store.selectedColor
                 Button { store.selectedColor = i; Haptics.selection() } label: {
@@ -240,7 +240,7 @@ struct LightingStudioCard: View {
                         .fill(c.color)
                         .frame(width: 36, height: 36)
                         .overlay(Circle().stroke(p.stroke, lineWidth: theme.surface == .sticker ? 3 : 1))
-                        .padding(3)
+                        .padding(Space.xs)
                         .overlay(Circle().stroke(selected ? p.accentText : .clear, lineWidth: 2))
                         .frame(width: 44, height: 44)
                 }
@@ -273,7 +273,7 @@ struct LightingStudioCard: View {
     private var paletteGrid: some View {
         let p = theme.palette
         let current = store.colors[safe: store.selectedColor]
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 12) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.m), count: 4), spacing: Space.m) {
             ForEach(Self.palette, id: \.self) { swatch in
                 let selected = swatch.color == current
                 Button {
@@ -291,7 +291,7 @@ struct LightingStudioCard: View {
                                     .foregroundStyle(Color(hex: 0x101010))
                             }
                         }
-                        .padding(3)
+                        .padding(Space.xs)
                         .overlay(Circle().stroke(selected ? p.accentText : .clear, lineWidth: 2))
                         .frame(maxWidth: .infinity)
                 }
@@ -307,7 +307,7 @@ struct LightingStudioCard: View {
         Text("Mood")
             .font(theme.type.headline)
             .foregroundStyle(p.textPrimary)
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: Space.s)], spacing: Space.s) {
             ForEach(store.capability.availableMoods, id: \.self) { m in
                 TButton(m.displayName, kind: .chip, isSelected: m == store.mood) {
                     store.mood = m
@@ -328,7 +328,7 @@ struct LightingStudioCard: View {
         Text("Mode")
             .font(theme.type.headline)
             .foregroundStyle(theme.palette.textPrimary)
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: Space.s)], spacing: Space.s) {
             ForEach(store.capability.legacyModes, id: \.self) { m in
                 TButton(m.displayName, kind: .chip, isSelected: m == store.legacyMode) { store.legacyMode = m }
             }
@@ -345,11 +345,11 @@ struct LightingLooksRow: View {
     var body: some View {
         let p = theme.palette
         ScrollView(.horizontal) {
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 ForEach(LightingLook.builtIns) { look in
                     let selected = store.lookID == look.id
                     Button { store.selectLook(look); Haptics.selection() } label: {
-                        VStack(spacing: 6) {
+                        VStack(spacing: Space.xs) {
                             LightingGradientStrip(colors: look.colors)
                                 .frame(width: 72, height: 40)
                                 .overlay(Capsule().stroke(selected ? p.accentText : p.stroke, lineWidth: selected ? 2 : 1))
@@ -365,8 +365,8 @@ struct LightingLooksRow: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 4)
+            .padding(.horizontal, Space.xs)
+            .padding(.vertical, Space.xs)
         }
         .scrollIndicators(.hidden)
     }
@@ -397,7 +397,7 @@ struct LightingPhaseCard: View {
                 case .cooldown: "Cool"
                 }
             }
-            HStack(spacing: 12) {
+            HStack(spacing: Space.m) {
                 LightingGradientStrip(colors: LightingDescriptions.colors(configured ?? store.phases.effect(for: store.editingPhase)))
                     .frame(width: 56, height: 28)
                 Text(LightingDescriptions.summary(configured, phase: store.editingPhase,
@@ -407,7 +407,7 @@ struct LightingPhaseCard: View {
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: Space.s)], spacing: Space.s) {
                 TButton("Use studio", systemImage: "arrow.down.circle", kind: .chip) {
                     store.setPhaseEffect(store.currentEffect, for: store.editingPhase)
                 }
@@ -439,12 +439,12 @@ struct LightingPresetsCard: View {
                     .foregroundStyle(p.textSecondary)
             }
             ForEach(store.savedPresets) { preset in
-                HStack(spacing: 12) {
+                HStack(spacing: Space.m) {
                     Button { store.apply(preset) } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: Space.m) {
                             LightingGradientStrip(colors: LightingDescriptions.colors(preset.phases.effect(for: .idle)))
                                 .frame(width: 44, height: 24)
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.xs) {
                                 Text(preset.name)
                                     .font(theme.type.body)
                                     .foregroundStyle(p.textPrimary)
@@ -477,7 +477,7 @@ struct LightingPresetsCard: View {
             TextField("Preset name", text: $name)
                 .font(theme.type.body)
                 .foregroundStyle(theme.palette.textPrimary)
-                .padding(12)
+                .padding(Space.m)
                 .themedSurface(.control)
                 .submitLabel(.done)
                 .onSubmit(save)
@@ -546,7 +546,7 @@ struct LightOrb: View {
                 .blur(radius: 2)
             Circle()
                 .stroke(color.opacity(0.4 + 0.6 * brightness), lineWidth: 3)
-                .padding(10)
+                .padding(Space.m)
         }
         .accessibilityHidden(true)
     }

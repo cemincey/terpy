@@ -32,15 +32,15 @@ struct FaceoffRosterSettingsView: View {
             }
 
             TSectionLabel(text: "Rename")
-            VStack(spacing: 10) {
+            VStack(spacing: Space.m) {
                 ForEach(store.roster.personas) { bot in
                     Button {
                         draft = store.prefs.renames[bot.id] ?? ""
                         editing = bot
                     } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: Space.m) {
                             PersonaEmblem(persona: bot, size: 36)
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.xs) {
                                 Text(store.name(bot))
                                     .font(theme.type.body.weight(.semibold))
                                     .foregroundStyle(p.textPrimary)
@@ -52,7 +52,7 @@ struct FaceoffRosterSettingsView: View {
                             Image(systemName: "pencil")
                                 .foregroundStyle(p.textSecondary)
                         }
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, Space.m)
                         .frame(minHeight: 54)
                         .contentShape(Rectangle())
                         .themedSurface(.control)
@@ -78,7 +78,7 @@ struct FaceoffRosterSettingsView: View {
                     .foregroundStyle(p.textPrimary)
                     .textInputAutocapitalization(.words)
                     .submitLabel(.done)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, Space.m)
                     .frame(minHeight: 48)
                     .themedSurface(.control)
                     .onSubmit { save(bot) }

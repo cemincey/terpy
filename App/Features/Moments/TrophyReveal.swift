@@ -15,9 +15,9 @@ struct TrophyReveal: View {
     var body: some View {
         let p = theme.palette
         TCard(sticker: true, stickerShadow: p.accent2) {
-            HStack(spacing: 14) {
+            HStack(spacing: Space.m) {
                 PersonaEmblem(persona: persona, size: 72)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Label("Trophy earned", systemImage: "trophy.fill")
                         .font(theme.type.title)
                         .foregroundStyle(p.textPrimary)
@@ -70,17 +70,17 @@ struct PersonalBestCallout: View {
         let p = theme.palette
         let shown = Self.worthShowing(events)
         if !shown.isEmpty {
-            TCard(padding: 14) {
+            TCard(compact: true) {
                 Label(shown.count == 1 ? "Personal best" : "Personal bests", systemImage: "star.circle.fill")
                     .font(theme.type.headline)
                     .foregroundStyle(p.textPrimary)
                 ForEach(Array(shown.enumerated()), id: \.offset) { _, e in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                         Image(systemName: "star.fill")
                             .font(.caption)
                             .foregroundStyle(p.accentText)
                             .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             Text(line(e))
                                 .font(theme.type.callout)
                                 .foregroundStyle(p.textPrimary)

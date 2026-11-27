@@ -32,7 +32,7 @@ struct CollectionMessage: View {
     var text: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: Space.s) {
             Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
             Text(text).font(theme.type.callout)
         }
@@ -80,7 +80,7 @@ struct CollectionKindSection: View {
         let have: Int = items.filter { store.isOwned($0.id) }.count
         let roster: PersonaRoster = FaceoffHub.store(for: model).roster
         let equippedID: String? = store.equipped.id(for: kind)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             TSectionLabel(text: "\(CollectionInfo.title(kind)) · \(have) of \(items.count)")
             TCard {
                 Text(CollectionInfo.hint(kind))
@@ -172,15 +172,15 @@ struct CollectionItemRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Divider().overlay(theme.palette.stroke).padding(.bottom, 10)
+            Divider().overlay(theme.palette.stroke).padding(.bottom, Space.m)
             if dynamicType.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: Space.m) {
                     CollectionPreview(item: item, lookColors: lookColors)
                     info
                     action
                 }
             } else {
-                HStack(alignment: .center, spacing: 12) {
+                HStack(alignment: .center, spacing: Space.m) {
                     CollectionPreview(item: item, lookColors: lookColors)
                     info
                     Spacer(minLength: 0)
@@ -209,7 +209,7 @@ struct CollectionItemRow: View {
     }
 
     private var info: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(item.name)
                 .font(theme.type.headline)
                 .foregroundStyle(theme.palette.textPrimary)
@@ -226,9 +226,9 @@ struct CollectionItemRow: View {
 
     @ViewBuilder private var badges: some View {
         if dynamicType.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 6) { badgeViews }
+            VStack(alignment: .leading, spacing: Space.xs) { badgeViews }
         } else {
-            HStack(spacing: 6) { badgeViews }
+            HStack(spacing: Space.xs) { badgeViews }
         }
     }
 

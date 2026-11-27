@@ -154,7 +154,7 @@ struct StickerEmblem: View {
             EmblemShape(group: group).fill(fill)
             EmblemShape(group: group).stroke(p.accentText, lineWidth: 1.5)
         }
-        .padding(2)
+        .padding(Space.xs)
     }
 
     private var clayBase: some View {
@@ -192,6 +192,6 @@ struct StickerEmblem: View {
             EmblemShape(group: group).fill(p.track)
             EmblemShape(group: group).stroke(p.stroke, style: StrokeStyle(lineWidth: 1.5, dash: dash))
         }
-        .padding(2)
+        .padding(Space.xs)
     }
 }

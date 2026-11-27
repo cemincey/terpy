@@ -52,8 +52,8 @@ struct CareView: View {
 
             TroubleshootingCard()
         }
-        .tSheet(isPresented: $showAddPart, title: "Add a part") { AddPartForm { showAddPart = false } }
-        .tSheet(isPresented: $showAddLog, title: "Log maintenance") { AddLogForm { showAddLog = false } }
+        .tSheet(isPresented: $showAddPart, title: "Add a part", scrolls: true) { AddPartForm { showAddPart = false } }
+        .tSheet(isPresented: $showAddLog, title: "Log maintenance", scrolls: true) { AddLogForm { showAddLog = false } }
         .onAppear { M8Hub.stats(model).reloadIfStale() }
     }
 }
@@ -71,7 +71,7 @@ struct CleaningCard: View {
         TSectionLabel(text: "Cleaning reminder")
         TCard {
             if let s = care.reminderStatus {
-                HStack(spacing: 14) {
+                HStack(spacing: Space.m) {
                     ZStack {
                         Circle().stroke(p.track, lineWidth: 7)
                         Circle().trim(from: 0, to: min(max(s.progress, 0), 1))
@@ -80,7 +80,7 @@ struct CleaningCard: View {
                     }
                     .frame(width: 54, height: 54)
                     .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         Text(s.isDue ? "Cleaning due" : "Next clean").font(theme.type.headline).foregroundStyle(p.textPrimary)
                         Text(statusLine(s)).font(theme.type.caption).foregroundStyle(p.textSecondary)
                     }
@@ -131,8 +131,8 @@ struct PartRow: View {
         let dabs = care.dabCount
         let ax = dynamicType.isAccessibilitySize
         // Two chips + delete clip side by side at accessibility sizes; stack them there.
-        let actions = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
-        VStack(alignment: .leading, spacing: 6) {
+        let actions = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s)) : AnyLayout(HStackLayout())
+        VStack(alignment: .leading, spacing: Space.xs) {
             HStack {
                 Text(part.label).font(theme.type.body.weight(.semibold)).foregroundStyle(p.textPrimary)
                 Spacer()
@@ -152,7 +152,7 @@ struct PartRow: View {
                 .accessibilityLabel("Stop tracking \(part.label)")
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, Space.xs)
     }
 }
 
@@ -165,7 +165,7 @@ struct LogRow: View {
     var body: some View {
         let p = theme.palette
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(entry.action.displayName + (partName.map { " · \($0)" } ?? ""))
                     .font(theme.type.body).foregroundStyle(p.textPrimary)
                 Text(M8Format.date(entry.date) + " · after \(entry.dabCount) dabs" + (entry.note.isEmpty ? "" : " · \(entry.note)"))
@@ -192,14 +192,14 @@ struct AddPartForm: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Picker("Part", selection: $kind) {
                 ForEach(CarePartKind.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
             .pickerStyle(.menu)
             .tint(p.accentText)
             TextField("Label (optional)", text: $label)
-                .padding(10).themedSurface(.control).foregroundStyle(p.textPrimary)
+                .padding(Space.m).themedSurface(.control).foregroundStyle(p.textPrimary)
             TToggle("Suggest replacing after a dab count", isOn: $replaceOn)
             if replaceOn {
                 Stepper("After \(replaceAfter) dabs", value: $replaceAfter, in: 10...5000, step: 10)
@@ -226,7 +226,7 @@ struct AddLogForm: View {
     var body: some View {
         let p = theme.palette
         let care = M8Hub.care(model)
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Picker("What", selection: $action) {
                 ForEach(MaintenanceAction.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
@@ -238,7 +238,7 @@ struct AddLogForm: View {
             .pickerStyle(.menu).tint(p.accentText)
             DatePicker("When", selection: $date, in: ...Date()).foregroundStyle(p.textPrimary)
             TextField("Note (optional)", text: $note)
-                .padding(10).themedSurface(.control).foregroundStyle(p.textPrimary)
+                .padding(Space.m).themedSurface(.control).foregroundStyle(p.textPrimary)
             TButton("Save", systemImage: "checkmark", kind: .primary, fullWidth: true) {
                 care.log(action, partID: partID.isEmpty ? nil : partID, note: note, date: date)
                 done()
@@ -318,7 +318,7 @@ struct TroubleshootingCard: View {
                  "Light patterns differ by model and firmware. Check the Proxy manual linked below rather than guessing.")
             help("A fault in the log",
                  "Settings → Device → Fault log lists recent faults with suggested next steps. If one keeps repeating, contact Puffco support.")
-            Text("Official Puffco support").font(theme.type.headline).foregroundStyle(p.textPrimary).padding(.top, 4)
+            Text("Official Puffco support").font(theme.type.headline).foregroundStyle(p.textPrimary).padding(.top, Space.xs)
             ForEach(Self.officialLinks, id: \.url) { link in
                 if let url = URL(string: link.url) {
                     Link(destination: url) {
@@ -333,10 +333,10 @@ struct TroubleshootingCard: View {
     }
 
     private func help(_ title: String, _ body: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(title).font(theme.type.body.weight(.semibold)).foregroundStyle(theme.palette.textPrimary)
             Text(body).font(theme.type.callout).foregroundStyle(theme.palette.textSecondary)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Space.xs)
     }
 }

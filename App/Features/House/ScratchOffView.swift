@@ -45,7 +45,7 @@ struct ScratchOffView: View {
     @ViewBuilder
     private func buyButtons(_ economy: EconomyStore) -> some View {
         let price = economy.config.scratch.price
-        VStack(spacing: 10) {
+        VStack(spacing: Space.m) {
             if economy.freeScratchCredits > 0 {
                 TButton("Free card (\(economy.freeScratchCredits) from Dailies)", systemImage: "gift.fill",
                         kind: .primary, fullWidth: true) { buy(free: true, economy) }
@@ -123,7 +123,7 @@ struct ScratchCardView: View {
 
     var body: some View {
         let done = finished || card.revealed
-        VStack(spacing: 12) {
+        VStack(spacing: Space.m) {
             ZStack {
                 ScratchGrid(card: card, uncovered: done ? Set(0..<9) : uncovered, showWinners: done,
                             onScratchCell: { reveal($0) })
@@ -228,7 +228,7 @@ private struct ScratchCell: View {
 
     var body: some View {
         let p = theme.palette
-        VStack(spacing: 4) {
+        VStack(spacing: Space.xs) {
             if let symbol {
                 HouseGlyph(kind: symbol.houseGlyph, size: 48)
                 Text(symbol.houseGlyph.name)
@@ -243,12 +243,12 @@ private struct ScratchCell: View {
             if winner {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(p.success, lineWidth: 4)
-                    .padding(6)
+                    .padding(Space.xs)
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(p.success)
                     .background(Circle().fill(p.background))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(8)
+                    .padding(Space.s)
             }
         }
         .accessibilityElement(children: .ignore)

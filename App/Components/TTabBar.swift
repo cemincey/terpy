@@ -38,17 +38,17 @@ struct TTabBar: View {
     }
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: Space.xs) {
             ForEach(AppTab.allCases) { tab in
                 item(tab)
             }
         }
-        .padding(6)
+        .padding(Space.xs)
         .themedSurface(theme.surface == .sticker ? .control : .capsule, stickerShadow: theme.palette.accent2)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)   // VoiceOver announces "tab, n of 5"
-        .padding(.horizontal, 14)
-        .padding(.bottom, 4)
+        .padding(.horizontal, Space.m)
+        .padding(.bottom, Space.xs)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // tab bar stays compact, like the system one
     }
 
@@ -60,7 +60,7 @@ struct TTabBar: View {
             withAnimation(theme.spring) { selection = tab }
             Haptics.selection()
         } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: Space.xs) {
                 Image(systemName: tab.symbol)
                     .font(.system(size: 19, weight: selected ? .bold : theme.symbolWeight))
                 Text(tab.title)

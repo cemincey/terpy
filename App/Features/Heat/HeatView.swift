@@ -16,14 +16,14 @@ struct HeatView: View {
         let celsius = model.units == .celsius
         let ax = dynamicType.isAccessibilitySize
         // At accessibility sizes, side-by-side rows stack so nothing clips (§8.1).
-        let statusRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                           : AnyLayout(HStackLayout(spacing: 18))
-        let badgeRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                          : AnyLayout(HStackLayout(spacing: 6))
-        let buttonRow = ax ? AnyLayout(VStackLayout(spacing: 12))
-                           : AnyLayout(HStackLayout(spacing: 12))
-        let linkRow = ax ? AnyLayout(VStackLayout(spacing: 10))
-                         : AnyLayout(HStackLayout(spacing: 10))
+        let statusRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
+                           : AnyLayout(HStackLayout(spacing: Space.l))
+        let badgeRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
+                          : AnyLayout(HStackLayout(spacing: Space.xs))
+        let buttonRow = ax ? AnyLayout(VStackLayout(spacing: Space.m))
+                           : AnyLayout(HStackLayout(spacing: Space.m))
+        let linkRow = ax ? AnyLayout(VStackLayout(spacing: Space.m))
+                         : AnyLayout(HStackLayout(spacing: Space.m))
         TScreen(id: "heat", title: "Heat", subtitle: "Cycle, timers and history") {
             // Live status.
             TCard {
@@ -31,7 +31,7 @@ struct HeatView: View {
                     TGauge(value: dev.progress, label: dev.phase == .preheat ? "Preheat" : "Cycle",
                            valueText: dev.phase.isRunning ? "\(dev.timeRemaining)s" : "--",
                            tint: dev.activeProfile.color, size: 76)
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: Space.s) {
                         badgeRow {
                             TBadge(dev.phase.label, systemImage: dev.phase.isRunning ? "flame.fill" : "moon.zzz.fill",
                                    tone: dev.phase.isRunning ? .accent : .neutral)
@@ -124,8 +124,7 @@ struct HeatView: View {
 
         }
         .animation(theme.spring, value: heat.recap)
-        .heatToasts(model)
-        .tSheet(isPresented: $editSlot, title: "Edit \(dev.activeProfile.name)") {
+        .tSheet(isPresented: $editSlot, title: "Edit \(dev.activeProfile.name)", scrolls: true) {
             SlotQuickEditView { editSlot = false }
         }
         .slotReviewSheet(ProfilesHub.flow(for: model))
