@@ -157,6 +157,11 @@ struct TDial: View {
                 .fill(p.surface)
                 .overlay(Circle().stroke(p.stroke, lineWidth: theme.shape.outline))
                 .background(Circle().fill(p.accent2).offset(x: theme.shape.hardOffset, y: theme.shape.hardOffset))
+        case .plate:
+            // A ruled disc; the full instrument (ticks, numerals) is designed with the theme in R4.
+            Circle()
+                .fill(p.surface)
+                .overlay(Circle().stroke(p.stroke, lineWidth: theme.shape.hairline))
         }
     }
 
@@ -211,7 +216,9 @@ struct TDial: View {
     private var temperatureRing: some View {
         let f = temperatureFraction
         return ZStack {
-            if theme.dialSkin == .solid {
+            if case .dither(let cell) = theme.heatFill {
+                ditherArcs(f, cell: cell)
+            } else if theme.dialSkin == .solid {
                 solidArcs(f)
             } else {
                 DialSkinRing(skin: theme.dialSkin, fraction: f, radius: temperatureRadius, width: ringWidth,
@@ -227,6 +234,16 @@ struct TDial: View {
         .animation(ringAnimation, value: f)
         .padding(diameter / 2 - temperatureRadius)
         .accessibilityHidden(true)
+    }
+
+    /// Dither heat ring: the track, then a Bayer ramp whose density rises with the temperature.
+    private func ditherArcs(_ f: Double, cell: CGFloat) -> some View {
+        let p = theme.palette
+        return ZStack {
+            DialArc(from: 0, to: 1, capDegrees: 0)
+                .stroke(p.track, style: StrokeStyle(lineWidth: ringWidth, lineCap: .butt))
+            DitherArcFill(fraction: f, radius: temperatureRadius, width: ringWidth, cell: cell, ink: p.accent)
+        }
     }
 
     /// The default solid ring (every theme's own look).
@@ -501,13 +518,7 @@ struct TGauge: View {
                         Spacer()
                         Text(valueText).font(theme.type.numeralsSmall).foregroundStyle(p.textPrimary)
                     }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(p.track)
-                            Capsule().fill(fill).frame(width: geo.size.width * v)
-                        }
-                    }
-                    .frame(height: 8)
+                    TMeter(fraction: v, height: 8, fill: fill, emptyShowsMin: false)
                 }
             }
         }

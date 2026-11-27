@@ -300,14 +300,8 @@ struct DrawMeter: View {
         return HStack(spacing: Space.m) {
             Image(systemName: l > 0.3 ? "wind" : "wind.circle")
                 .foregroundStyle(l > 0.3 ? p.accentText : p.textSecondary)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(p.track)
-                    Capsule().fill(p.accent2).frame(width: max(8, geo.size.width * l))
-                }
-            }
-            .frame(height: 10)
-            .animation(.easeOut(duration: 0.2), value: l)
+            TMeter(fraction: l, height: 10, fill: p.accent2, minFill: 8)
+                .animation(theme.motion.ease(0.2), value: l)
             Text(l > 0.3 ? "Drawing" : "Draw")
                 .font(theme.type.caption.weight(.semibold))
                 .foregroundStyle(p.textSecondary)

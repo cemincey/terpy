@@ -155,14 +155,14 @@ struct SlotReviewSheet: View {
                 switch flow.stage {
                 case .idle, .loading:
                     HStack(spacing: Space.m) {
-                        ProgressView()
+                        TLoader()
                         Text("Reading the device's slots…").font(theme.type.callout).foregroundStyle(p.textSecondary)
                     }
                 case .review:
                     review(celsius: celsius)
                 case .writing:
                     HStack(spacing: Space.m) {
-                        ProgressView()
+                        TLoader()
                         Text("Writing and checking each value… \(flow.written)/\(flow.plans.count) slots")
                             .font(theme.type.callout).foregroundStyle(p.textPrimary)
                     }
@@ -187,7 +187,7 @@ struct SlotReviewSheet: View {
                     }
                 case .rollingBack:
                     HStack(spacing: Space.m) {
-                        ProgressView()
+                        TLoader()
                         Text("Restoring the previous values…").font(theme.type.callout).foregroundStyle(p.textPrimary)
                     }
                 case .rolledBack(let msg):

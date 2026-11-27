@@ -140,6 +140,7 @@ struct StickerEmblem: View {
             case .glass: glassBase
             case .clay: clayBase
             case .sticker: stickerBase
+            case .plate: plateBase
             }
         } else {
             quietBase
@@ -182,6 +183,16 @@ struct StickerEmblem: View {
             EmblemShape(group: group).stroke(p.textPrimary, lineWidth: 3)
         }
         .padding(size * 0.06)
+    }
+
+    /// Plate theme: the emblem as a hairline figure on the ink well, no fill gradient and no shadow.
+    private var plateBase: some View {
+        let p = theme.palette
+        return ZStack {
+            EmblemShape(group: group).fill(p.surface)
+            EmblemShape(group: group).stroke(p.textPrimary, lineWidth: theme.shape.hairline)
+        }
+        .padding(Space.xs)
     }
 
     /// Locked and silhouette badges: same outline, flat and quiet. Silhouettes have a dashed edge.

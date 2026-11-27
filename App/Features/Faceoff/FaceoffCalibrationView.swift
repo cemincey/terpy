@@ -27,8 +27,7 @@ struct FaceoffCalibrationView: View {
                     stepRow(1, "Rest", done: cal.stage != .rest, current: cal.stage == .rest)
                     stepRow(2, "Three normal pulls (\(cal.peaks.count)/\(cal.config.pullsNeeded))",
                             done: false, current: cal.stage == .pulls)
-                    ProgressView(value: cal.progress)
-                        .tint(p.accent)
+                    TProgress(fraction: cal.progress)
                         .accessibilityLabel("Calibration progress")
                         .accessibilityValue("\(Int((cal.progress * 100).rounded())) percent")
                     if cal.stage == .rest {

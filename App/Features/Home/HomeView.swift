@@ -138,7 +138,7 @@ struct HomeView: View {
             TCard {
                 if case .device(_) = dev.source {
                     HStack(spacing: Space.m) {
-                        if dev.link.detail == nil && dev.link != .none { ProgressView().tint(theme.palette.accentText) }
+                        if dev.link.detail == nil && dev.link != .none { TLoader(tinted: true) }
                         Text(dev.link.label)
                             .font(theme.type.headline)
                             .foregroundStyle(theme.palette.textPrimary)

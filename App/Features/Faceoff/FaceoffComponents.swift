@@ -131,21 +131,8 @@ struct RipMeter: View {
                         .foregroundStyle(p.warning)
                 }
             }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(p.track)
-                    Capsule()
-                        .fill(hot ? p.warning : p.accent)
-                        .frame(width: max(6, geo.size.width * min(max(level, 0), 1)))
-                    if warnAt <= 1 {
-                        Rectangle()
-                            .fill(p.textPrimary)
-                            .frame(width: 2)
-                            .offset(x: geo.size.width * warnAt - 1)
-                    }
-                }
-            }
-            .frame(height: 12)
+            TMeter(fraction: level, height: 12, fill: hot ? p.warning : p.accent, minFill: 6,
+                   marker: warnAt <= 1 ? warnAt : nil)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)

@@ -71,7 +71,7 @@ struct TTabBar: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .foregroundStyle(selected ? p.accentText : p.textSecondary)
+            .foregroundStyle(selected ? (theme.surface == .plate ? p.onAccent : p.accentText) : p.textSecondary)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background {
                 if selected {
@@ -97,6 +97,9 @@ struct TTabBar: View {
                 .overlay(Capsule().stroke(p.accentText.opacity(0.5), lineWidth: 1))
         case .clay:
             Capsule().fill(p.surface).themedSurface(.capsule, state: .pressed)
+        case .plate:
+            // An inverted block (ink ground); the label switches to the base colour below.
+            Rectangle().fill(p.accent)
         case .sticker:
             // Sits under the label, never over it.
             SprayStroke(color: p.accent2, seed: 7)

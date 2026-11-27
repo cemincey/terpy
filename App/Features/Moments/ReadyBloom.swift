@@ -37,9 +37,9 @@ struct ReadyBloom: View {
         ZStack {
             DialArc(from: 0, to: Swift.max(f, 0.02), capDegrees: capDegrees)
                 .stroke(
-                    AngularGradient(colors: p.heatStops.isEmpty ? [tint] : p.heatStops, center: .center,
-                                    startAngle: .degrees(DialArc.startDegrees),
-                                    endAngle: .degrees(DialArc.startDegrees + DialArc.sweepDegrees)),
+                    theme.heatShapeStyle(fallback: p.heatStops.isEmpty ? [tint] : p.heatStops,
+                                         startDegrees: DialArc.startDegrees,
+                                         endDegrees: DialArc.startDegrees + DialArc.sweepDegrees),
                     style: StrokeStyle(lineWidth: ringWidth, lineCap: .round)
                 )
                 .brightness(0.25)
@@ -77,7 +77,7 @@ struct ReadyBloom: View {
         }
         try? await Task.sleep(for: .milliseconds(220))
         guard !Task.isCancelled else { return }
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) { headScale = 1 }
+        withAnimation(theme.motion.springLike(response: 0.45, damping: 0.55)) { headScale = 1 }
         withAnimation(.easeOut(duration: 0.9)) { flash = 0 }
         try? await Task.sleep(for: .milliseconds(500))
         withAnimation(.easeOut(duration: 0.4)) { headOpacity = 0 }

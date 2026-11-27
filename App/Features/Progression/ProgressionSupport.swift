@@ -82,16 +82,10 @@ struct ProgressionBar: View {
     var body: some View {
         let p = theme.palette
         let clamped: Double = Swift.min(Swift.max(progress, 0), 1)
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(p.track)
-                Capsule()
-                    .fill(p.accent)
-                    .frame(width: clamped > 0 ? Swift.max(geo.size.width * CGFloat(clamped), 12) : 0)
+        TMeter(fraction: clamped, height: 12, minFill: 12, emptyShowsMin: false)
+            .overlay {
+                if theme.segmented == nil { Capsule().stroke(p.stroke, lineWidth: 1) }
             }
-        }
-        .frame(height: 12)
-        .overlay(Capsule().stroke(p.stroke, lineWidth: 1))
-        .accessibilityHidden(true)
+            .accessibilityHidden(true)
     }
 }

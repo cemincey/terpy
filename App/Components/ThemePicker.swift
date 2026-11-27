@@ -101,3 +101,62 @@ struct ThemePreviewTile: View {
         .accessibilityIdentifier("themeTile.\(id.rawValue)")
     }
 }
+
+/// Sub-palette picker for themes that have variants (Alchemy's OPUS palettes). Not shown for themes
+/// without variants. The choice is part of the settings backup and the widget palette.
+struct ThemeVariantPicker: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let variants = theme.variants
+        if variants.count > 1 {
+            let current: String? = model.themeVariant ?? theme.variantID
+            TSectionLabel(text: "Palette")
+            TCard {
+                ForEach(variants) { v in
+                    row(v, selected: v.id == current || (current == nil && v.id == variants.first?.id))
+                }
+                if model.themeID.supportsLight {
+                    Text("Light appearance always uses the light palette.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                }
+            }
+        }
+    }
+
+    private func row(_ v: ThemeVariant, selected: Bool) -> some View {
+        let p = theme.palette
+        return Button {
+            model.setThemeVariant(v.id)
+            Haptics.selection()
+        } label: {
+            HStack(spacing: Space.m) {
+                ZStack {
+                    Rectangle().fill(Color(hex: v.swatchBase))
+                    Rectangle().fill(Color(hex: v.swatchInk)).frame(width: 12, height: 12)
+                }
+                .frame(width: 32, height: 32)
+                .overlay(Rectangle().stroke(p.stroke, lineWidth: 1))
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: theme.space.captionGap) {
+                    Text(v.name).font(theme.type.headline).foregroundStyle(p.textPrimary)
+                    Text(v.meaning).font(theme.type.caption).foregroundStyle(p.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if selected {
+                    Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(p.accentText)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(TTapStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(v.name). \(v.meaning)")
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .accessibilityIdentifier("themeVariant.\(v.id)")
+    }
+}

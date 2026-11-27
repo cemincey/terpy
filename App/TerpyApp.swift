@@ -42,24 +42,32 @@ struct RootView: View {
             reduceTransparency: reduceTransparency || model.reduceTransparencyOverride,
             increaseContrast: contrast == .increased,
             reduceMotion: reduceMotion || model.reduceMotionOverride || model.screenshotMode,
-            cosmetics: CosmeticResolver.themeCosmetics(ProgressionHub.store(for: model))   // §5.4 equipped accent / dial skin / win effect
+            cosmetics: CosmeticResolver.themeCosmetics(ProgressionHub.store(for: model)),   // §5.4 equipped accent / dial skin / win effect
+            variant: model.themeVariant
         )
-        let theme = Theme.make(model.themeID, ctx)
+        let theme = model.plateEnginePreview
+            ? Theme.opus(id: model.themeID, ctx, palette: Theme.opusPalette(for: ctx))
+            : Theme.make(model.themeID, ctx)
         ZStack {
             if model.hasOnboarded {
                 ShellView()
-                    .transition(.opacity)
+                    .transition(theme.revealTransition)
             } else {
                 OnboardingView()
-                    .transition(.opacity)
+                    .transition(theme.revealTransition)
             }
         }
         .id(model.themeID)                       // rebuild under the new theme…
-        .transition(.opacity)                    // …and crossfade it in
+        .transition(theme.revealTransition)      // …and crossfade it in (a dither-dissolve for the plate theme)
         .animation(theme.motion.crossfade, value: model.themeID)
         .animation(theme.motion.crossfade, value: model.hasOnboarded)
         .overlay { PreheatConfirmOverlay() }     // M9: "Preheat in Terpy" confirmation (§12.1)
         .environment(\.theme, theme)
+        .overlay {
+            // Static scanlines + grain (themes with a `crt` token). Never takes touches; off when the owner
+            // switches it off, and CRTOverlay itself is empty under Increase Contrast.
+            if model.crtEnabled { CRTOverlay(mode: model.screenMode).environment(\.theme, theme) }
+        }
         .tint(theme.palette.accentText)
         .preferredColorScheme(forced)
         .background(theme.palette.background.ignoresSafeArea())
@@ -84,6 +92,9 @@ struct TScreen<Content: View>: View {
     var showsNavBar = false
     /// Adds the Settings gear to the header (the five tab roots).
     var showsGear = false
+    /// Ritual (expressive: Home, onboarding, moments, empty states) or Laboratory (working screens).
+    /// Read by themes that care (plates' double rule, CRT strength); the original five ignore it.
+    var mode: ScreenMode = .laboratory
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -108,5 +119,7 @@ struct TScreen<Content: View>: View {
         .toolbar(showsNavBar ? .visible : .hidden, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)
         .accessibilityIdentifier("screen.\(id)")
+        .environment(\.screenMode, mode)
+        .onAppear { model.screenMode = mode }
     }
 }

@@ -366,20 +366,11 @@ struct HouseRarityBadge: View {
 
 /// Simple progress bar for "today's paid matches" (value spoken by the caller).
 struct HouseProgressBar: View {
-    @Environment(\.theme) private var theme
     var fraction: Double
 
     var body: some View {
-        let p = theme.palette
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(p.track)
-                Capsule().fill(p.accent)
-                    .frame(width: Swift.max(0, Swift.min(1, fraction)) * geo.size.width)
-            }
-        }
-        .frame(height: 10)
-        .accessibilityHidden(true)
+        TMeter(fraction: fraction, height: 10)
+            .accessibilityHidden(true)
     }
 }
 

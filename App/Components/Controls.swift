@@ -235,6 +235,17 @@ struct TSlider: View {
             / (range.upperBound - range.lowerBound)
     }
 
+    /// The filled part of the track: the heat gradient, or a dither ramp of one ink for dither themes.
+    @ViewBuilder private var sliderFill: some View {
+        switch theme.heatFill {
+        case .gradient:
+            Capsule().fill(LinearGradient(colors: theme.palette.heatStops, startPoint: .leading, endPoint: .trailing))
+        case .dither(let cell):
+            DitherBarFill(cell: cell, ink: theme.palette.accent)
+                .clipShape(Capsule())
+        }
+    }
+
     var body: some View {
         let p = theme.palette
         let ax = dynamicType.isAccessibilitySize
@@ -280,8 +291,7 @@ struct TSlider: View {
                     // and thumb looked misaligned with the track.)
                     Capsule().fill(p.track)
                         .frame(height: trackH)
-                    Capsule()
-                        .fill(LinearGradient(colors: p.heatStops, startPoint: .leading, endPoint: .trailing))
+                    sliderFill
                         .frame(width: max(thumb / 2, (w - thumb) * fraction + thumb / 2), height: trackH)
                     Capsule()
                         .stroke(sticker ? p.stroke : p.stroke.opacity(0.5), lineWidth: sticker ? 1.5 : 0.5)
@@ -412,6 +422,9 @@ struct TSegmented<Option: Hashable>: View {
                 .shadow(color: p.shadowHighlight, radius: 3, x: -2, y: -2)
         case .sticker:
             RoundedRectangle(cornerRadius: r, style: .continuous).fill(p.accent)
+        case .plate:
+            // Selected = inversion: an ink block (labels read onAccent, the base colour).
+            Rectangle().fill(p.accent)
         }
     }
 }
@@ -427,11 +440,15 @@ struct TBadge: View {
     var text: String
     var systemImage: String?
     var tone: TBadgeTone = .neutral
+    /// The semantic state this badge shows. A theme with a glyph set draws its own glyph for it
+    /// (DESIGN.md §8.2); other themes keep `systemImage`. The text always carries the state.
+    var glyph: StateGlyph?
 
-    init(_ text: String, systemImage: String? = nil, tone: TBadgeTone = .neutral) {
+    init(_ text: String, systemImage: String? = nil, tone: TBadgeTone = .neutral, glyph: StateGlyph? = nil) {
         self.text = text
         self.systemImage = systemImage
         self.tone = tone
+        self.glyph = glyph
     }
 
     var body: some View {
@@ -444,7 +461,9 @@ struct TBadge: View {
         case .danger: p.danger
         }
         HStack(spacing: Space.xs) {
-            if let systemImage {
+            if let glyph, theme.glyphs != nil {
+                StateGlyphView(glyph: glyph, fallbackSymbol: systemImage)
+            } else if let systemImage {
                 Image(systemName: systemImage).font(.caption.weight(theme.symbolWeight))
             }
             // State text wraps at accessibility sizes instead of truncating.

@@ -53,6 +53,8 @@ struct CelebrationBurst: View {
                 ParticleBurst(kind: .leaves, importance: importance)
             case .neonPulse:
                 ParticleBurst(kind: .neonPulse, importance: importance)
+            case .dissolve:
+                DissolveBurst(importance: importance)
             }
         }
         .allowsHitTesting(false)
