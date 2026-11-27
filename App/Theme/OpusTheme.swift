@@ -81,7 +81,7 @@ extension Theme {
     /// (Citrinitas, the heat palette, by default; an unknown id falls back to it).
     static func opusPalette(for ctx: ThemeContext) -> OpusPalette {
         if !ctx.dark { return .albedo }
-        if let v = ctx.variant, let p = OpusPalette.named(v) { return p }
+        if let v = ctx.variant, let p = OpusPalette.named(v), !p.isLight { return p }
         return .citrinitas
     }
 }

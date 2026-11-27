@@ -172,7 +172,6 @@ final class AppModel {
     /// Grandaddy Purp) are always dark.
     var forcedScheme: ColorScheme? {
         if !themeID.supportsLight { return .dark }
-        if themeID == .alchemy, themeVariant == "Albedo" { return .light }
         switch appearance {
         case .system: return nil
         case .light: return .light
@@ -187,11 +186,21 @@ final class AppModel {
 
     func setTheme(_ id: ThemeID) { themeID = id; save(id.rawValue, Key.theme) }
     func setThemeVariant(_ id: String?) {
+        if themeID == .alchemy, let id, ThemeCatalog.variants(themeID).contains(where: { $0.id == id }) {
+            setAppearance(id == "Albedo" ? .light : .dark)
+        }
         themeVariant = id
         if let id { save(id, Key.themeVariant) } else if !screenshotMode { defaults.removeObject(forKey: Key.themeVariant) }
     }
     func setCRT(_ on: Bool) { crtEnabled = on; save(on, Key.crt) }
-    func setAppearance(_ a: AppearanceMode) { appearance = a; save(a.rawValue, Key.appearance) }
+    func setAppearance(_ a: AppearanceMode) {
+        if a != .light, themeID == .alchemy, themeVariant == "Albedo" {
+            themeVariant = nil
+            if !screenshotMode { defaults.removeObject(forKey: Key.themeVariant) }
+        }
+        appearance = a
+        save(a.rawValue, Key.appearance)
+    }
     func setUnits(_ u: TempUnit) { units = u; save(u.rawValue, Key.units) }
     func setHaptics(_ h: HapticsLevel) { haptics = h; Haptics.level = screenshotMode ? .off : h; save(h.rawValue, Key.haptics) }
     func setSoundEffects(_ on: Bool) {

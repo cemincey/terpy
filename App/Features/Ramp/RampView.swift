@@ -38,6 +38,7 @@ struct RampNoteView: View {
 /// Top to bottom: status, curve, presets, my ramps, slot bindings. Arming writes nothing to the device and
 /// starts no heat; a ramp runs only on the next owner-started cycle, clamped to the device limits.
 struct RampView: View {
+    @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @State private var note: RampNote?
     @State private var editID: String?

@@ -187,7 +187,7 @@
       "sourceSHA256": "9e6f206743a8ed2f530c976d48d08f8cd4ae480d96e194e0f55669d86b673e3b",
       "referenceManifestSHA256": "599f700ef98df93183ddba7d6d0eb85d4c9f4443dac69f8921d6d8e3abc063ff",
       "pipelineSHA256": "3882a69781ba4384ad2f0706ae675db6e425785704652cc713ceb4c768ea9a8f",
-      "pipeline": "inspected tools/transmute.py; equivalent Pillow/Python Atkinson fallback (NumPy absent)",
+      "pipeline": "reference tools/transmute.py",
       "settings": {
         "mode": "lines",
         "algo": "atkinson",

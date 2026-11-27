@@ -66,59 +66,78 @@ struct InstrumentDial: View {
     }
 
     private var engraving: some View {
-        Canvas { ctx, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let radius = min(size.width, size.height) * 0.43
-            let width: CGFloat = 12
-            let f = min(max(temperatureFraction, 0), 1)
-            let cycle = min(max(cycleFraction, 0), 1)
-            let cells = 60
-            for i in 0..<cells {
-                let from = Double(i) / Double(cells)
-                let to = (Double(i) + 0.76) / Double(cells)
-                var arc = Path()
-                arc.addArc(center: center, radius: radius,
-                           startAngle: .degrees(135 + 270 * from), endAngle: .degrees(135 + 270 * to), clockwise: false)
-                ctx.stroke(arc, with: .color(theme.palette.track), style: StrokeStyle(lineWidth: width, lineCap: .butt))
-                // Every fifth division is an engraved major tick. All positions are fixed.
-                let a = (135 + 270 * from) * Double.pi / 180
-                let inner = radius + width * 0.7
-                let outer = inner + (i % 5 == 0 ? 8.0 : 3.0)
-                var tick = Path()
-                tick.move(to: CGPoint(x: center.x + inner * cos(a), y: center.y + inner * sin(a)))
-                tick.addLine(to: CGPoint(x: center.x + outer * cos(a), y: center.y + outer * sin(a)))
-                ctx.stroke(tick, with: .color(i % 5 == 0 ? theme.palette.textPrimary : theme.palette.stroke), lineWidth: 1)
-            }
-            // Stable ordered dither: integer 2pt cells, clipped mathematically to each segment.
-            let cell: CGFloat = 2
-            var dots = Path()
-            for y in 0..<Int(size.height / cell) {
-                for x in 0..<Int(size.width / cell) {
-                    let dx = (CGFloat(x) + 0.5) * cell - center.x
-                    let dy = (CGFloat(y) + 0.5) * cell - center.y
-                    let distance = hypot(dx, dy)
-                    guard abs(distance - radius) <= width / 2 else { continue }
-                    var degrees = atan2(dy, dx) * 180 / .pi - 135
-                    if degrees < 0 { degrees += 360 }
-                    let position = degrees / 270
-                    guard position <= f, position <= 1, (position * Double(cells)).truncatingRemainder(dividingBy: 1) <= 0.76 else { continue }
-                    if Bayer.isInk(x: x, y: y, density: 0.24 + 0.76 * position) {
-                        dots.addRect(CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell, width: cell, height: cell))
-                    }
+        Canvas { context, size in drawInstrument(&context, size: size) }
+            .allowsHitTesting(false)
+    }
+
+    private func drawInstrument(_ context: inout GraphicsContext, size: CGSize) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let radius: CGFloat = min(size.width, size.height) * 0.43
+        drawTicks(&context, center: center, radius: radius)
+        drawHeat(&context, center: center, radius: radius, size: size)
+        drawCycle(&context, center: center, radius: radius - 14)
+    }
+
+    private func arc(center: CGPoint, radius: CGFloat, from: Double, to: Double) -> Path {
+        var path = Path()
+        path.addArc(center: center, radius: radius, startAngle: .degrees(135 + 270 * from),
+                    endAngle: .degrees(135 + 270 * to), clockwise: false)
+        return path
+    }
+
+    private func drawTicks(_ context: inout GraphicsContext, center: CGPoint, radius: CGFloat) {
+        let cells = 60
+        for i in 0..<cells {
+            let from: Double = Double(i) / Double(cells)
+            let to: Double = (Double(i) + 0.76) / Double(cells)
+            context.stroke(arc(center: center, radius: radius, from: from, to: to),
+                           with: .color(theme.palette.track), style: StrokeStyle(lineWidth: 12, lineCap: .butt))
+            let angle: Double = (135 + 270 * from) * Double.pi / 180
+            let cosine: CGFloat = CGFloat(cos(angle))
+            let sine: CGFloat = CGFloat(sin(angle))
+            let inner: CGFloat = radius + 8.4
+            let outer: CGFloat = inner + (i % 5 == 0 ? 8 : 3)
+            var tick = Path()
+            tick.move(to: CGPoint(x: center.x + inner * cosine, y: center.y + inner * sine))
+            tick.addLine(to: CGPoint(x: center.x + outer * cosine, y: center.y + outer * sine))
+            let ink: Color = i % 5 == 0 ? theme.palette.textPrimary : theme.palette.stroke
+            context.stroke(tick, with: .color(ink), lineWidth: 1)
+        }
+    }
+
+    private func drawHeat(_ context: inout GraphicsContext, center: CGPoint, radius: CGFloat, size: CGSize) {
+        let fraction: Double = min(max(temperatureFraction, 0), 1)
+        let cell: CGFloat = 2
+        var dots = Path()
+        let rows: Int = Int(size.height / cell)
+        let columns: Int = Int(size.width / cell)
+        for y in 0..<rows {
+            for x in 0..<columns {
+                let dx: CGFloat = (CGFloat(x) + 0.5) * cell - center.x
+                let dy: CGFloat = (CGFloat(y) + 0.5) * cell - center.y
+                let distance: CGFloat = (dx * dx + dy * dy).squareRoot()
+                guard abs(distance - radius) <= 6 else { continue }
+                var degrees: Double = Double(atan2(dy, dx)) * 180 / Double.pi - 135
+                if degrees < 0 { degrees += 360 }
+                let position: Double = degrees / 270
+                let cellPosition: Double = (position * 60).truncatingRemainder(dividingBy: 1)
+                guard position <= fraction, position <= 1, cellPosition <= 0.76 else { continue }
+                if Bayer.isInk(x: x, y: y, density: 0.24 + 0.76 * position) {
+                    dots.addRect(CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell, width: cell, height: cell))
                 }
             }
-            ctx.fill(dots, with: .color(theme.palette.textPrimary))
-            // Inner cycle ledger; a complete cell means a complete interval, never a rotating ornament.
-            let count = 36
-            let filled = SegmentedFill.filledCells(fraction: cycle, cells: count)
-            for i in 0..<count {
-                var arc = Path()
-                arc.addArc(center: center, radius: radius - 14,
-                           startAngle: .degrees(135 + 270 * Double(i) / Double(count)),
-                           endAngle: .degrees(135 + 270 * (Double(i) + 0.7) / Double(count)), clockwise: false)
-                ctx.stroke(arc, with: .color(i < filled ? theme.palette.textPrimary : theme.palette.track), lineWidth: 2)
-            }
         }
-        .allowsHitTesting(false)
+        context.fill(dots, with: .color(theme.palette.textPrimary))
+    }
+
+    private func drawCycle(_ context: inout GraphicsContext, center: CGPoint, radius: CGFloat) {
+        let count = 36
+        let filled = SegmentedFill.filledCells(fraction: cycleFraction, cells: count)
+        for i in 0..<count {
+            let from: Double = Double(i) / Double(count)
+            let to: Double = (Double(i) + 0.7) / Double(count)
+            let ink: Color = i < filled ? theme.palette.textPrimary : theme.palette.track
+            context.stroke(arc(center: center, radius: radius, from: from, to: to), with: .color(ink), lineWidth: 2)
+        }
     }
 }

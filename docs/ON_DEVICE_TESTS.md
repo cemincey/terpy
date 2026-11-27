@@ -422,6 +422,20 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 193. **Backup.** Export and restore a settings backup in Demo. Check that the current theme is restored and that a backup from before R3 still opens.
 194. **R4 simulator follow-up.** Launch the plate-engine preview in dark and light. Check for crisp plate rules, readable text and a CRT overlay that never blocks a tap. The screenshot harness forces Reduce Motion; check stepped motion separately once Alchemy is selectable. Confirm the overlay is absent under Increase Contrast. Measure contrast from the actual captures during R4.
 
+## Phase 17 — v2 R4: Alchemy (steps 195–205)
+
+195. **Select Alchemy.** Settings gear → Theme → Alchemy. Check all five tabs, a sheet, Profiles, Stats, Care, House and a 1v1 result. Square plates, mono controls, no glass/glow; Stop remains the strongest action in an active cycle.
+196. **Nine palettes.** Settings → Palette. Try all nine; Albedo switches to light, other palettes to dark. Reopen the app and export/restore a backup. The selected palette survives and no heat starts.
+197. **Instrument.** Home/Heat dial: phase is named, temperature/target/time readable; fixed ticks and segmented heat/cycle scales. Check °C and °F and the VoiceOver adjustable target action. No part spins. Device/profile colors must not tint the instrument.
+198. **Handling.** Buttons invert on press, sliders snap over a visible ledger and toggles show ✓/✕ cells. Hold-to-start fills stepped cells only while holding; a quick tap or release still does not start heat. Stop is one tap, not a hold.
+199. **Texture and contrast.** Switch CRT texture off/on; Increase Contrast turns it off regardless. Check dark and Albedo readability outdoors/on the real screen. Rubedo secondary text is intentionally full ink. Scanlines/grain remain static.
+200. **Accessibility.** Largest Dynamic Type, VoiceOver, Reduce Motion, Reduce Transparency and Increase Contrast. Controls and details stay reachable. Reduce Motion holds the loader beside “Working…” and makes reveals instant.
+201. **Data swatches.** Lights, profile editor and slot lists keep real colors in framed swatches only. Surrounding charts/controls remain duotone. Changing a theme never writes lighting to the device.
+202. **Moments and sounds.** Demo result/Ready/House: no spinning or blurred ornament; reveals use dither or invert. Sounds are brief/dry and obey silent mode and Sound effects. Haptics Off is silent; no effect blocks Stop.
+203. **Widgets and activities.** Add the status widget; start a cycle yourself and inspect Heat and 1v1 activities/Dynamic Island. The chosen palette follows the app. Albedo uses a readable inverted treatment on the Island’s system-black background. Stop is labelled with △ and remains reachable; a stale widget says Last seen.
+204. **Art, fonts and icon.** About → Font licenses lists five families; Art provenance opens the public-domain plate and sigil. Settings → App icon includes Alchemy; selecting it changes only the icon (iOS may ask). No missing fonts/assets or stretched dither.
+205. **Free accessories / regression.** Collection includes Ruled Instrument, Dither Dissolve and Alchemy icon as free starters, also after upgrading an existing archive. Other equipped items are kept; Alchemy retains its duotone treatment. Switch back to a legacy theme and check its previous appearance and controls.
+
 ## Wrap-up (optional, destructive, do last)
 
 103. **Reset app data.** Data & privacy → Reset → type RESET.
@@ -465,4 +479,5 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 | 160–176 v2 R1 flow, feel, UI fixes | | |
 | 180–189 v2 R2 Ramp page, Settings gear | | |
 | 190–194 v2 R3 theme-engine regression | | |
+| 195–205 v2 R4 Alchemy | | |
 | Failed step numbers | | |

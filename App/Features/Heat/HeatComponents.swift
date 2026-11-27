@@ -36,8 +36,9 @@ struct HoldToStartButton: View {
             .overlay(alignment: .leading) {
                 if theme.surface == .plate {
                     // A separate, non-interactive ledger below the label: never cover the Start text.
-                    TMeter(fraction: Double(fill), height: 6, fill: p.onAccent,
-                           track: p.onAccent.opacity(0.24), emptyShowsMin: false)
+                    TMeter(fraction: Double(fill), height: 6, fill: p.accent,
+                           track: p.track, emptyShowsMin: false)
+                        .background(p.background)
                         .padding(.horizontal, Space.m)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .padding(.bottom, Space.xs)

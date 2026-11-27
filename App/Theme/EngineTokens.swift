@@ -52,7 +52,7 @@ struct CRTStyle: Sendable {
         let nominal = !isDark ? light : (mode == .ritual ? ritual : laboratory)
         // iOS floor overrides the sheet's nominal texture strength. Unchanged palette hues, less
         // texture: worst independent scanline/grain pixels remain within OpusContrastPolicy's budget.
-        return CRTLevels(scan: min(nominal.scan, 0.03), grain: min(nominal.grain, 0.005))
+        return CRTLevels(scan: min(nominal.scan, OpusContrastPolicy.scan), grain: min(nominal.grain, OpusContrastPolicy.grain))
     }
 }
 

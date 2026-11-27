@@ -166,6 +166,7 @@ struct TToggleStyle: ToggleStyle {
                     .font(theme.type.body)
                     .foregroundStyle(p.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                Group {
                 if theme.plate != nil {
                     HStack(spacing: 0) {
                         toggleCell("checkmark", selected: on)
@@ -192,6 +193,7 @@ struct TToggleStyle: ToggleStyle {
                         )
                         .accessibilityHidden(true)
                         .padding(Space.xs)
+                }
                 }
                 }
                 .animation(theme.spring, value: on)
