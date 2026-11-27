@@ -98,6 +98,18 @@ struct DeviceSlotsView: View {
                         DisabledReason("Your library is empty. Add a profile or a preset first, then write it here.")
                     }
                 }
+                .confirmationDialog("Unlink slot \(snap.slot + 1)?",
+                                    isPresented: Binding(get: { unlinkSlot == snap.slot },
+                                                         set: { if !$0 && unlinkSlot == snap.slot { unlinkSlot = nil } }),
+                                    titleVisibility: .visible) {
+                    Button("Unlink", role: .destructive) {
+                        store.bind(slot: snap.slot, to: nil)
+                        unlinkSlot = nil
+                    }
+                    Button("Cancel", role: .cancel) { unlinkSlot = nil }
+                } message: {
+                    Text("Nothing is written to the device. The slot stops following its library profile, so a ramp on that profile no longer runs for this slot.")
+                }
                 .overlay {
                     if dropTarget == snap.slot {
                         RoundedRectangle(cornerRadius: theme.shape.cardRadius, style: .continuous).stroke(p.accent, lineWidth: 3)
@@ -133,17 +145,6 @@ struct DeviceSlotsView: View {
         }
         .task { await flow.loadSlots() }
         .refreshable { await flow.loadSlots() }
-        .confirmationDialog("Unlink slot \((unlinkSlot ?? 0) + 1)?",
-                            isPresented: Binding(get: { unlinkSlot != nil }, set: { if !$0 { unlinkSlot = nil } }),
-                            titleVisibility: .visible) {
-            Button("Unlink", role: .destructive) {
-                if let slot = unlinkSlot { store.bind(slot: slot, to: nil) }
-                unlinkSlot = nil
-            }
-            Button("Cancel", role: .cancel) { unlinkSlot = nil }
-        } message: {
-            Text("Nothing is written to the device. The slot stops following its library profile, so a ramp on that profile no longer runs for this slot.")
-        }
         .confirmationDialog("Write which profile to slot \((pickFor ?? 0) + 1)?",
                             isPresented: Binding(get: { pickFor != nil }, set: { if !$0 { pickFor = nil } }),
                             titleVisibility: .visible) {

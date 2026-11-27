@@ -74,6 +74,12 @@ struct ProfileEditorView: View {
                 }
                 TToggle("Favorite", isOn: $draft.favorite)
             }
+            .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Discard changes", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            } message: {
+                Text("This profile has changes that aren't saved.")
+            }
 
             TCard {
                 TSlider("Temperature", value: $draft.tempF, in: limits.minTempF...limits.maxTempF, step: 5,
@@ -160,12 +166,7 @@ struct ProfileEditorView: View {
                 }
             }
         }
-        .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Discard changes", role: .destructive) { dismiss() }
-            Button("Keep editing", role: .cancel) {}
-        } message: {
-            Text("This profile has changes that aren't saved.")
-        }
+
         .confirmationDialog("Write to which slot?", isPresented: $pickSlot, titleVisibility: .visible) {
             ForEach(0..<limits.slotCount, id: \.self) { slot in
                 Button(ProfileFormat.slotChoice(slot, device: model.device)) {

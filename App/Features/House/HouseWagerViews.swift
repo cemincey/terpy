@@ -5,7 +5,6 @@ import TerpyKit
 // money only. Hidden for Ghost races, for Keep it close, and whenever the House switch is off. Wagers
 // never change bot behaviour, scoring or rating, and nothing here starts heat.
 
-/// Pre-match card: a compact stake picker, one optional prop bet, and the placed wager once booked.
 /// The stake and prop bet the owner has picked on the pre-round card but not placed yet. It lives on the
 /// pre-round screen so the primary Ready button can book it, or ask, instead of dropping it silently.
 struct WagerDraft: Equatable {
@@ -14,6 +13,7 @@ struct WagerDraft: Equatable {
     var propStake = 0
 }
 
+/// Pre-match card: a compact stake picker, one optional prop bet, and the placed wager once booked.
 struct HouseWagerCard: View {
     @Environment(AppModel.self) private var model
     var store: FaceoffStore

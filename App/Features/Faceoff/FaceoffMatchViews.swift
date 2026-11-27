@@ -69,13 +69,6 @@ struct FaceoffPreRoundView: View {
             content(match)
                 .safeAreaInset(edge: .bottom, spacing: 0) { readyBar }
                 .quitMatchDialog(isPresented: $confirmQuit, store: store)
-                .confirmationDialog(stakeDialogTitle, isPresented: $askAboutStake, titleVisibility: .visible) {
-                    Button("Place wager and start") { placeThenStart() }
-                    Button("Start without a wager") { store.startCountdown() }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("It isn't booked yet. Without placing it, this match runs with no wager and nothing is staked.")
-                }
         }
     }
 
@@ -184,6 +177,13 @@ struct FaceoffPreRoundView: View {
             }
         }
         .pinnedBar()
+        .confirmationDialog(stakeDialogTitle, isPresented: $askAboutStake, titleVisibility: .visible) {
+            Button("Place wager and start") { placeThenStart() }
+            Button("Start without a wager") { store.startCountdown() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It isn't booked yet. Without placing it, this match runs with no wager and nothing is staked.")
+        }
     }
 
     private func readyTapped() {
