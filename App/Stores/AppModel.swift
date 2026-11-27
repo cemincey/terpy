@@ -57,6 +57,9 @@ final class AppModel {
     private(set) var reduceTransparencyOverride: Bool
 
     var selectedTab: AppTab = .home
+    /// True while a screen's own Start/Stop/Boost row (`HeatActionArea`) is on screen. The shell's
+    /// cycle strip hides then, so Stop is never shown twice, and returns the moment it scrolls away.
+    var inlineHeatActionsVisible = false
     var onboardingStep: OnboardingStep = .welcome
 
     let screenshotMode: Bool

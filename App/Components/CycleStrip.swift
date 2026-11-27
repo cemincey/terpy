@@ -10,7 +10,7 @@ struct CycleStrip: View {
 
     var body: some View {
         let dev = model.device
-        if dev.phase.isRunning {
+        if dev.phase.isRunning && !model.inlineHeatActionsVisible {
             let p = theme.palette
             let cooling = dev.phase == .cooldown
             HStack(spacing: Space.m) {
@@ -45,6 +45,12 @@ struct CycleStrip: View {
             .padding(.trailing, Space.s)
             .padding(.vertical, Space.s)
             .frame(maxWidth: .infinity)
+            // Solid backing under the glass: screenshots showed scrolled content showing through and
+            // fighting the readout and Stop. The strip must read at a glance.
+            .background(
+                RoundedRectangle(cornerRadius: theme.shape.cardRadius, style: .continuous)
+                    .fill(p.background.opacity(0.9))
+            )
             .themedSurface(.card)
             .padding(.horizontal, Space.m)   // same inset as the tab bar below it
             .accessibilityElement(children: .contain)

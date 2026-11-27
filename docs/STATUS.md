@@ -2,7 +2,7 @@
 
 _Updated 2026-11-27. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md, TERPY_V1_1_PROMPT.md and TERPY_V2_PROMPT.md)._
 
-## v2 R1 — flow, feel and UI fixes · built on branch `r1` (not pushed) · not compiled, not run
+## v2 R1 — flow, feel and UI fixes · on branch `r1` (pushed, not merged to `main`) · IPA green, not yet on the phone
 
 v1.4.0 runs well on the owner's Proxy (owner, 2026-11-27). R1 sits on top of it; branch `r1` is unmerged to `main`, no IPA built yet, no screenshot run yet.
 
@@ -19,7 +19,8 @@ v1.4.0 runs well on the owner's Proxy (owner, 2026-11-27). R1 sits on top of it;
 
 ### Verification record (R1)
 - All Swift files in `App/` and `Extensions/` pass `swiftc -parse` (syntax only); `check-spacing.ps1` and `check-haptics.ps1` exit 0. TerpyKit was not touched (557 tests unchanged, not re-run this session).
-- **Not compiled.** The app builds only on macOS CI; first type-check is the R1 IPA run. Not on hardware, no screenshots.
+- **CI:** the unsigned IPA compiled green on the merged R1 code (run 45949510588, `r1` @ `cde56c2`, 6.7 MB); one screenshot run inspected (run 45950429819, 69 shots; findings in DECISIONS). A follow-up commit fixed a duplicate Stop on Home/Heat and see-through strip glass; it was compile-checked by a second IPA run (below).
+- Not on hardware. Screens outside the shot set (match flow, House, Care, Stats, Profiles, sheets, overlay, widgets) were not seen.
 
 ### Next
 - Owner: approve pushing `r1`, one IPA build (CI) and the one R1 screenshot run (finds spacing faults, D2). Then sideload, run `ON_DEVICE_TESTS.md` Phase 14 (steps 160–176).

@@ -118,6 +118,14 @@ struct HeatActionArea: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        actions
+            // Tell the shell whether this row is on screen (see `AppModel.inlineHeatActionsVisible`).
+            // Outside a scroll view this never fires, so the strip simply stays.
+            .onScrollVisibilityChange(threshold: 0.6) { visible in model.inlineHeatActionsVisible = visible }
+            .onDisappear { model.inlineHeatActionsVisible = false }
+    }
+
+    @ViewBuilder private var actions: some View {
         let dev = model.device
         let heat = dev.heat
         if dev.phase.isRunning && dev.phase != .cooldown {
