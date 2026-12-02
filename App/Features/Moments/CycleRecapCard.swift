@@ -47,6 +47,12 @@ struct CycleRecapCard: View {
                     ForEach(rows, id: \.label) { row in stat(row.value, row.label, leading: false) }
                 }
             }
+            if let line = Self.analysisLine(recap) {
+                Text(line)
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let line = recap.newBestLine {
                 Label(line, systemImage: "star.fill")
                     .font(theme.type.callout.weight(.semibold))
@@ -100,6 +106,15 @@ struct CycleRecapCard: View {
         celsius ? "\(Int(Temperature.fToC(f).rounded())) °C" : "\(Int(f.rounded())) °F"
     }
 
+    /// "Heat-up 0:32 · Chamber health B (estimate)"; health only once there are enough earlier cycles.
+    static func analysisLine(_ r: CycleRecap) -> String? {
+        guard let a = r.analysis else { return nil }
+        var parts: [String] = []
+        if let h = a.heatUpS { parts.append("Heat-up \(CycleRecap.clock(h))") }
+        if a.health.isGraded { parts.append("Chamber health \(a.health.shortText)") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     static func spoken(_ r: CycleRecap, celsius: Bool) -> String {
         let s = Int(r.timeAtTempS.rounded())
         var parts: [String] = ["Cycle recap",
@@ -107,6 +122,7 @@ struct CycleRecapCard: View {
                                "peak \(temp(r.peakTempF, celsius: celsius).replacingOccurrences(of: "°", with: "degrees "))",
                                "\(r.pulls) pull\(r.pulls == 1 ? "" : "s")"]
         if let st = r.steadinessPct { parts.append("steadiness \(Int(st.rounded())) percent") }
+        if let extra = analysisLine(r) { parts.append(extra) }
         if let line = r.newBestLine { parts.append(line) }
         return parts.joined(separator: ", ")
     }

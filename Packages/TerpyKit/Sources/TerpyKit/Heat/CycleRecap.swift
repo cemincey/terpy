@@ -31,6 +31,8 @@ public struct CycleRecap: Codable, Sendable, Equatable {
     /// 0–100, nil when there were too few draw samples to judge.
     public var steadinessPct: Double?
     public var newBestLine: String?
+    /// Heat-up, pulls from temperature dips and the chamber-health estimate (R6 C). nil in records saved before.
+    public var analysis: CycleAnalysis?
 
     /// Within this many °F of target counts as "at temperature" (matches the Faceoff ready band).
     public static let readyBandF: Double = 10
@@ -38,7 +40,7 @@ public struct CycleRecap: Codable, Sendable, Equatable {
     public static let drawFloor: Double = PullThresholds.floorLevel
     public static let minDrawSamples: Int = 3
 
-    public static func make(from cycle: RecordedCycle, bests: CycleRecapBests? = nil) -> CycleRecap {
+    public static func make(from cycle: RecordedCycle, bests: CycleRecapBests? = nil, prior: [RecordedCycle] = []) -> CycleRecap {
         let target: Double? = cycle.targetTempF ?? cycle.profile.tempF
         let threshold: Double = (target ?? cycle.peakTempF) - readyBandF
         let points = cycle.points
@@ -70,7 +72,8 @@ public struct CycleRecap: Codable, Sendable, Equatable {
             }
         }
         return CycleRecap(timeAtTempS: atTemp, thresholdF: threshold, peakTempF: cycle.peakTempF,
-                          pulls: cycle.drawCount, steadinessPct: steadiness, newBestLine: line)
+                          pulls: cycle.drawCount, steadinessPct: steadiness, newBestLine: line,
+                          analysis: CycleAnalyzer.analyze(cycle: cycle, prior: prior))
     }
 
     /// "1:05" / "0:42".

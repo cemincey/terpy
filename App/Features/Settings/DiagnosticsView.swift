@@ -13,6 +13,7 @@ struct DiagnosticsView: View {
     @State private var events: [DiagnosticsLog.Entry] = []
     @State private var exportURL: URL?
     @State private var exportError: String?
+    @State private var stages: [ConnectionStage] = []
 
     var body: some View {
         let p = theme.palette
@@ -21,6 +22,13 @@ struct DiagnosticsView: View {
                 SettingsLinkRow(title: "Sensor check", detail: "Live draw-sensor bytes, decoded value, rate",
                                 systemImage: "sensor.fill", accessibilityID: "diagnostics.sensorCheck") { SensorCheckView() }
             }
+
+            TSectionLabel(text: "Check connection")
+            TCard {
+                ForEach(stages) { stage in stageRow(stage) }
+                SettingsNote("Built from what Terpy already knows; checking sends nothing to the device.")
+            }
+            .accessibilityIdentifier("diagnostics.checkConnection")
 
             TCard {
                 ForEach(header, id: \.self) { line in
@@ -70,6 +78,32 @@ struct DiagnosticsView: View {
         }
     }
 
+    private func stageRow(_ s: ConnectionStage) -> some View {
+        let p = theme.palette
+        let symbol: String
+        let tint: Color
+        let word: String
+        switch s.result {
+        case .pass: symbol = "checkmark.circle.fill"; tint = p.success; word = "Passed"
+        case .fail: symbol = "xmark.octagon.fill"; tint = p.danger; word = "Failed"
+        case .unknown: symbol = "questionmark.circle"; tint = p.textSecondary; word = "Unknown"
+        }
+        return HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            Image(systemName: symbol).foregroundStyle(tint).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(s.stage.title).font(theme.type.body).foregroundStyle(p.textPrimary)
+                if let advice = s.advice {
+                    Text(advice).font(theme.type.caption).foregroundStyle(p.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(s.stage.title). \(word). \(s.advice ?? "")")
+    }
+
     private func entry(_ e: DiagnosticsLog.Entry) -> some View {
         let warn = e.level >= .warning
         let stamp = e.time.formatted(date: .omitted, time: .standard)
@@ -91,6 +125,7 @@ struct DiagnosticsView: View {
     private func refresh() async {
         let dev = model.device
         header = await dev.diagnosticsHeader()
+        stages = dev.connectionStages
         recent = Array(dev.log.snapshot.suffix(80).reversed())
         events = dev.log.connectionHistory
     }
@@ -98,7 +133,11 @@ struct DiagnosticsView: View {
     private func export() async {
         exportError = nil
         let dev = model.device
-        let text = dev.log.exportText(header: await dev.diagnosticsHeader())
+        var lines = await dev.diagnosticsHeader()
+        lines += ["", "## Connection check"] + ConnectionCheck.exportLines(dev.connectionStages)
+        lines += ["", "## Latest cycle analysis"]
+        lines += CycleAnalysisLookup.latestSummary(model)
+        let text = dev.log.exportText(header: lines)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("terpy-diagnostics-\(stamp).txt")
         do {

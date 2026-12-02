@@ -436,20 +436,35 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 204. **Art, fonts and icon.** About → Font licenses lists five families; Art provenance opens the public-domain plate and sigil. Settings → App icon includes Alchemy; selecting it changes only the icon (iOS may ask). No missing fonts/assets or stretched dither.
 205. **Free accessories / regression.** Collection includes Ruled Instrument, Dither Dissolve and Alchemy icon as free starters, also after upgrading an existing archive. Other equipped items are kept; Alchemy retains its duotone treatment. Switch back to a legacy theme and check its previous appearance and controls.
 
-## Phase 18 — v2 R6 Group A: hold clock and pull detection (steps 200–209)
+## Phase 20 — v2 R6 Group A: hold clock and pull detection (steps 230–239)
 
 Numbers 200–205 repeat the R4 range; the coordinator renumbers on merge. Nothing here starts heat: start every cycle yourself on the device or with Terpy's own Start.
 
-200. **Timer starts at Ready.** Start a cycle yourself. During preheat the dial shows the full hold time (e.g. 0:20) and does not count down. At the Ready chime it starts counting from the full value. Pass: the number you see at Ready ≈ the profile time, not profile time minus preheat.
-201. **Strip and Live Activity agree.** Lock the phone mid-cycle: the Live Activity / Dynamic Island remaining time matches the dial within 1 s, and the cycle strip on other tabs matches too.
-202. **Q21 settled.** Write down: (a) seconds from pressing start to Ready, (b) the "Elapsed" value on a second screen if you have one (Ramp page marker), (c) what the dial said at Ready. If the Ramp marker runs ahead of the dial by about the preheat length, Q21 answer is "elap counts from the button press"; record it in PROTOCOL_NOTES.
-203. **Boost extends the hold.** Boost once during Active: remaining time grows by about 10 s and keeps counting down smoothly.
-204. **Joined mid-cycle.** Press the device button, force-quit Terpy during preheat, reopen after Ready. Pass: a time is shown (device clock) and it is not obviously wrong; the strip does not read negative or stuck. Expect it may include the heat-up here — that is the labelled fallback.
-205. **Multi-dab session time.** Do two dabs. Heat tab → Session · at temperature adds only the time at temperature of each cycle (about 2 × profile time), not the heat-up or the gap between dabs.
-206. **Weak pull registers.** On a cycle, take a gentle pull. The Draw meter moves, "Drawing" shows, and Pulls in the recap counts 1. Take two firmer pulls; the meter reaches high levels after the first pull (span adapts).
-207. **No false pulls.** Hold the device still for 20 s during Active without pulling: pull count stays 0.
-208. **Flat sensor message.** If Settings → Advanced → Diagnostics → Sensor check shows the raw value never changing for a whole cycle, the Heat tab shows "Draw sensor looks flat" after about 5 s. If it moves normally this message must never appear.
-209. **Cycle capture.** After a cycle, Sensor check → Cycle capture lists samples, min/max and the last raw values (long-press to copy). Screenshot it with a pull in the middle and send it back; this is the data to tune thresholds.
+230. **Timer starts at Ready.** Start a cycle yourself. During preheat the dial shows the full hold time (e.g. 0:20) and does not count down. At the Ready chime it starts counting from the full value. Pass: the number you see at Ready ≈ the profile time, not profile time minus preheat.
+231. **Strip and Live Activity agree.** Lock the phone mid-cycle: the Live Activity / Dynamic Island remaining time matches the dial within 1 s, and the cycle strip on other tabs matches too.
+232. **Q21 settled.** Write down: (a) seconds from pressing start to Ready, (b) the "Elapsed" value on a second screen if you have one (Ramp page marker), (c) what the dial said at Ready. If the Ramp marker runs ahead of the dial by about the preheat length, Q21 answer is "elap counts from the button press"; record it in PROTOCOL_NOTES.
+233. **Boost extends the hold.** Boost once during Active: remaining time grows by about 10 s and keeps counting down smoothly.
+234. **Joined mid-cycle.** Press the device button, force-quit Terpy during preheat, reopen after Ready. Pass: a time is shown (device clock) and it is not obviously wrong; the strip does not read negative or stuck. Expect it may include the heat-up here — that is the labelled fallback.
+235. **Multi-dab session time.** Do two dabs. Heat tab → Session · at temperature adds only the time at temperature of each cycle (about 2 × profile time), not the heat-up or the gap between dabs.
+236. **Weak pull registers.** On a cycle, take a gentle pull. The Draw meter moves, "Drawing" shows, and Pulls in the recap counts 1. Take two firmer pulls; the meter reaches high levels after the first pull (span adapts).
+237. **No false pulls.** Hold the device still for 20 s during Active without pulling: pull count stays 0.
+238. **Flat sensor message.** If Settings → Advanced → Diagnostics → Sensor check shows the raw value never changing for a whole cycle, the Heat tab shows "Draw sensor looks flat" after about 5 s. If it moves normally this message must never appear.
+239. **Cycle capture.** After a cycle, Sensor check → Cycle capture lists samples, min/max and the last raw values (long-press to copy). Screenshot it with a pull in the middle and send it back; this is the data to tune thresholds.
+
+## Phase 18 — R6 group C: cycle analysis, connection check, share card (steps 220-229)
+
+These read recorded data and existing app state only. None of them starts heat or sends anything to the device.
+
+- [ ] Step 220: Run 3 or more cycles at about the same temperature from a similar start. Open the 4th cycle in Stats > session. "Heat analysis" shows heat-up to Ready, time at temperature, pulls from temperature dips, and a chamber-health grade A-D labelled "(estimate)" with a plain reason.
+- [ ] Step 221: Open the 1st or 2nd cycle at a new temperature. Chamber health reads "Not enough data" and says how many more cycles it needs. No letter is shown.
+- [ ] Step 222: In a cycle with a few pulls, compare "Pulls from temperature dips" with the draw sensor's Draws count. Write both numbers down; they may differ.
+- [ ] Step 223: After a completed cycle, the recap card shows "Heat-up m:ss" (and "Chamber health X (estimate)" once enough earlier cycles exist). Nothing else new.
+- [ ] Step 224: Settings > Diagnostics > Check connection, connected and idle: every stage passes; the draw reading may show Unknown until a pull or Sensor check. Screenshot.
+- [ ] Step 225: Turn Bluetooth off in Control Center with Diagnostics open. Bluetooth shows Failed with its remediation line and the later stages show Unknown. Turn it back on; stages recover.
+- [ ] Step 226: Move the device out of range or let it sleep. The list shows Device found or Connected as Failed with advice, and no new connection traffic is started by opening the list.
+- [ ] Step 227: Export log. The text file has "## Connection check" and "## Latest cycle analysis" sections, with the grade labelled as an estimate, and no key or auth bytes.
+- [ ] Step 228: Session detail > Share as image. The share sheet offers a tall picture (check it is 1080x1920 when saved to Photos) showing temperature, time at temp, steadiness (if known) and the date only. No pull count, no app or brand name.
+- [ ] Step 229: Repeat step 228 in each of the six themes, and in Demo mode. The card uses that theme's colours and type and is readable.
 
 ## Wrap-up (optional, destructive, do last)
 
@@ -498,6 +513,8 @@ Numbers 200–205 repeat the R4 range; the coordinator renumbers on merge. Nothi
 | 200–209 v2 R6 Group A hold clock / pull detection | | |
 
 | 210–219 v2 R6-B Ramp share | | |
+
+| 220–229 R6 C analysis, connection check, share card | | |
 | Failed step numbers | | |
 
 ## v2 R6-B: Ramp sharing (link, QR, file)
