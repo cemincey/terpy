@@ -480,4 +480,20 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 | 180–189 v2 R2 Ramp page, Settings gear | | |
 | 190–194 v2 R3 theme-engine regression | | |
 | 195–205 v2 R4 Alchemy | | |
+| 210–219 v2 R6-B Ramp share | | |
 | Failed step numbers | | |
+
+## v2 R6-B: Ramp sharing (link, QR, file)
+
+Compile-checked only (`swiftc -parse`); the codec is unit-tested. Nothing here may start, arm or write to the device. Demo mode works for all steps.
+
+210. Ramp tab → My ramps → long-press a ramp with a curve → Share…. The sheet shows the curve, a QR code, Share link and Share as file. Check on all six themes (QR stays dark on white).
+211. Share link → send to yourself (Messages/Notes). The text is `terpy://ramp?d=…` and under about 200 characters.
+212. Share as file → Save to Files. A `<name>.terpyramp.txt` is created containing the same link.
+213. Tap the received `terpy://ramp?d=…` link outside Terpy. Terpy opens on the Ramp tab with the import preview (curve, name, summary). Nothing is saved yet.
+214. In the preview tap Save to My ramps. It appears in My ramps, not armed, no slot bound, nothing written to the device, heat not started.
+215. Ramp → Import a ramp → Paste (link on clipboard) shows the preview. Cancel saves nothing.
+216. Import a ramp → Choose file → pick the file from step 212. Same preview. A large or non-Terpy file shows an error and saves nothing.
+217. Edit one character of a link and paste it. It shows "damaged or incomplete" and offers no Save.
+218. Import a link made with a hotter ceiling than your warn limit (or lower your max temp in Settings first). Preview shows the clamp note and the curve at the clamped values.
+219. With the heater on or the device disconnected, repeat 213–214. Import never changes heat state; the QR can be scanned with the system Camera, which opens the preview in Terpy (in-app scanning is deferred).
