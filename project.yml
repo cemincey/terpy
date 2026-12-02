@@ -39,8 +39,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app
-        MARKETING_VERSION: "1.7.0"
-        CURRENT_PROJECT_VERSION: "7"
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: "8"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon   # App/Resources/Assets.xcassets (Tagged "T", §8.4)
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Sage AppIcon-GrandaddyPurp AppIcon-Kief AppIcon-GoldLeaf AppIcon-ResinDrop AppIcon-LungsOfSteel AppIcon-Alchemy"   # N2 §3.4 alternates
         GENERATE_INFOPLIST_FILE: YES
@@ -67,8 +67,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app.widgets
-        MARKETING_VERSION: "1.7.0"     # keep equal to the app's
-        CURRENT_PROJECT_VERSION: "7"
+        MARKETING_VERSION: "2.0.0"     # keep equal to the app's
+        CURRENT_PROJECT_VERSION: "8"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/TerpyWidgets-Info.plist   # NSExtension point + TerpyAppGroupID
         INFOPLIST_KEY_CFBundleDisplayName: Terpy

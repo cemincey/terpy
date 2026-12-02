@@ -438,7 +438,6 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 
 ## Phase 20 — v2 R6 Group A: hold clock and pull detection (steps 230–239)
 
-Numbers 200–205 repeat the R4 range; the coordinator renumbers on merge. Nothing here starts heat: start every cycle yourself on the device or with Terpy's own Start.
 
 230. **Timer starts at Ready.** Start a cycle yourself. During preheat the dial shows the full hold time (e.g. 0:20) and does not count down. At the Ready chime it starts counting from the full value. Pass: the number you see at Ready ≈ the profile time, not profile time minus preheat.
 231. **Strip and Live Activity agree.** Lock the phone mid-cycle: the Live Activity / Dynamic Island remaining time matches the dial within 1 s, and the cycle strip on other tabs matches too.
