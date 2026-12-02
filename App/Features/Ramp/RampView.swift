@@ -44,6 +44,11 @@ struct RampView: View {
     @State private var editID: String?
     @State private var renameID: String?
     @State private var renameText = ""
+    @State private var sharing: SharedRamp?
+    @State private var importing: ImportRequest?
+
+    struct SharedRamp: Identifiable { let id: String; let name: String; let curve: RampCurve }
+    struct ImportRequest: Identifiable { let id = UUID(); let text: String }
 
     var body: some View {
         TScreen(id: "ramp", title: "Ramp", subtitle: "Shape the heat", showsGear: true, mode: .laboratory) {
@@ -58,7 +63,9 @@ struct RampView: View {
             RampMySection(note: $note, onEdit: { editID = $0 }, onRename: { p in
                 renameText = p.name
                 renameID = p.id
-            })
+            }, onShare: { p in
+                if let r = p.ramp { sharing = SharedRamp(id: p.id, name: p.name, curve: r) }
+            }, onImport: { importing = ImportRequest(text: "") })
             RampSlotsSection(note: $note)
         }
         .navigationDestination(item: $editID) { id in RampEditorScreen(profileID: id) }
@@ -74,6 +81,21 @@ struct RampView: View {
             Text("This renames the profile that holds the ramp.")
         }
         .task { ProfilesHub.start(model) }
+        .sheet(item: $sharing) { s in RampShareSheet(name: s.name, curve: s.curve) }
+        .sheet(item: $importing) { req in
+            RampImportSheet(initialText: req.text) { name in
+                note = RampNote(place: .mine, text: "Saved \(name) to My ramps. It isn't armed; choose a slot for it when you want it to run.", tone: .success)
+            }
+        }
+        // A terpy://ramp link (or file text) handed over by the app's URL handler: preview only.
+        .onAppear { takePendingImport() }
+        .onChange(of: model.pendingRampImport) { _, _ in takePendingImport() }
+    }
+
+    private func takePendingImport() {
+        guard let text = model.pendingRampImport else { return }
+        model.pendingRampImport = nil
+        importing = ImportRequest(text: text)
     }
 }
 
@@ -211,6 +233,8 @@ struct RampMySection: View {
     @Binding var note: RampNote?
     var onEdit: (String) -> Void
     var onRename: (Profile) -> Void
+    var onShare: (Profile) -> Void
+    var onImport: () -> Void
 
     var body: some View {
         let store = ProfilesHub.store(for: model)
@@ -227,6 +251,9 @@ struct RampMySection: View {
             if let note, note.place == .mine { RampNoteView(note: note) { self.note = nil } }
             TButton("New custom ramp", systemImage: "plus", fullWidth: true) { create(store) }
                 .accessibilityIdentifier("ramp.new")
+            TButton("Import a ramp", systemImage: "square.and.arrow.down", fullWidth: true) { onImport() }
+                .accessibilityHint("Paste a link or choose a file. You preview it before saving.")
+                .accessibilityIdentifier("ramp.import")
         }
     }
 
@@ -252,6 +279,7 @@ struct RampMySection: View {
             Menu {
                 Button("Edit curve", systemImage: "slider.horizontal.3") { onEdit(p.id) }
                 Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(p, store: store) }
+                Button("Share…", systemImage: "square.and.arrow.up") { onShare(p) }
                 Button("Rename…", systemImage: "pencil") { onRename(p) }
                 Button("Remove ramp", systemImage: "trash", role: .destructive) { remove(p, store: store) }
             } label: {
