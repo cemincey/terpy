@@ -35,7 +35,7 @@ public struct CycleRecap: Codable, Sendable, Equatable {
     /// Within this many °F of target counts as "at temperature" (matches the Faceoff ready band).
     public static let readyBandF: Double = 10
     /// Draw samples below this are not part of a pull.
-    public static let drawFloor: Double = 0.1
+    public static let drawFloor: Double = PullThresholds.floorLevel
     public static let minDrawSamples: Int = 3
 
     public static func make(from cycle: RecordedCycle, bests: CycleRecapBests? = nil) -> CycleRecap {

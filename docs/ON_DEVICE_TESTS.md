@@ -436,6 +436,21 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 204. **Art, fonts and icon.** About → Font licenses lists five families; Art provenance opens the public-domain plate and sigil. Settings → App icon includes Alchemy; selecting it changes only the icon (iOS may ask). No missing fonts/assets or stretched dither.
 205. **Free accessories / regression.** Collection includes Ruled Instrument, Dither Dissolve and Alchemy icon as free starters, also after upgrading an existing archive. Other equipped items are kept; Alchemy retains its duotone treatment. Switch back to a legacy theme and check its previous appearance and controls.
 
+## Phase 18 — v2 R6 Group A: hold clock and pull detection (steps 200–209)
+
+Numbers 200–205 repeat the R4 range; the coordinator renumbers on merge. Nothing here starts heat: start every cycle yourself on the device or with Terpy's own Start.
+
+200. **Timer starts at Ready.** Start a cycle yourself. During preheat the dial shows the full hold time (e.g. 0:20) and does not count down. At the Ready chime it starts counting from the full value. Pass: the number you see at Ready ≈ the profile time, not profile time minus preheat.
+201. **Strip and Live Activity agree.** Lock the phone mid-cycle: the Live Activity / Dynamic Island remaining time matches the dial within 1 s, and the cycle strip on other tabs matches too.
+202. **Q21 settled.** Write down: (a) seconds from pressing start to Ready, (b) the "Elapsed" value on a second screen if you have one (Ramp page marker), (c) what the dial said at Ready. If the Ramp marker runs ahead of the dial by about the preheat length, Q21 answer is "elap counts from the button press"; record it in PROTOCOL_NOTES.
+203. **Boost extends the hold.** Boost once during Active: remaining time grows by about 10 s and keeps counting down smoothly.
+204. **Joined mid-cycle.** Press the device button, force-quit Terpy during preheat, reopen after Ready. Pass: a time is shown (device clock) and it is not obviously wrong; the strip does not read negative or stuck. Expect it may include the heat-up here — that is the labelled fallback.
+205. **Multi-dab session time.** Do two dabs. Heat tab → Session · at temperature adds only the time at temperature of each cycle (about 2 × profile time), not the heat-up or the gap between dabs.
+206. **Weak pull registers.** On a cycle, take a gentle pull. The Draw meter moves, "Drawing" shows, and Pulls in the recap counts 1. Take two firmer pulls; the meter reaches high levels after the first pull (span adapts).
+207. **No false pulls.** Hold the device still for 20 s during Active without pulling: pull count stays 0.
+208. **Flat sensor message.** If Settings → Advanced → Diagnostics → Sensor check shows the raw value never changing for a whole cycle, the Heat tab shows "Draw sensor looks flat" after about 5 s. If it moves normally this message must never appear.
+209. **Cycle capture.** After a cycle, Sensor check → Cycle capture lists samples, min/max and the last raw values (long-press to copy). Screenshot it with a pull in the middle and send it back; this is the data to tune thresholds.
+
 ## Wrap-up (optional, destructive, do last)
 
 103. **Reset app data.** Data & privacy → Reset → type RESET.
@@ -480,4 +495,5 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 | 180–189 v2 R2 Ramp page, Settings gear | | |
 | 190–194 v2 R3 theme-engine regression | | |
 | 195–205 v2 R4 Alchemy | | |
+| 200–209 v2 R6 Group A hold clock / pull detection | | |
 | Failed step numbers | | |

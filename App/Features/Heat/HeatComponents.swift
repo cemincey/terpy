@@ -258,7 +258,7 @@ struct HeatGraph: View {
     var body: some View {
         let p = theme.palette
         let temps = points.compactMap { pt in pt.tempF.map { GraphPoint(t: pt.t, y: v($0)) } }
-        let draws = points.filter { ($0.draw ?? 0) > 0.3 }
+        let draws = points.filter { ($0.draw ?? 0) >= PullThresholds.markLevel }
         let top = max(v(600), (temps.map(\.y).max() ?? 0) + 10)
         let graphInk: Color = switch theme.heatFill {
         case .gradient: color
@@ -315,20 +315,27 @@ struct DrawMeter: View {
     var puffs: Int
     /// N1 §2.1: no draw value for > 2 s during a cycle.
     var noReading = false
+    /// R6 F2: values arrive but never move during the cycle.
+    var flat = false
 
     var body: some View {
-        if noReading { NoDrawReading(label: "Draw") } else { meter }
+        if noReading { NoDrawReading(label: "Draw") }
+        else if flat {
+            NoDrawReading(label: "Draw", title: "Draw sensor looks flat",
+                          detail: "The value isn't changing. Pull firmly, or see Sensor check.")
+        } else { meter }
     }
 
     private var meter: some View {
         let p = theme.palette
         let l = min(max(level, 0), 1)
+        let pulling = l >= PullThresholds.markLevel
         return HStack(spacing: Space.m) {
-            Image(systemName: l > 0.3 ? "wind" : "wind.circle")
-                .foregroundStyle(l > 0.3 ? p.accentText : p.textSecondary)
+            Image(systemName: pulling ? "wind" : "wind.circle")
+                .foregroundStyle(pulling ? p.accentText : p.textSecondary)
             TMeter(fraction: l, height: 10, fill: p.accent2, minFill: 8)
                 .animation(theme.motion.ease(0.2), value: l)
-            Text(l > 0.3 ? "Drawing" : "Draw")
+            Text(pulling ? "Drawing" : "Draw")
                 .font(theme.type.caption.weight(.semibold))
                 .foregroundStyle(p.textSecondary)
                 .lineLimit(1)
@@ -425,8 +432,8 @@ struct HeatTimersCard: View {
                     Rectangle().fill(p.track).frame(height: 1)
                     sessionRow {
                         VStack(alignment: .leading, spacing: Space.xs) {
-                            Text("Session").font(theme.type.caption).foregroundStyle(p.textSecondary)
-                            Text(heat.multiDab.elapsed(at: now).map(DurationText.clock) ?? "--")
+                            Text("Session · at temperature").font(theme.type.caption).foregroundStyle(p.textSecondary)
+                            Text(heat.multiDab.holdElapsed(at: now).map(DurationText.clock) ?? "--")
                                 .font(theme.type.numerals).foregroundStyle(p.textPrimary)
                         }
                         if !ax { Spacer() }

@@ -45,6 +45,10 @@ public struct MultiDabSession: Sendable, Equatable {
     public private(set) var cycles = 0
     public private(set) var countedDabs = 0
     public private(set) var cycleRunning = false
+    /// R6 F1: time spent at temperature across the session's cycles. Heat-up is excluded; it is
+    /// anchored by `noteHoldStarted` (the cycle reached Ready/Active).
+    public private(set) var holdAccumulatedS: Double = 0
+    private var holdStartedAt: Double?
 
     public init(idleGapS: Double = 15 * 60) {
         self.idleGapS = Swift.max(60, idleGapS.isFinite ? idleGapS : 900)
@@ -62,8 +66,23 @@ public struct MultiDabSession: Sendable, Equatable {
         lastActivityAt = t
     }
 
+    /// The running cycle reached temperature at `t` (first call per cycle wins).
+    public mutating func noteHoldStarted(at t: Double) {
+        guard startedAt != nil, cycleRunning, holdStartedAt == nil, t.isFinite else { return }
+        holdStartedAt = t
+        lastActivityAt = Swift.max(lastActivityAt ?? t, t)
+    }
+
+    /// Time at temperature so far, including the running hold. nil when no session.
+    public func holdElapsed(at t: Double) -> Double? {
+        guard startedAt != nil else { return nil }
+        let running = holdStartedAt.map { Swift.max(0, t - $0) } ?? 0
+        return holdAccumulatedS + running
+    }
+
     public mutating func noteCycleEnded(at t: Double, counted: Bool) {
         guard startedAt != nil else { return }
+        if let h = holdStartedAt { holdAccumulatedS += Swift.max(0, t - h); holdStartedAt = nil }
         cycleRunning = false
         if counted { countedDabs += 1 }
         lastActivityAt = t
@@ -83,6 +102,8 @@ public struct MultiDabSession: Sendable, Equatable {
         cycles = 0
         countedDabs = 0
         cycleRunning = false
+        holdAccumulatedS = 0
+        holdStartedAt = nil
     }
 }
 

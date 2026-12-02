@@ -10,7 +10,7 @@ struct SensorCheckView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @State private var snap: DeviceStore.SensorSnapshot?
-    @State private var normalizer = DrawNormalizer()
+    @State private var normalizer = DrawNormalizer(config: .live)
     @State private var level = 0.0
     @State private var span = 0.0
     @State private var readsPerSecond = 0.0
@@ -51,6 +51,27 @@ struct SensorCheckView: View {
                     if !model.demoMode {
                         TButton("Reconnect", systemImage: "arrow.clockwise", fullWidth: true) { model.device.retry() }
                     }
+                }
+            }
+
+            TSectionLabel(text: "Cycle capture (last \(DrawSignalMonitor.capacity) reads)")
+            TCard {
+                if let snap, snap.cycleSamples > 0 {
+                    row("Samples", "\(snap.cycleSamples)")
+                    if let r = snap.cycleRange {
+                        row("Min / max", String(format: "%.4f / %.4f", r.min, r.max))
+                    }
+                    row("Signal", snap.cycleFlat ? "flat: not responding" : "moves")
+                    Text(snap.cycleCSV)
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                        .lineLimit(6)
+                        .textSelection(.enabled)
+                } else {
+                    Text("Starts when a cycle starts. Raw samples appear here so a missed pull can be checked afterwards.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 

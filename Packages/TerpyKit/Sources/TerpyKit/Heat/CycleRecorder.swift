@@ -175,8 +175,8 @@ public struct CycleRecorder: Sendable {
     public private(set) var resumedLastTick = false
     private var terpyStartAt: Double?
     private var sawNonHeating = false
-    private var normalizer = DrawNormalizer()
-    private var puffs = PuffCounter()
+    private var normalizer = DrawNormalizer(config: .live)
+    private var puffs = PuffCounter(countAt: PullThresholds.markLevel, rearmAt: PullThresholds.rearmLevel)
     public private(set) var lastDrawLevel: Double = 0
 
     public init(config: Config = Config()) { self.config = config }
@@ -240,7 +240,7 @@ public struct CycleRecorder: Sendable {
                 else if sawNonHeating { source = .deviceButton }
                 else { source = .unknown }
                 terpyStartAt = nil
-                puffs = PuffCounter()
+                puffs = PuffCounter(countAt: PullThresholds.markLevel, rearmAt: PullThresholds.rearmLevel)
                 current = InProgress(startT: at, startedAt: context.now.addingTimeInterval(at - s.time),
                                      source: source, profile: context.profile, batteryStart: context.batteryPct, isDemo: context.isDemo,
                                      lastT: s.time, lastBattery: context.batteryPct)

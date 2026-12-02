@@ -69,7 +69,7 @@ struct SessionCurveChart: View {
 
     private var series: [Pt] {
         points.enumerated().map { i, p in
-            Pt(id: i, t: p.t, v: conv(p.tempF), draw: (p.draw ?? 0) > 0.35)
+            Pt(id: i, t: p.t, v: conv(p.tempF), draw: (p.draw ?? 0) >= PullThresholds.markLevel)
         }
     }
 
