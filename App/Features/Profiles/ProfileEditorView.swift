@@ -123,7 +123,11 @@ struct ProfileEditorView: View {
                     .frame(minHeight: 44)
                     .themedSurface(.control)
                 if let preset = draft.lightingPresetId {
-                    Text("Lighting: \(preset) (applied while connected)").font(theme.type.caption).foregroundStyle(p.textSecondary)
+                    // Honest: the preset loads into Lights when this profile's slot becomes active; it doesn't turn the lantern on.
+                    let name = LightingPreset.resolve(id: preset, saved: []).map(\.name)
+                    Text(name.map { "Lighting: \($0). Loads into Lights when you switch to this profile, and shows on the lantern if it is already on." }
+                         ?? "Lighting “\(preset)” isn't a built-in lighting preset, so it does nothing unless you saved one with that name.")
+                        .font(theme.type.caption).foregroundStyle(p.textSecondary)
                 }
             }
 

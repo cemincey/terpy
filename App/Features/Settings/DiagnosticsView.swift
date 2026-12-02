@@ -137,6 +137,9 @@ struct DiagnosticsView: View {
         lines += ["", "## Connection check"] + ConnectionCheck.exportLines(dev.connectionStages)
         lines += ["", "## Latest cycle analysis"]
         lines += CycleAnalysisLookup.latestSummary(model)
+        lines += ["", "## Lighting: last writes (path, bytes, result, errno, read-back, format)"]
+        lines += dev.lighting.ledger.exportLines()
+        lines += ["Lighting capability: \(dev.lightingCapability.rawValue) · remembered colour format: \(dev.lighting.rememberedFormat?.rawValue ?? "none")"]
         let text = dev.log.exportText(header: lines)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("terpy-diagnostics-\(stamp).txt")
