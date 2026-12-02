@@ -4,12 +4,13 @@ import TerpyKit
 /// Lighting's view of the device (M6). Kept out of `DeviceStore.swift` so the M4/M7 sessions can
 /// edit that file in parallel.
 extension DeviceStore {
-    /// Which lighting encoding to use: Proxy CBOR for chamber type 4/5, else legacy 8-byte (§6.7).
-    /// Demo mode (MockPuffco reports chamber 4) and screenshots are a Proxy.
+    /// Which lighting encoding to use. Proxy CBOR when any strong signal says Proxy (chamber 4/5, the
+    /// device's own colours are CBOR, "Proxy" in its name), else legacy 8-byte (§6.7, R7). The chamber
+    /// code alone is not trusted. Demo mode and screenshots are a Proxy.
     var lightingCapability: LightingCapability {
-        if let raw = info?.chamber?.raw { return LightingCapability.from(chamberType: raw) }
         if isDemo { return .proxyCBOR }
-        return info?.isProxy == true ? .proxyCBOR : .legacy8Byte
+        guard let info else { return .legacy8Byte }
+        return LightingCapability.detect(info.lightingSignals).capability
     }
 
     /// The session lighting may write to: only while fully connected (never mid-connect/unlock).
