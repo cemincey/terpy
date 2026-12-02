@@ -231,3 +231,7 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **One pull threshold set** (mark 0.35, re-arm 0.15, floor 0.10); Faceoff scoring keeps its old normalizer config.
 - **Share import never arms.** Camera QR scan not built.
 - Version 2.0.0 (8). Competitor "no change since 11-09" rests on version strings and line counts.
+
+## 2026-12-02 — R7 lighting and early stop
+- Lighting audit (ranked): stale lantern state; colour pick wrote only a live preview; one colour format with no fallback; Proxy detection from chamber code alone; mandatory cmd/stealth read-back aborting the sequence; swallowed errors; per-phase lighting overwriting the lantern. Timer default stays float32 (PROTOCOL_NOTES Q24 text was wrong).
+- Early stop: Terpy has one automatic stop (safety). Most likely cause is device-side (Q21). No time write added; wait for the capture.
