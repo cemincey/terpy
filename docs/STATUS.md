@@ -1,6 +1,34 @@
 # Terpy — Status
 
-_Updated 2026-11-27. Re-read this at the start of every session (with TERPY_MASTER_PROMPT.md, TERPY_V1_1_PROMPT.md and TERPY_V2_PROMPT.md)._
+_Updated 2026-12-02._
+
+## v2 R5 + R6 — gap analysis and parity build (v2.0.0, build 8) · merged to `main` · not yet on the phone
+
+R4 (Alchemy) was already merged to `main` (8531499); the R4 section below that says "not merged" is stale. R5 report: `docs/research/04-competitor-gap-2026-12.md`. Build list taken as approved by the owner's "run R5 and R6, merge when complete" (2026-12-02); mid-cycle override and anything needing new device reads were not.
+
+### What should now work
+- **F1 hold clock:** the countdown, dial, strip, Live Activity and multi-dab session time start at Ready, not at button press. Heat-up no longer eats the session.
+- **F2 pull detection:** one adaptive detector and one threshold set across Heat meter, graph, counter, recap. "Draw sensor looks flat" message; Sensor check has a Cycle capture with CSV.
+- **Ramp share:** link (`terpy://ramp?d=…`), QR, file; validated, clamped, all-or-nothing import with preview; saved only on explicit tap, never armed.
+- **Cycle analysis:** heat-up time, pulls from dips, chamber-health grade (estimate, needs 3 similar cycles) in recap and session detail.
+- **Staged connection check** with remediation (no new traffic); analyzer summary in exported log.
+- **Session share card** (1080×1920 image, no consumption counts).
+
+### Verification record
+- **Tested (Windows, TerpyKit):** 621 XCTest, 1 skipped, 0 failures; 24 Swift Testing pass.
+- **Compiled:** unsigned IPA run `46972902515` on `r6` (macos-15-intel) green; `build-output/r6/Terpy-unsigned-ipa/Terpy-2.0.0-unsigned.ipa` (7.8 MB; `com.terpy.app` 2.0.0 (8), iOS 26.0 min, widget extension embedded, `terpy` URL scheme registered).
+- **NOT verified:** nothing has run on the phone or been rendered. Q21 (does device `elap` include preheat) is still open; the hold clock does not depend on it but assumes `tott` is hold length only. Draw thresholds (0.10 span, 5× jitter gate) and the A–D grade bands are tuned on synthetic data only. Share-card output size, QR scan by Camera, Files share, and Demo-mode flow are unseen.
+
+### Likeliest mistakes
+1. Pull still not registering if the real `led/dif` read doesn't change; steps 236–239 capture the data to settle it.
+2. Hold clock fallback when the app joins a cycle already at temperature (uses device clock, may include heat-up).
+3. SwiftUI layout of the new cards/sheets in the six themes.
+
+### Next
+- Owner: sideload, run `ON_DEVICE_TESTS.md` Phase 20 (230–239, timer and pulls first), Phase 18 (220–229), R6-B (210–219). Send a Sensor check cycle capture and the diagnostics export.
+- See `docs/RECOMMENDATIONS.md` for deferred and refused items.
+
+---
 
 ## v2 R4 — Alchemy (v1.7.0, build 7) · branch `r4` · not merged · not yet on the phone
 
