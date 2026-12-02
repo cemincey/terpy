@@ -224,3 +224,10 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Screenshots:** the one R4 run allowed by the prompt was dispatched and then cancelled at the owner's request; he will test himself. The screenshot test file was rewritten for R4 and includes a contrast-probe screen and an Albedo/Appearance regression, unused so far.
 - **Sound:** mechanical character is a recipe adapter over the existing `SoundRecipe` API; core `SoundCue` untouched; Windows probe confirmed bounded, finite, deterministic output. Not listened to.
 - **Not done / open:** no rendered verification of anything in R4; measured contrast; keeping tab state alive (still deferred from R1). Version 1.7.0 (7) set in `project.yml`; no tag.
+
+## 2026-12-02 — R5/R6
+- **Scope taken as approved:** F1, F2, ramp share, cycle analyzer, staged diagnostics, share card. Deferred: battery detail, audit log, 4-zone brightness, vapor level, mid-cycle override (needs safety review + owner approval), pass-and-play, ghost exchange, camera/music sync, tour. Refused: firmware/reset/tuning (§12.1), accounts/leaderboards/Ember Token (D5/D8).
+- **Hold clock is app-side only.** It anchors on Ready and never writes to the device; falls back to the device clock when joining mid-cycle.
+- **One pull threshold set** (mark 0.35, re-arm 0.15, floor 0.10); Faceoff scoring keeps its old normalizer config.
+- **Share import never arms.** Camera QR scan not built.
+- Version 2.0.0 (8). Competitor "no change since 11-09" rests on version strings and line counts.

@@ -11,6 +11,18 @@
 	<key>TerpyAccessKeyHex</key>
 	<string>$(PUFFCO_ACCESS_KEY_HEX)</string>
 	<!-- M9: Live Activities (Heat Cycle, Session, Faceoff) drawn by the TerpyWidgets extension. -->
+	<!-- v2 R6-B: terpy://ramp?d=… opens the ramp import preview (never arms a ramp or starts heat). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.terpy.app.ramp</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>terpy</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<!-- M9: App Group we ask for (widget snapshot). Sideload tools may rewrite it; see

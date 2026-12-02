@@ -64,6 +64,9 @@ final class AppModel {
     private(set) var reduceTransparencyOverride: Bool
 
     var selectedTab: AppTab = .home
+    /// Text of a `terpy://ramp` link opened from outside the app. The Ramp page shows it as an import
+    /// preview; nothing is saved, armed or sent to the device until the owner taps Save.
+    var pendingRampImport: String?
     /// Settings is not a tab (v2 D1): a gear in every tab's header pushes it onto that tab's stack.
     /// `ShellView` shows it through this flag, so any screen can open it with `openSettings()`.
     var showSettings = false

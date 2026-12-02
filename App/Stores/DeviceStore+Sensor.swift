@@ -15,6 +15,17 @@ extension DeviceStore {
         var watchAt: Date?
         var watchCount: Int
         var watching: Bool
+        /// R6 F2: raw samples of the running/last cycle (newest last) and whether they look flat.
+        var cycleSamples: Int
+        var cycleRange: (min: Double, max: Double)?
+        var cycleFlat: Bool
+        var cycleCSV: String
+        static func == (a: SensorSnapshot, b: SensorSnapshot) -> Bool {
+            a.reading == b.reading && a.readCount == b.readCount && a.readFailures == b.readFailures
+                && a.format == b.format && a.watchBytes == b.watchBytes && a.watchAt == b.watchAt
+                && a.watchCount == b.watchCount && a.watching == b.watching
+                && a.cycleSamples == b.cycleSamples && a.cycleFlat == b.cycleFlat
+        }
     }
 
     /// The draw sensor as the session last saw it; nil when there's no session.
@@ -26,7 +37,9 @@ extension DeviceStore {
                               readFailures: await session.drawReadFailures,
                               format: formats.numberFormats[Paths.drawSensor],
                               watchBytes: drawWatchLast?.bytes, watchAt: drawWatchLast?.at,
-                              watchCount: drawWatchCount, watching: drawWatchHandle != nil)
+                              watchCount: drawWatchCount, watching: drawWatchHandle != nil,
+                              cycleSamples: drawMonitor.samples.count, cycleRange: drawMonitor.range,
+                              cycleFlat: drawMonitor.health == .flat, cycleCSV: drawMonitor.csv)
     }
 
     /// Session clock "now", to age a `DrawReading`.

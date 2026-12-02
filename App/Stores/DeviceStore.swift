@@ -53,6 +53,10 @@ final class DeviceStore {
     /// True while a cycle runs and the draw sensor has given no value for more than 2 s (N1 §2.1):
     /// both meters show "No draw reading" instead of an empty bar. Changes rarely, so it's observed.
     private(set) var drawReadingMissing = false
+    /// R6 F2: the draw value arrives but barely moves over a whole cycle (sensor not responding).
+    private(set) var drawHealthFlat = false
+    /// Raw draw samples of the running/last cycle, for Sensor check and the diagnostics export.
+    @ObservationIgnored private(set) var drawMonitor = DrawSignalMonitor()
     /// Sensor check (N1 §2.1 candidate B): an optional WATCH on `led/dif` while that screen is open,
     /// to compare pushed values with direct reads. Diagnostics only; the meters still use reads.
     @ObservationIgnored var drawWatchHandle: UInt16?
@@ -130,6 +134,14 @@ final class DeviceStore {
     }
 
     var hasAccessKey: Bool { key != nil }
+    /// Bluetooth radio state for the connection check. Read-only; nil until CoreBluetooth has reported.
+    var bluetoothIsOn: Bool? {
+        switch connections.bluetooth {
+        case .poweredOn: true
+        case .notStarted, .unknown: nil
+        default: false
+        }
+    }
 
     // MARK: Derived UI values
 
@@ -419,8 +431,17 @@ final class DeviceStore {
             guard gen == generation else { return false }
             if vitals { lastVitals = Date() }
             let hp = await session.machine.phase
+            dashboard.holdDurationHintS = Double(activeProfile.seconds)
             dashboard.apply(sample, phase: hp, events: events)
-            if let raw = sample.draw { latestDrawRaw = raw; latestDrawAt = Date() }
+            if events.contains(where: { if case .cycleStarted = $0 { return true } else { return false } }) {
+                drawMonitor.reset()
+            }
+            if let raw = sample.draw {
+                latestDrawRaw = raw; latestDrawAt = Date()
+                if dashboard.phase.isRunning { drawMonitor.record(raw: raw, time: sample.time) }
+            }
+            let flat = dashboard.phase.isRunning && drawMonitor.health == .flat
+            if flat != drawHealthFlat { drawHealthFlat = flat }
             let missing = dashboard.phase.isRunning && Date().timeIntervalSince(latestDrawAt ?? .distantPast) > 2
             if missing != drawReadingMissing { drawReadingMissing = missing }
             heat.ingest(sample, events: events, dashboard: dashboard,

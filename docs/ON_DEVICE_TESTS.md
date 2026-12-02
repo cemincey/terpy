@@ -436,6 +436,35 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 204. **Art, fonts and icon.** About → Font licenses lists five families; Art provenance opens the public-domain plate and sigil. Settings → App icon includes Alchemy; selecting it changes only the icon (iOS may ask). No missing fonts/assets or stretched dither.
 205. **Free accessories / regression.** Collection includes Ruled Instrument, Dither Dissolve and Alchemy icon as free starters, also after upgrading an existing archive. Other equipped items are kept; Alchemy retains its duotone treatment. Switch back to a legacy theme and check its previous appearance and controls.
 
+## Phase 20 — v2 R6 Group A: hold clock and pull detection (steps 230–239)
+
+
+230. **Timer starts at Ready.** Start a cycle yourself. During preheat the dial shows the full hold time (e.g. 0:20) and does not count down. At the Ready chime it starts counting from the full value. Pass: the number you see at Ready ≈ the profile time, not profile time minus preheat.
+231. **Strip and Live Activity agree.** Lock the phone mid-cycle: the Live Activity / Dynamic Island remaining time matches the dial within 1 s, and the cycle strip on other tabs matches too.
+232. **Q21 settled.** Write down: (a) seconds from pressing start to Ready, (b) the "Elapsed" value on a second screen if you have one (Ramp page marker), (c) what the dial said at Ready. If the Ramp marker runs ahead of the dial by about the preheat length, Q21 answer is "elap counts from the button press"; record it in PROTOCOL_NOTES.
+233. **Boost extends the hold.** Boost once during Active: remaining time grows by about 10 s and keeps counting down smoothly.
+234. **Joined mid-cycle.** Press the device button, force-quit Terpy during preheat, reopen after Ready. Pass: a time is shown (device clock) and it is not obviously wrong; the strip does not read negative or stuck. Expect it may include the heat-up here — that is the labelled fallback.
+235. **Multi-dab session time.** Do two dabs. Heat tab → Session · at temperature adds only the time at temperature of each cycle (about 2 × profile time), not the heat-up or the gap between dabs.
+236. **Weak pull registers.** On a cycle, take a gentle pull. The Draw meter moves, "Drawing" shows, and Pulls in the recap counts 1. Take two firmer pulls; the meter reaches high levels after the first pull (span adapts).
+237. **No false pulls.** Hold the device still for 20 s during Active without pulling: pull count stays 0.
+238. **Flat sensor message.** If Settings → Advanced → Diagnostics → Sensor check shows the raw value never changing for a whole cycle, the Heat tab shows "Draw sensor looks flat" after about 5 s. If it moves normally this message must never appear.
+239. **Cycle capture.** After a cycle, Sensor check → Cycle capture lists samples, min/max and the last raw values (long-press to copy). Screenshot it with a pull in the middle and send it back; this is the data to tune thresholds.
+
+## Phase 18 — R6 group C: cycle analysis, connection check, share card (steps 220-229)
+
+These read recorded data and existing app state only. None of them starts heat or sends anything to the device.
+
+- [ ] Step 220: Run 3 or more cycles at about the same temperature from a similar start. Open the 4th cycle in Stats > session. "Heat analysis" shows heat-up to Ready, time at temperature, pulls from temperature dips, and a chamber-health grade A-D labelled "(estimate)" with a plain reason.
+- [ ] Step 221: Open the 1st or 2nd cycle at a new temperature. Chamber health reads "Not enough data" and says how many more cycles it needs. No letter is shown.
+- [ ] Step 222: In a cycle with a few pulls, compare "Pulls from temperature dips" with the draw sensor's Draws count. Write both numbers down; they may differ.
+- [ ] Step 223: After a completed cycle, the recap card shows "Heat-up m:ss" (and "Chamber health X (estimate)" once enough earlier cycles exist). Nothing else new.
+- [ ] Step 224: Settings > Diagnostics > Check connection, connected and idle: every stage passes; the draw reading may show Unknown until a pull or Sensor check. Screenshot.
+- [ ] Step 225: Turn Bluetooth off in Control Center with Diagnostics open. Bluetooth shows Failed with its remediation line and the later stages show Unknown. Turn it back on; stages recover.
+- [ ] Step 226: Move the device out of range or let it sleep. The list shows Device found or Connected as Failed with advice, and no new connection traffic is started by opening the list.
+- [ ] Step 227: Export log. The text file has "## Connection check" and "## Latest cycle analysis" sections, with the grade labelled as an estimate, and no key or auth bytes.
+- [ ] Step 228: Session detail > Share as image. The share sheet offers a tall picture (check it is 1080x1920 when saved to Photos) showing temperature, time at temp, steadiness (if known) and the date only. No pull count, no app or brand name.
+- [ ] Step 229: Repeat step 228 in each of the six themes, and in Demo mode. The card uses that theme's colours and type and is readable.
+
 ## Wrap-up (optional, destructive, do last)
 
 103. **Reset app data.** Data & privacy → Reset → type RESET.
@@ -480,4 +509,24 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 | 180–189 v2 R2 Ramp page, Settings gear | | |
 | 190–194 v2 R3 theme-engine regression | | |
 | 195–205 v2 R4 Alchemy | | |
+| 200–209 v2 R6 Group A hold clock / pull detection | | |
+
+| 210–219 v2 R6-B Ramp share | | |
+
+| 220–229 R6 C analysis, connection check, share card | | |
 | Failed step numbers | | |
+
+## v2 R6-B: Ramp sharing (link, QR, file)
+
+Compile-checked only (`swiftc -parse`); the codec is unit-tested. Nothing here may start, arm or write to the device. Demo mode works for all steps.
+
+210. Ramp tab → My ramps → long-press a ramp with a curve → Share…. The sheet shows the curve, a QR code, Share link and Share as file. Check on all six themes (QR stays dark on white).
+211. Share link → send to yourself (Messages/Notes). The text is `terpy://ramp?d=…` and under about 200 characters.
+212. Share as file → Save to Files. A `<name>.terpyramp.txt` is created containing the same link.
+213. Tap the received `terpy://ramp?d=…` link outside Terpy. Terpy opens on the Ramp tab with the import preview (curve, name, summary). Nothing is saved yet.
+214. In the preview tap Save to My ramps. It appears in My ramps, not armed, no slot bound, nothing written to the device, heat not started.
+215. Ramp → Import a ramp → Paste (link on clipboard) shows the preview. Cancel saves nothing.
+216. Import a ramp → Choose file → pick the file from step 212. Same preview. A large or non-Terpy file shows an error and saves nothing.
+217. Edit one character of a link and paste it. It shows "damaged or incomplete" and offers no Save.
+218. Import a link made with a hotter ceiling than your warn limit (or lower your max temp in Settings first). Preview shows the clamp note and the curve at the clamped values.
+219. With the heater on or the device disconnected, repeat 213–214. Import never changes heat state; the QR can be scanned with the system Camera, which opens the preview in Terpy (in-app scanning is deferred).

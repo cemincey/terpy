@@ -168,6 +168,9 @@ struct RipMeter: View {
 struct NoDrawReading: View {
     @Environment(\.theme) private var theme
     var label: String
+    /// R6 F2: "odd reading" variant (the value arrives but never moves).
+    var title = "No draw reading"
+    var detail = "Check Settings → Advanced → Diagnostics → Sensor check."
 
     var body: some View {
         let p = theme.palette
@@ -177,10 +180,10 @@ struct NoDrawReading: View {
                 .foregroundStyle(p.warning)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text("No draw reading")
+                Text(title)
                     .font(theme.type.caption.weight(.bold))
                     .foregroundStyle(p.textPrimary)
-                Text("Check Settings → Advanced → Diagnostics → Sensor check.")
+                Text(detail)
                     .font(theme.type.caption)
                     .foregroundStyle(p.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -189,7 +192,7 @@ struct NoDrawReading: View {
         }
         .frame(minHeight: 30)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label): no draw reading from the device")
+        .accessibilityLabel("\(label): \(title). \(detail)")
     }
 }
 

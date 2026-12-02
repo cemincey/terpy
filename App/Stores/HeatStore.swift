@@ -233,6 +233,7 @@ final class HeatStore {
                 }
                 haptic(nil)
             case .reachedTemperature:
+                multiDab.noteHoldStarted(at: Self.timerNow(context.now))
                 if appActive {
                     showToast(.success, "Ready", "\(context.profile.name) is up to temperature.")
                     readyMoment = ReadyMoment(at: Date())

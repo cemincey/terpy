@@ -61,6 +61,7 @@ public struct DrawNormalizer: Sendable, Equatable {
     public struct Config: Codable, Sendable, Equatable {
         public var baselineDriftPerSecond: Double = 0.01
         public var minSpan: Double = 0.04
+        /// Span before enough pulls have been seen. `.live` uses a smaller one (see below).
         public var defaultSpan: Double = 0.25
         public var peakMultiplier: Double = 1.15
         public var peakPercentile: Double = 0.9
@@ -68,7 +69,28 @@ public struct DrawNormalizer: Sendable, Equatable {
         public var peakHistory: Int = 30
         public var pullStartFraction: Double = 0.3
         public var pullEndFraction: Double = 0.12
+        /// R6 F2: a pull needs at least this much lift in raw units, whatever the span.
+        public var absoluteMinLift: Double = 0
+        /// R6 F2: ...and at least this many times the resting jitter (smoothed |raw − baseline|).
+        public var noiseMultiple: Double = 0
+        /// R6 F2: hold the baseline still while a pull is in progress.
+        public var freezeBaselineInPull: Bool = false
         public init() {}
+
+        /// R6 F2: the heat-cycle detector (meter, graph, puff count, recap). The old defaults
+        /// need a 0.075 lift before the first pull and only adapt after three pulls, so a
+        /// weak sensor never registered. This starts at a 0.03 lift (above the resting jitter
+        /// gate), adapts after the first pull, and no longer absorbs slow pulls into the baseline.
+        /// Faceoff keeps the default config (its scoring is tuned to it).
+        public static var live: Config {
+            var c = Config()
+            c.defaultSpan = 0.10
+            c.minPeaksForSpan = 1
+            c.absoluteMinLift = 0.012
+            c.noiseMultiple = 5
+            c.freezeBaselineInPull = true
+            return c
+        }
     }
 
     public struct Output: Sendable, Equatable {
@@ -88,6 +110,8 @@ public struct DrawNormalizer: Sendable, Equatable {
     public private(set) var inPull = false
     private var currentPeak = 0.0
     private var lastTime: Double?
+    /// Smoothed resting jitter of the raw signal around the baseline (raw units).
+    public private(set) var noise: Double = 0
 
     public init(config: Config = Config(), peaks: [Double] = []) {
         self.config = config
@@ -100,6 +124,17 @@ public struct DrawNormalizer: Sendable, Equatable {
         return Swift.max(config.minSpan, FaceoffStats.percentile(peaks, config.peakPercentile) * config.peakMultiplier)
     }
 
+    /// Lift (raw units) a sample must exceed to start a pull: the span fraction, but never below
+    /// the absolute floor or a multiple of the resting jitter, so noise is not a pull.
+    public var startThreshold: Double {
+        Swift.max(config.pullStartFraction * span, config.absoluteMinLift, config.noiseMultiple * noise)
+    }
+    public var endThreshold: Double {
+        config.absoluteMinLift > 0 || config.noiseMultiple > 0
+            ? Swift.min(config.pullEndFraction * span, startThreshold * 0.6)
+            : config.pullEndFraction * span
+    }
+
     public mutating func update(raw: Double, time: Double) -> Output {
         let currentSpan = span
         guard raw.isFinite, time.isFinite else {
@@ -108,23 +143,31 @@ public struct DrawNormalizer: Sendable, Equatable {
         let dt = Swift.max(0, time - (lastTime ?? time))
         lastTime = time
 
+        // R6 F2: the baseline does not creep up while a pull is in progress, so a slow or long
+        // pull is no longer absorbed into the baseline.
         if let b = baseline, raw >= b {
-            baseline = Swift.min(raw, b + config.baselineDriftPerSecond * dt)
+            baseline = (inPull && config.freezeBaselineInPull) ? b : Swift.min(raw, b + config.baselineDriftPerSecond * dt)
         } else {
             baseline = raw
         }
         let lift = raw - (baseline ?? raw)
-
         var started = false
         var ended = false
-        if !inPull, lift > config.pullStartFraction * currentSpan {
+        // The start test uses the noise estimate from before this sample, so a pull cannot
+        // raise its own gate.
+        if !inPull, lift > startThreshold {
             inPull = true
             started = true
             currentPeak = lift
         }
+        if !inPull, config.noiseMultiple > 0 {
+            // Resting jitter only; one sample can add at most a start-fraction of the span.
+            let capped = Swift.min(abs(lift), config.pullStartFraction * currentSpan)
+            noise += (capped - noise) * 0.2   // ~5-sample smoothing
+        }
         if inPull {
             currentPeak = Swift.max(currentPeak, lift)
-            if !started, lift < config.pullEndFraction * currentSpan {
+            if !started, lift < endThreshold {
                 inPull = false
                 ended = true
                 peaks.append(currentPeak)
@@ -134,6 +177,19 @@ public struct DrawNormalizer: Sendable, Equatable {
         let level = Swift.min(Swift.max(lift / currentSpan, 0), 1)
         return Output(level: level, inPull: inPull, pullStarted: started, pullEnded: ended, span: currentSpan)
     }
+}
+
+// MARK: - One set of pull thresholds (R6 F2)
+
+/// Every surface that marks or counts a pull uses these, so the heat meter, the heat graph,
+/// Stats and the recap agree. Levels are the normalized 0–1 draw (`DrawNormalizer.Output.level`).
+public enum PullThresholds {
+    /// At or above this the draw counts as a pull (graph mark, "Drawing", puff count).
+    public static let markLevel: Double = 0.35
+    /// Back at or below this the puff counter re-arms.
+    public static let rearmLevel: Double = 0.15
+    /// Samples at or below this are not part of a pull (recap steadiness).
+    public static let floorLevel: Double = 0.1
 }
 
 // MARK: - Puff counter (MinceWare `Pr(.35,.15)`)
@@ -146,7 +202,7 @@ public struct PuffCounter: Sendable, Equatable, Codable {
     public private(set) var count = 0
     private var armed = true
 
-    public init(countAt: Double = 0.35, rearmAt: Double = 0.15) {
+    public init(countAt: Double = PullThresholds.markLevel, rearmAt: Double = PullThresholds.rearmLevel) {
         self.countAt = countAt
         self.rearmAt = rearmAt
     }

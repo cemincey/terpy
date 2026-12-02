@@ -70,6 +70,28 @@ public struct DashboardState: Sendable, Equatable {
     public var charging: Bool?
     /// Boosts the app sent during the current cycle.
     public private(set) var boostCount = 0
+    /// R6 F1: Terpy's own hold clock, anchored when the cycle reaches temperature. Heat-up is
+    /// never counted. The device's `elap`/`tott` are only the fallback (see `usesDeviceClock`).
+    public private(set) var hold = HoldClock()
+    /// Profile hold time in seconds, set by the app before `apply`. Used only when the device
+    /// reports no total (`totalS` already includes boosts).
+    public var holdDurationHintS: Double?
+    /// Session-clock time of the last applied sample.
+    public private(set) var lastSampleT: Double?
+    /// The app joined a cycle already at temperature (heat-up unseen), so only the device's
+    /// own clock is available.
+    public private(set) var joinedMidCycle = false
+
+    /// Hold length for the running cycle: the device total (it grows with boosts), else the
+    /// profile's time plus 10 s per boost sent by the app.
+    public var holdDurationS: Double? {
+        if let t = totalS, let c = HoldClock.clampDuration(t) { return c }
+        if let h = holdDurationHintS, let c = HoldClock.clampDuration(h + Double(boostCount) * 10) { return c }
+        return nil
+    }
+
+    /// True when remaining time comes from the device's `tott − elap`.
+    public var usesDeviceClock: Bool { !hold.isRunning }
 
     public init() {}
 
@@ -84,9 +106,19 @@ public struct DashboardState: Sendable, Equatable {
         }
     }
 
+    /// Seconds of hold left. Preheat shows the full hold (heat-up is not counted); Ready/Active
+    /// count down from the moment temperature was reached (R6 F1).
     public var timeRemainingS: Int {
-        guard phase == .active || phase == .ready, let total = totalS, total > 0 else { return 0 }
-        return max(0, Int((total - (elapsedS ?? 0)).rounded(.up)))
+        switch phase {
+        case .preheat:
+            return holdDurationS.map { Int($0.rounded(.up)) } ?? 0
+        case .active, .ready:
+            if let t = lastSampleT, let d = holdDurationS, let r = hold.remaining(at: t, total: d) { return r }
+            guard let total = totalS, total > 0 else { return 0 }
+            return max(0, Int((total - (elapsedS ?? 0)).rounded(.up)))
+        default:
+            return 0
+        }
     }
 
     /// 0…1: preheat fills the first quarter by temperature; active fills the rest by time.
@@ -96,8 +128,9 @@ public struct DashboardState: Sendable, Equatable {
         case .preheat:
             guard let t = tempC, let target = targetC, target > 30 else { return 0 }
             return min(max((t - 22) / (target - 22), 0), 1) * 0.25
-        case .ready: return 0.25
-        case .active:
+        case .ready, .active:
+            if let t = lastSampleT, let d = holdDurationS, let p = hold.progress(at: t, total: d) { return 0.25 + 0.75 * p }
+            if phase == .ready { return 0.25 }
             guard let total = totalS, total > 0 else { return 0.25 }
             return 0.25 + 0.75 * min(max((elapsedS ?? 0) / total, 0), 1)
         case .cooldown: return 1
@@ -106,7 +139,9 @@ public struct DashboardState: Sendable, Equatable {
 
     public mutating func apply(_ s: TelemetrySample, phase hp: HeatPhase, events: [HeatEvent]) {
         if let st = s.state { operatingState = st }
+        lastSampleT = s.time
         heatPhase = hp
+        applyHold(s, events: events)
         if let t = s.tempC { tempC = t }
         if let t = s.targetC { targetC = t }
         if s.elapsedS != nil { elapsedS = s.elapsedS }
@@ -116,9 +151,23 @@ public struct DashboardState: Sendable, Equatable {
         if events.contains(where: { if case .cycleStarted = $0 { return true } else { return false } }) { boostCount = 0 }
     }
 
+    /// Hold-clock bookkeeping. A cycle that starts already at temperature in the same batch was
+    /// joined mid-way: its heat-up was not seen, so the device's clock stays in charge.
+    private mutating func applyHold(_ s: TelemetrySample, events: [HeatEvent]) {
+        let started = events.contains { if case .cycleStarted = $0 { return true } else { return false } }
+        if started { hold.reset(); joinedMidCycle = false }
+        for case .reachedTemperature(let at, _) in events {
+            if started { joinedMidCycle = true; continue }
+            hold.start(at: at)
+        }
+        if phase == .idle { hold.reset(); joinedMidCycle = false }
+    }
+
     public mutating func noteBoostSent() { boostCount += 1 }
 
     public mutating func markDisconnected() {
+        hold.reset()
+        joinedMidCycle = false
         heatPhase = .disconnected
         operatingState = nil
     }

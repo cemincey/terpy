@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import TerpyKit
 
 @main
 struct TerpyApp: App {
@@ -63,6 +64,12 @@ struct RootView: View {
         .transition(theme.revealTransition)      // …and crossfade it in (a dither-dissolve for the plate theme)
         .animation(theme.motion.crossfade, value: model.themeID)
         .animation(theme.motion.crossfade, value: model.hasOnboarded)
+        .onOpenURL { url in
+            // terpy://ramp?d=… → import preview on the Ramp tab (never saves, arms or heats).
+            guard url.scheme?.lowercased() == RampShare.scheme, url.host?.lowercased() == RampShare.host else { return }
+            model.pendingRampImport = String(url.absoluteString.prefix(RampShare.maxTextChars + 1))
+            if model.hasOnboarded { model.selectedTab = .ramp }
+        }
         .overlay { PreheatConfirmOverlay() }     // M9: "Preheat in Terpy" confirmation (§12.1)
         .environment(\.theme, theme)
         .overlay {
