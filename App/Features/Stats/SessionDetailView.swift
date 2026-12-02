@@ -9,6 +9,7 @@ struct SessionDetailView: View {
     @Environment(AppModel.self) private var model
     var record: SessionHistoryRecord
     var cycle: RecordedCycle?
+    @State private var analysis: CycleAnalysis?
 
     var body: some View {
         let unit = model.units
@@ -32,6 +33,28 @@ struct SessionDetailView: View {
                 if let c = cycle { SettingsValueRow("Ended", CycleHistoryMapping.endText(c.endReason)) }
             }
 
+            if let a = analysis {
+                TSectionLabel(text: "Heat analysis")
+                TCard {
+                    SettingsValueRow("Heat-up to Ready", a.heatUpS.map { CycleRecap.clock($0) } ?? "Never reached")
+                    SettingsValueRow("Time at temperature", CycleRecap.clock(a.timeAtTempS))
+                    SettingsValueRow("Pulls from temperature dips", "\(a.pullCount)")
+                    SettingsNote("Counted from dips in chamber temperature, so it can differ from the draw sensor's \(record.drawCount).")
+                    SettingsValueRow("Chamber health (estimate)", a.health.shortText)
+                    SettingsNote(a.health.reason + " " + ChamberHealth.estimateNote)
+                }
+                .accessibilityIdentifier("session.analysis")
+            }
+
+            TSectionLabel(text: "Share")
+            TCard {
+                SessionShareButton(content: SessionShareContent.make(record: record, analysis: analysis,
+                                                                    steadinessPct: cycle.flatMap { CycleRecap.make(from: $0).steadinessPct },
+                                                                    unit: unit),
+                                   curve: record.telemetry)
+                SettingsNote("Shares temperature, time at temperature, steadiness and the date as a picture. Nothing else.")
+            }
+
             TSectionLabel(text: "Score")
             TCard {
                 SettingsValueRow("Counted", record.isCare ? "No (care cycle)" : record.counted ? "Yes" : "No")
@@ -39,6 +62,14 @@ struct SessionDetailView: View {
                 SettingsValueRow("Rip Score", record.ripScore.map { "\(Int($0.rounded()))" } ?? "—")
                 SettingsNote("Rip Scores are recorded for 1v1 rounds; the per-component breakdown shows on the 1v1 results screen.")
                 SettingsValueRow("Quality gate", "≥ 20 s and ≥ \(M8Format.temp(450, unit))")
+            }
+        }
+        .task {
+            if let cycle {
+                analysis = CycleAnalysisLookup.analysis(for: cycle, model: model)
+            } else {
+                let pts = record.telemetry.map { CyclePoint(t: $0.t, tempC: Temperature.fToC($0.tempF), draw: $0.draw) }
+                analysis = CycleAnalyzer.analyze(points: pts, targetF: record.targetTempF, durationS: record.durationS)
             }
         }
     }

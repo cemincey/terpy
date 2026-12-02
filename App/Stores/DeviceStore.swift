@@ -130,6 +130,14 @@ final class DeviceStore {
     }
 
     var hasAccessKey: Bool { key != nil }
+    /// Bluetooth radio state for the connection check. Read-only; nil until CoreBluetooth has reported.
+    var bluetoothIsOn: Bool? {
+        switch connections.bluetooth {
+        case .poweredOn: true
+        case .notStarted, .unknown: nil
+        default: false
+        }
+    }
 
     // MARK: Derived UI values
 

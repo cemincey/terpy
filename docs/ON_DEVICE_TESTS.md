@@ -436,6 +436,21 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 204. **Art, fonts and icon.** About → Font licenses lists five families; Art provenance opens the public-domain plate and sigil. Settings → App icon includes Alchemy; selecting it changes only the icon (iOS may ask). No missing fonts/assets or stretched dither.
 205. **Free accessories / regression.** Collection includes Ruled Instrument, Dither Dissolve and Alchemy icon as free starters, also after upgrading an existing archive. Other equipped items are kept; Alchemy retains its duotone treatment. Switch back to a legacy theme and check its previous appearance and controls.
 
+## Phase 18 - R6 group C: cycle analysis, connection check, share card (steps 220-229)
+
+These read recorded data and existing app state only. None of them starts heat or sends anything to the device.
+
+- [ ] Step 220: Run 3 or more cycles at about the same temperature from a similar start. Open the 4th cycle in Stats > session. "Heat analysis" shows heat-up to Ready, time at temperature, pulls from temperature dips, and a chamber-health grade A-D labelled "(estimate)" with a plain reason.
+- [ ] Step 221: Open the 1st or 2nd cycle at a new temperature. Chamber health reads "Not enough data" and says how many more cycles it needs. No letter is shown.
+- [ ] Step 222: In a cycle with a few pulls, compare "Pulls from temperature dips" with the draw sensor's Draws count. Write both numbers down; they may differ.
+- [ ] Step 223: After a completed cycle, the recap card shows "Heat-up m:ss" (and "Chamber health X (estimate)" once enough earlier cycles exist). Nothing else new.
+- [ ] Step 224: Settings > Diagnostics > Check connection, connected and idle: every stage passes; the draw reading may show Unknown until a pull or Sensor check. Screenshot.
+- [ ] Step 225: Turn Bluetooth off in Control Center with Diagnostics open. Bluetooth shows Failed with its remediation line and the later stages show Unknown. Turn it back on; stages recover.
+- [ ] Step 226: Move the device out of range or let it sleep. The list shows Device found or Connected as Failed with advice, and no new connection traffic is started by opening the list.
+- [ ] Step 227: Export log. The text file has "## Connection check" and "## Latest cycle analysis" sections, with the grade labelled as an estimate, and no key or auth bytes.
+- [ ] Step 228: Session detail > Share as image. The share sheet offers a tall picture (check it is 1080x1920 when saved to Photos) showing temperature, time at temp, steadiness (if known) and the date only. No pull count, no app or brand name.
+- [ ] Step 229: Repeat step 228 in each of the six themes, and in Demo mode. The card uses that theme's colours and type and is readable.
+
 ## Wrap-up (optional, destructive, do last)
 
 103. **Reset app data.** Data & privacy → Reset → type RESET.
@@ -480,4 +495,5 @@ Use Demo mode. Alchemy is not selectable in this milestone.
 | 180–189 v2 R2 Ramp page, Settings gear | | |
 | 190–194 v2 R3 theme-engine regression | | |
 | 195–205 v2 R4 Alchemy | | |
+| 220–229 R6 C analysis, connection check, share card | | |
 | Failed step numbers | | |
