@@ -12,7 +12,9 @@ struct TerpyApp: App {
         if model.screenshotMode { UIView.setAnimationsEnabled(false) }
         BackgroundServices.install(model)   // M9: widgets, Live Activities, background log, intents
         M8Services.install(model)   // M8: clock sync, battery/care notices, reminders, auto-backup
-        _ = model.device.lighting   // M6: start the lighting store so per-phase lighting follows heat on any tab
+        let lighting = model.device.lighting   // M6: start the lighting store so per-phase lighting follows heat on any tab
+        // R7: a library profile's lightingPresetId loads when its slot becomes active.
+        lighting.profilePresetID = { slot in ProfilesHub.store(for: model).boundProfile(slot: slot)?.lightingPresetId }
         _model = State(initialValue: model)
     }
 

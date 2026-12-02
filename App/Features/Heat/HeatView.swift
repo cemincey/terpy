@@ -49,6 +49,18 @@ struct HeatView: View {
                         Text(timingLine)
                             .font(theme.type.caption)
                             .foregroundStyle(p.textSecondary)
+                        if dev.linkLostWhileHeating {
+                            Label("Link lost, device may still be heating", systemImage: "antenna.radiowaves.left.and.right.slash")
+                                .font(theme.type.caption)
+                                .foregroundStyle(p.warning)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let d = dev.deviceRemainingDifference {
+                            Text("Device says \(d)s left. \(TimingDisagreement.explanation)")
+                                .font(theme.type.caption)
+                                .foregroundStyle(p.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     if !ax { Spacer(minLength: 0) }
                 }

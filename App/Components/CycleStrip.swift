@@ -37,7 +37,7 @@ struct CycleStrip: View {
                 .accessibilityLabel("Heat cycle")
                 .accessibilityValue(Self.spoken(dev, celsius: model.units == .celsius, available: model.deviceAvailable))
                 Spacer(minLength: 0)
-                TButton("Stop", systemImage: "stop.fill", kind: cooling && theme.plate == nil ? .secondary : .destructive) { dev.stopHeat() }
+                TButton("Stop", systemImage: "stop.fill", kind: cooling && theme.plate == nil ? .secondary : .destructive) { dev.stopHeat(source: .strip) }
                     .accessibilityLabel("Stop heat")
                     .accessibilityIdentifier("strip.stop")
             }

@@ -112,6 +112,13 @@ final class DeviceStore {
     private var lastVitals = Date.distantPast
     private var lastRSSI = Date.distantPast
     private var consecutiveTimeouts = 0
+    /// R7: whether the session was told reads are timing out (lengthens the stale-temperature limit).
+    private var linkTroubleSent = false
+    /// R7: the last time a cycle started (poll loop, or a Terpy Start). A queued Stop older than this is dropped.
+    private var lastCycleStartAt: Date?
+    private var linkLostTask: Task<Void, Never>?
+    /// R7: read-only per-second clock capture of the running (or last) cycle, for Diagnostics.
+    private(set) var timingCapture = CycleTimingCapture()
 
     /// Arm a `/p/app/stat/id` WATCH while backgrounded so state changes wake Terpy (§4) and the
     /// recorder / Ready–Done notifications keep working. [UNCONFIRMED on the Proxy — see M4 handoff.]
@@ -126,6 +133,7 @@ final class DeviceStore {
         let sessions = SessionStore()
         self.sessions = sessions
         self.heat = HeatStore(sessions: sessions)
+        heat.logLine = { [weak self] line in self?.log.connectionEvent(line) }
         if let key { log.registerSecret(key) }
         connections.onUnsolicitedConnect = { [weak self] id in self?.deviceCameBack(id) }
         connections.onDisconnect = { [weak self] id, reason in self?.linkDropped(id, reason: reason) }
@@ -185,6 +193,10 @@ final class DeviceStore {
     }
 
     var timeRemaining: Int { frozen?.remaining ?? dashboard.timeRemainingS }
+    /// R7: the link dropped mid-cycle; the device may still be heating and Terpy's hold clock keeps counting.
+    var linkLostWhileHeating: Bool { frozen == nil && dashboard.linkLost }
+    /// R7: the device's own `tott - elap`, only when it differs from Terpy's countdown by more than 5 s.
+    var deviceRemainingDifference: Int? { frozen == nil && dashboard.timingDisagrees ? dashboard.deviceRemainingS : nil }
     var boostCount: Int { frozen?.boosts ?? dashboard.boostCount }
 
     var battery: Double { frozen != nil ? 0.78 : min(max((dashboard.batteryPct ?? 0) / 100, 0), 1) }
@@ -319,6 +331,8 @@ final class DeviceStore {
         }
         log.connectionEvent("Bluetooth went away: link down")
         reconnectTask?.cancel()
+        dashboard.markLinkLost(at: clock.now)
+        if dashboard.linkLost { startLinkLostTicker() }
         tearDownSession()
         link = .failed(connections.bluetooth.problem ?? "Bluetooth is unavailable. Terpy reconnects when it's back.")
     }
@@ -432,9 +446,12 @@ final class DeviceStore {
             if vitals { lastVitals = Date() }
             let hp = await session.machine.phase
             dashboard.holdDurationHintS = Double(activeProfile.seconds)
+            let wasLinkLost = dashboard.linkLost
             dashboard.apply(sample, phase: hp, events: events)
+            noteTimingSample(sample, events: events, resumedAfterLinkLoss: wasLinkLost)
             if events.contains(where: { if case .cycleStarted = $0 { return true } else { return false } }) {
                 drawMonitor.reset()
+                lastCycleStartAt = Date()
             }
             if let raw = sample.draw {
                 latestDrawRaw = raw; latestDrawAt = Date()
@@ -452,9 +469,11 @@ final class DeviceStore {
                 await refreshProfiles(session)
             }
             consecutiveTimeouts = 0
+            if linkTroubleSent { linkTroubleSent = false; await session.setLinkTrouble(false) }
         } catch {
             if !(await session.isConnected) { await handleFailure(error, session: session, gen: gen); return false }
             consecutiveTimeouts += 1
+            if !linkTroubleSent { linkTroubleSent = true; await session.setLinkTrouble(true) }
             if consecutiveTimeouts >= 5 {
                 await handleFailure(TerpyError.timeout("device stopped answering"), session: session, gen: gen)
                 return false
@@ -466,6 +485,19 @@ final class DeviceStore {
         }
         tickIndex += 1
         return true
+    }
+
+    /// R7: feed the per-second timing capture from a tick that was already read. Read-only.
+    private func noteTimingSample(_ sample: TelemetrySample, events: [HeatEvent], resumedAfterLinkLoss: Bool) {
+        if events.contains(where: { if case .cycleStarted = $0 { return true } else { return false } }), !resumedAfterLinkLoss {
+            timingCapture.begin(at: sample.time)
+        }
+        let state = sample.state.map { String(describing: $0) } ?? ""
+        timingCapture.record(at: sample.time, state: state, elapsedS: sample.elapsedS, totalS: sample.totalS,
+                             holdRemainingS: dashboard.hold.isRunning ? dashboard.timeRemainingS : nil, tempC: sample.tempC)
+        if events.contains(where: { if case .cycleEnded = $0 { return true } else { return false } }) {
+            timingCapture.stop()
+        }
     }
 
     /// Drain WATCH pushes (an undrained AsyncStream would buffer forever). In the background each
@@ -510,6 +542,19 @@ final class DeviceStore {
         }
     }
 
+    /// R7: while the link is down mid-cycle, advance the display clock once a second until a
+    /// reconnect adopts it or it expires. Display only; sends nothing.
+    private func startLinkLostTicker() {
+        linkLostTask?.cancel()
+        linkLostTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled, self.dashboard.linkLost else { return }
+                if !self.dashboard.advance(to: self.clock.now) { return }
+            }
+        }
+    }
+
     private func handleFailure(_ error: Error, session: DeviceSession, gen: Int) async {
         let terpy = error as? TerpyError
         // N1 S2: a stale session (a newer connect already started) must not touch the peripheral.
@@ -520,7 +565,13 @@ final class DeviceStore {
         heat.linkEnded()
         watchTask?.cancel()
         stateWatchHandle = nil
-        dashboard.markDisconnected()
+        // R7: mid-cycle the device may still be heating; keep the phase and hold clock, say so.
+        dashboard.markLinkLost(at: clock.now)
+        if dashboard.linkLost {
+            log.connectionEvent("link lost during a cycle: the device may still be heating (hold clock keeps running)")
+            startLinkLostTicker()
+        }
+        linkTroubleSent = false
         self.session = nil
         let message = terpy?.userMessage ?? error.localizedDescription
         log.connectionEvent("failed: \(message)")
@@ -635,7 +686,8 @@ final class DeviceStore {
             teardownTask = Task { await previous?.value; await s.disconnect() }
         }
         session = nil
-        dashboard = DashboardState()
+        // R7: a reconnect attempt must not wipe the lost-link display of a cycle that may still be heating.
+        if !dashboard.linkLost { dashboard = DashboardState() }
     }
 
     private func tearDown() {
@@ -644,6 +696,9 @@ final class DeviceStore {
         pendingTempWrite?.cancel()
         queuedStopAt = nil
         tearDownSession()
+        linkLostTask?.cancel()
+        dashboard = DashboardState()
+        timingCapture = CycleTimingCapture()
         heat.sourceChanged()   // a parked cycle record belongs to the old source: close it
         if case .device(let id) = source { connections.cancelLink(id) }
         simTask?.cancel()
@@ -666,6 +721,8 @@ final class DeviceStore {
     func startHeat() {
         actionError = nil
         guard frozen == nil, let session, link.isConnected else { return }
+        queuedStopAt = nil          // R7: a new Start supersedes any Stop still queued from before
+        lastCycleStartAt = Date()
         heat.willStart(at: session.now)
         let select = pendingSelect
         startToken += 1
@@ -690,7 +747,7 @@ final class DeviceStore {
 
     /// Always reachable while a cycle runs, including cycles started from the device button.
     /// The session sends the 3× burst behind a 2.5 s guard; repeated taps during a burst are ignored.
-    func stopHeat() {
+    func stopHeat(source stopSource: StopSource = .other) {
         actionError = nil
         startToken += 1   // cancels a Start still waiting for a slot select
         guard frozen == nil, !stopInFlight else { return }
@@ -706,7 +763,7 @@ final class DeviceStore {
         // device never got is sent again; a second Stop to a stopped device does nothing).
         if !link.isConnected, case .device = source { queuedStopAt = Date() }
         stopInFlight = true
-        heat.willStop(at: session.now)
+        heat.willStop(at: session.now, source: stopSource)
         Task {
             defer { stopInFlight = false }
             do {
@@ -722,13 +779,20 @@ final class DeviceStore {
     private func sendQueuedStop(_ session: DeviceSession) async {
         guard let at = queuedStopAt else { return }
         queuedStopAt = nil
-        guard Date().timeIntervalSince(at) <= Self.queuedStopWindowS else { return }
-        guard let state = try? await session.readState(), state.isHeating else {
-            log.connectionEvent("queued stop not needed: device isn't heating")
+        // R7: drop the replay when the device isn't heating, the tap is stale, or a cycle began after the tap.
+        let state = try? await session.readState()
+        var elap: Double?
+        if state?.isHeating ?? false { elap = try? await session.readTimeS(Paths.elapsed) }
+        let decision = QueuedStopPolicy.decide(
+            sinceTapS: Date().timeIntervalSince(at), deviceIsHeating: state?.isHeating ?? false,
+            cycleStartedAfterTap: (lastCycleStartAt ?? .distantPast) > at, deviceElapsedS: elap,
+            windowS: Self.queuedStopWindowS)
+        guard decision == .send else {
+            log.connectionEvent("queued stop dropped: \(decision)")
             return
         }
         log.connectionEvent("sending the queued stop")
-        heat.willStop(at: session.now)
+        heat.willStop(at: session.now, source: .queued)
         let outcome = (try? await session.stopHeatCycle()) ?? .failedPressDeviceButton
         if case .failedPressDeviceButton = outcome { heat.stopFailed() }
     }
@@ -846,10 +910,13 @@ final class DeviceStore {
         if let session {
             let d = await session.diagnostics
             let mtu = await session.limits
-            h.append("Session: sent \(d.sent) · timeouts \(d.timeouts) · retries \(d.retries) · late \(d.lateReplies) · corrupt \(d.corruptFrames) · emergency stops \(d.emergencyStops)")
+            h.append("Session: sent \(d.sent) · timeouts \(d.timeouts) · retries \(d.retries) · late \(d.lateReplies) · corrupt \(d.corruptFrames) · emergency stops \(d.emergencyStops) · stale confirms \(d.staleConfirms) (cleared \(d.staleConfirmsCleared))")
             if let mtu { h.append("Device limits: payload \(mtu.maxPayload) · open files \(mtu.maxOpenFiles) · in flight \(mtu.maxInFlight)") }
         }
         if let s = dashboard.operatingState { h.append("Operating state raw: \(s.raw)") }
+        if let r = heat.lastFinished {
+            h.append("Last cycle: \(r.endReason.rawValue) · stopped by \(r.stopSource?.label ?? "nobody from Terpy") · \(Int(r.durationS)) s")
+        }
         return h
     }
 

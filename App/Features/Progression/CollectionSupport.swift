@@ -47,7 +47,7 @@ enum CollectionInfo {
         case .accentColor: "Replaces the theme's highlight color. Text on it is lightened or darkened to stay readable."
         case .dialSkin: "Changes how the heat dial's arc is drawn. The numbers and layout stay the same."
         case .winEffect: "Replaces the theme's celebration after a win."
-        case .lightingLook: "Appears in the Lights tab under Unlocked. It loads into the Lighting Studio and only shows on the device when it is idle."
+        case .lightingLook: "Appears in the Lights tab under Looks, Unlocked. Using it loads it into Lights and sends it to the lantern when your device is connected and not heating."
         case .appIcon: "Changes the home screen icon. iOS shows an alert each time."
         case .title: "The line under your name in the 1v1 lobby."
         }
@@ -112,7 +112,7 @@ enum CollectionActions {
     /// studio only sends it to the device when connected and not heating.
     static func lookResultText(model: AppModel) -> String {
         if model.deviceAvailable && !model.device.phase.isRunning {
-            return "Loaded in Lights and applied to your device."
+            return "Loaded in Lights and sent to your lantern. Lights shows whether the device confirmed it."
         }
         let why = model.deviceAvailable ? "a cycle is running" : "your device isn't connected"
         return "Loaded in the Lights studio only: \(why), so it isn't on the device."

@@ -514,6 +514,9 @@ These read recorded data and existing app state only. None of them starts heat o
 | 210–219 v2 R6-B Ramp share | | |
 
 | 220–229 R6 C analysis, connection check, share card | | |
+| 250–269 R7 Lights: lantern hero, colour ladder, ledger, self-test | | |
+
+| 240–249 R7 early-stop fixes + timing capture | | |
 | Failed step numbers | | |
 
 ## v2 R6-B: Ramp sharing (link, QR, file)
@@ -530,3 +533,44 @@ Compile-checked only (`swiftc -parse`); the codec is unit-tested. Nothing here m
 217. Edit one character of a link and paste it. It shows "damaged or incomplete" and offers no Save.
 218. Import a link made with a hotter ceiling than your warn limit (or lower your max temp in Settings first). Preview shows the clamp note and the curve at the clamped values.
 219. With the heater on or the device disconnected, repeat 213–214. Import never changes heat state; the QR can be scanned with the system Camera, which opens the preview in Terpy (in-app scanning is deferred).
+
+## v2 R7 Lights: the lantern works and says what it did (steps 250–269)
+
+Compile-checked (`swiftc -parse`) and the kit logic is unit-tested against the mock; **nothing here has run on a device yet.** Use a real Proxy (not Demo) except where it says Demo. Never start a heat cycle for these steps unless a step says so. Export the diagnostics log (Settings → Advanced → Diagnostics → Export log) after step 269 and send it back: its "Lighting: last writes" section is the evidence for every answer below.
+
+250. Lights tab with the device connected. The top of the screen is one large colour display, a big Lantern on/off button, a Brightness slider and a small Stealth switch. Everything else is collapsed: Looks, Motion, Auto-off and sunset fade, Per-phase lighting, Presets and profile colour, Last writes. Check on all six themes.
+251. With the lantern off, tap Lantern off (the big button). It turns on. The display says one of: "Colour on the device" (solid ring), "Sent, not confirmed" (dashed ring, question mark) or "Colour unknown". **Write down which.** Open Last writes and note the `cmd`, `time` and `colr` lines (path, bytes, result).
+252. Drag the hue ring. After you stop, the lantern changes colour on the device within about a second (one write, not a flood). Does the lantern really show the colour? Does the display say confirmed or sent-not-confirmed?
+253. Last writes → the newest `colr` line shows `format cbor`, read-back `matched` / `differs…` / `unreadable`. Note which. If the lantern did not change colour: tap Try another format (or Retry) in the top card and repeat 252. Note which format finally worked; the line "This device took colour as…" shows it.
+254. Type a hex colour (for example `00ff9c`) in the hex field. The lantern changes. Type `zzz` and press Done: "Use six hex digits" appears and nothing is written.
+255. Tap two quick colours and a favourite (star next to the hex field). They appear in "Favourites and recent" (max 12, favourites first). Close and reopen Terpy: the shelf is still there.
+256. Press the lantern button on the device itself to turn the lantern off, then switch back to Terpy. The big button reads Off without you touching anything (state is re-read on foreground and when the screen opens). Pick a colour: the lantern turns on again by itself.
+257. With the lantern already on, pick another colour. Only `colr` is written (no new `cmd` or `time` line): the auto-off timer does not restart.
+258. Brightness slider: drag, release. One `lbrt` write. Change brightness with the device's own controls (if it has any), then move the slider again: the other bytes of the `lbrt` array are kept (compare the read and write lines).
+259. Stealth switch on: the lantern turns off, stealth reads on. Stealth off. Pick a colour while stealth is on: Terpy turns stealth off first and says so under the controls.
+260. Last writes: any `cmd`/`stlm` line whose read-back differs is a warning (triangle), not an error, and the lantern still worked. Note whether any appear.
+261. Auto-off: set 15 minutes, turn the lantern off and on. Last writes shows a `time` write. Note its bytes: float32 (900 s = `00 00 61 44`) or a whole number ×200 (900 s = `20 bf 02 00`). **This tells us the real timer encoding.** If a `time` write shows `errno 22`, Terpy retried in the other encoding; note both lines. After 15 minutes the lantern should turn itself off.
+262. Test lantern (Last writes). It shows red, green, blue, white in turn (about 1.5 s each), then restores the previous colour and on/off state. Each step reports what the device answered. Write down, per colour, whether you saw the right colour and what the line said.
+263. Looks: tap Aurora and Sunset. The lantern shows the gradient (Proxy). Note whether it is a real gradient or one colour; if one colour the card says "first colour only".
+264. Motion: Mood → Disco, then Lava; move Tempo. The lantern animates on the device and keeps going with Terpy closed. React to inhale: note whether it does anything.
+265. Per-phase lighting: turn on for the active profile, set Heat = red, Ready = green, Active = blue, Idle = leave alone, with the lantern ON in your own colour first. **Owner starts a cycle on the device (not from Terpy).** The lantern changes at each phase; **after the cycle ends it goes back to your colour** (not left on the last phase colour). Repeat with the lantern OFF beforehand: it ends off.
+266. Open a library profile that uses "Terp glow" or "Ember breathe" (Profile editor shows "Lighting: Terp glow. Loads into Lights when you switch to this profile…"). Switch the device to that profile slot. Lights shows the preset in the picker; the lantern changes only if it was already on. Nothing starts heating.
+267. Collection → an unlocked lighting look → Use. The message says it was "sent to your lantern" and Lights shows the confirmed / not confirmed state.
+268. Disconnect (turn the device off or leave range). The Lights top shows Not connected with Retry and Try Demo mode; the colour display shows no device colour and the controls are disabled. Turn Demo on: a "Demo mode" line shows; picking colours confirms in the display.
+269. Diagnostics export contains "Lighting: last writes" with path, bytes, result, errno, read-back and format for each step above, plus the remembered colour format. Send the file back.
+
+
+## R7-A: early-stop fixes and timing capture (steps 240–249)
+
+Compile-checked only (`swiftc -parse`); the logic is unit-tested in TerpyKit. Nothing here starts, extends or restarts heat, and nothing new is written to the device. Capture steps need the real Proxy; the rest also work in Demo.
+
+240. Settings > Advanced > Diagnostics > Cycle timing capture. Before any cycle it reads "Nothing captured yet" and Copy CSV is disabled.
+241. Start a cycle from Terpy with a 30 s slot (hold to start, as usual). During it watch the capture card: rows appear about once a second with state, `elap`, device "left" and Terpy "hold". Write down the state and `elap` while the dial says Preheat, and `elap` at the first Ready/Active row. This is the Q21 answer: `elap` above 0 during Preheat means the device clock counts from the button press.
+242. When the cycle ends, Copy CSV and paste it into Notes. Header is `t_s,state,device_elap_s,device_tott_s,device_remaining_s,hold_remaining_s,temp_f`. Also Export log: the same CSV is under "Cycle timing capture (CSV)". Send both back.
+243. Repeat 241-242 with a 60 s slot. Compare the time from button press to the device fading in both runs against `tott` (see PROTOCOL_NOTES Q21).
+244. On the Heat tab, while a cycle runs and the device's `tott - elap` differs from Terpy's countdown by more than 5 s, a line "Device says Ns left. The device counts its own clock, which may include heat-up. Terpy counts from Ready." shows under the timing line. It does not show when they agree. Note whether the device actually faded at its number or Terpy's.
+245. Link loss: start a cycle, then move the phone out of range (or turn the Proxy's Bluetooth off by walking away) for 10-20 s while it heats. The Heat tab keeps the phase and counts down, with "Link lost, device may still be heating". Terpy does not stop the heater. Stop stays tappable and queues until the link returns.
+246. Come back in range inside about 90 s with the cycle still running. The warning disappears, the countdown carries on from where Terpy's own clock was (no jump back to the device's number unless it differs by more than 5 s), and the cycle in History is one record, not two.
+247. Queued stop dropped: with the link down, tap Stop (it says "Stop is queued"). Before the link returns, press the device button to end the cycle and start a new one with the device button. On reconnect, the new cycle keeps heating. Diagnostics > connection events shows "queued stop dropped: dropNewCycle" (or "dropNotHeating" if the device was idle). A queued Stop with the same cycle still running is still sent ("sending the queued stop").
+248. Stop sources: end one cycle each from the Heat card Stop, the cycle strip Stop and the lock-screen/Live Activity Stop. Diagnostics header shows "Last cycle: stoppedFromTerpy · stopped by Heat card / Cycle strip / Live Activity / widget" and the connection events have a "cycle ended: ... stopped by ..." line each. A device-button end shows "none from Terpy".
+249. Stale-temperature confirm: normally invisible. After any heat session, open Diagnostics: the Session line shows "stale confirms N (cleared M)". N above 0 with M equal to N means a slow temperature read that the old code would have treated as an emergency stop. A "Heater stopped" notice with stale confirms N > M means the confirm read also failed and the stop was real. Send back the log lines "stale temperature confirm: ...".

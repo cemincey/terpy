@@ -199,4 +199,20 @@ public struct LightingPreset: Hashable, Codable, Sendable, Identifiable {
 
     /// The 10 built-in looks as presets.
     public static var builtIns: [LightingPreset] { LightingLook.builtIns.map(fromLook) }
+
+    /// Presets the built-in profile presets name (`Profile.lightingPresetId`).
+    public static let profilePresets: [LightingPreset] = [
+        LightingPreset(id: "terp-glow", name: "Terp glow",
+                       phases: .uniform(.solid(colors: LightingLook.jade.colors, inhaleReactive: false))),
+        LightingPreset(id: "ember-breathe", name: "Ember breathe",
+                       phases: .uniform(.mood(MoodSettings(mood: .fade, colors: LightingLook.ember.colors, tempo: 0.35)))),
+    ]
+
+    /// Finds the preset a profile's `lightingPresetId` names: the profile presets, the 10 looks
+    /// (`look-<id>` or the bare look id), then the owner's saved presets. nil = no such preset.
+    public static func resolve(id: String, saved: [LightingPreset]) -> LightingPreset? {
+        let all = profilePresets + builtIns + saved
+        if let p = all.first(where: { $0.id == id }) { return p }
+        return builtIns.first { $0.id == "look-\(id)" }
+    }
 }

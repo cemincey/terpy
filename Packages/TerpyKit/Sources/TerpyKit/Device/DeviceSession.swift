@@ -66,6 +66,9 @@ public actor DeviceSession {
         public var corruptFrames = 0
         public var maxInFlight = 0
         public var emergencyStops = 0
+        /// Stale-temperature alarms that got the one confirm read (R7), and how many it cleared.
+        public var staleConfirms = 0
+        public var staleConfirmsCleared = 0
     }
 
     private struct Pending {
@@ -240,8 +243,10 @@ public actor DeviceSession {
 
     /// Send one command and await its reply data. Idempotent reads retry on timeout (â‰¤ `readRetries`).
     /// Unguarded: only the session's own typed, already-validated APIs call this.
-    func dispatch(_ op: Opcode, _ payload: [UInt8] = [], priority: Priority = .normal, context: String) async throws -> [UInt8] {
-        let attempts = op.isIdempotent ? 1 + max(0, config.readRetries) : 1
+    func dispatch(_ op: Opcode, _ payload: [UInt8] = [], priority: Priority = .normal, context: String,
+                  attempts maxAttempts: Int? = nil) async throws -> [UInt8] {
+        let full = op.isIdempotent ? 1 + max(0, config.readRetries) : 1
+        let attempts = maxAttempts.map { max(1, min($0, full)) } ?? full
         var lastError: Error = TerpyError.timeout(context)
         for attempt in 0..<attempts {
             if attempt > 0 { diagnostics.retries += 1 }
@@ -372,8 +377,10 @@ public actor DeviceSession {
 
     // MARK: - Path I/O
 
-    public func readShort(_ path: String, maxLength: UInt16 = 64, priority: Priority = .normal) async throws -> [UInt8] {
-        try await dispatch(.readShort, Payload.readShort(path: path, maxLength: maxLength), priority: priority, context: "read \(path)")
+    public func readShort(_ path: String, maxLength: UInt16 = 64, priority: Priority = .normal,
+                          attempts: Int? = nil) async throws -> [UInt8] {
+        try await dispatch(.readShort, Payload.readShort(path: path, maxLength: maxLength), priority: priority,
+                           context: "read \(path)", attempts: attempts)
     }
 
     /// Guarded write. Hard-blocked paths, raw mode writes and out-of-limit temps/times throw
@@ -432,19 +439,19 @@ public actor DeviceSession {
     }
 
     /// Chamber temperature Â°C (falls back to `/p/htr/temp` if the app path is missing).
-    public func readChamberTempC() async throws -> Double? {
+    public func readChamberTempC(priority: Priority = .normal, attempts: Int? = nil) async throws -> Double? {
         var b: [UInt8]
-        do { b = try await readShort(Paths.temp, maxLength: 4) }
+        do { b = try await readShort(Paths.temp, maxLength: 4, priority: priority, attempts: attempts) }
         catch TerpyError.protocolError(let code, _) where code == DeviceStatus.pathNotFound.code {
-            b = try await readShort(Paths.tempFallback, maxLength: 4)
+            b = try await readShort(Paths.tempFallback, maxLength: 4, priority: priority, attempts: attempts)
         }
         guard let d = ValueCodec.chamberTemp(b) else { return nil }
         formats.numberFormats[Paths.temp] = d.format
         return d.value
     }
 
-    public func readTargetC() async throws -> Double? {
-        let b = try await readShort(Paths.target, maxLength: 4)
+    public func readTargetC(priority: Priority = .normal, attempts: Int? = nil) async throws -> Double? {
+        let b = try await readShort(Paths.target, maxLength: 4, priority: priority, attempts: attempts)
         return (ValueCodec.profileTemp(b) ?? ValueCodec.chamberTemp(b))?.value
     }
 
@@ -534,7 +541,13 @@ public actor DeviceSession {
 
     /// Feed a sample (from polling or watch pushes) to the state machine.
     public func ingest(_ s: TelemetrySample) async throws -> [HeatEvent] {
-        let events = machine.ingest(s)
+        var events = machine.ingest(s)
+        // R7: a stale-temperature alarm gets ONE high-priority read-only confirm before any Stop.
+        let isStale: (HeatEvent) -> Bool = { if case .emergencyStop(.staleTemperature) = $0 { true } else { false } }
+        if events.contains(where: isStale) {
+            events.removeAll(where: isStale)
+            events += await confirmStaleTemperature(sinceLastGoodS: machine.lastTempAt.map { s.time - $0 })
+        }
         for case .emergencyStop(let reason) in events {
             diagnostics.emergencyStops += 1
             log.log(.error, "emergency stop: \(reason)")
@@ -542,6 +555,30 @@ public actor DeviceSession {
         }
         return events
     }
+
+    /// One read-only confirm of temperature (then state, then target) at high priority, one attempt
+    /// each, fed back through the state machine. Over-temperature and target-above-limit still stop;
+    /// a second stale result stops as before. Never writes anything itself (R7, early-stop cause 2).
+    private func confirmStaleTemperature(sinceLastGoodS: Double?) async -> [HeatEvent] {
+        diagnostics.staleConfirms += 1
+        machine.resetEmergencyThrottle()
+        var c = TelemetrySample(time: clock.now)
+        c.tempC = try? await readChamberTempC(priority: .high, attempts: 1)
+        if let b = try? await readShort(Paths.state, maxLength: 1, priority: .high, attempts: 1), let raw = b.first {
+            c.state = OperatingState(raw: raw)
+        }
+        if c.tempC != nil { c.targetC = try? await readTargetC(priority: .high, attempts: 1) }
+        c.time = clock.now
+        let events = machine.ingest(c)
+        let stops = events.contains { if case .emergencyStop = $0 { true } else { false } }
+        if !stops { diagnostics.staleConfirmsCleared += 1 }
+        let ago = sinceLastGoodS.map { String(format: "%.1f", $0) } ?? "?"
+        log.log(.warning, "stale temperature confirm: last good \(ago) s ago, confirm temp \(c.tempC == nil ? "failed" : "ok"), state \(c.state.map { "\($0.raw)" } ?? "?") -> \(stops ? "STOP" : "no stop")")
+        return events
+    }
+
+    /// Called by the app's poll loop: consecutive failed ticks lengthen the stale limit (R7).
+    public func setLinkTrouble(_ trouble: Bool) { machine.setLinkTrouble(trouble) }
 
     // MARK: - Heat control (Â§6.9, Â§12.1)
 

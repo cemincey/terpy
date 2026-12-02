@@ -1,6 +1,24 @@
 # Terpy — Status
 
-_Updated 2026-12-02._
+_Updated 2026-12-02 (R7)._
+
+## R7 — lantern/lighting rebuild and early-stop fixes (v2.1.0, build 9) · branch `r7` merged to `main` · not yet on the phone
+
+### What should now work
+- **Lights tab:** lantern is the hero (device-confirmed colour display, On/Off, brightness, hue/saturation/value + hex + recents + swatches). Picking a colour writes the lantern (debounced). Collapsed: Looks, Motion, Auto-off/sunset, Per-phase, Presets, Last writes (with Test lantern).
+- **Lighting fixes:** fresh device reads before each write, colour ladder (CBOR, legacy 8-byte, mirror hc/N/colr), timer encoding detected from `ltrn/time`, warn-only cmd/stealth read-back, stronger Proxy detection, write ledger in Lights and the diagnostics export, per-phase lighting restores the lantern, profile `lightingPresetId` resolves.
+- **Early stop (Terpy-side):** stale-temperature stop does one confirm read first; link loss mid-cycle keeps the timer ("device may still be heating"); stale queued Stop dropped; every Stop tagged with its source; Diagnostics **Cycle timing capture** (device elap/tott/remaining vs Terpy hold clock, CSV).
+
+### Verification record
+- **Tested:** TerpyKit 669 XCTest, 1 skipped, 0 failures (clean build).
+- **Compiled:** IPA run `46991768499` green; `build-output/r7/Terpy-unsigned-ipa/Terpy-2.1.0-unsigned.ipa`.
+- **NOT verified:** nothing on hardware or rendered. Mock refusals prove the ladders, not the Proxy. Unknown on device: whether `ltrn/colr` takes CBOR, timer encoding, whether `lbrt[2]` drives the LEDs. **Early stops are not fixed by this build if the Proxy counts its timer from the button press (Q21):** the capture (steps 240–249) settles that; a longer device time is a deliberate next step and was not written.
+- `docs/research/06-lighting-audit.md` was not saved to the repo; its findings are summarised in DECISIONS.
+
+### Next
+- Owner: sideload, run steps 250–269 (lighting) and 240–249 (timing capture), send the Last writes ledger, the timing CSV and diagnostics export.
+
+---
 
 ## v2 R5 + R6 — gap analysis and parity build (v2.0.0, build 8) · merged to `main` · not yet on the phone
 

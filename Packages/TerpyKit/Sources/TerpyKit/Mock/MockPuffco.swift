@@ -61,6 +61,9 @@ public actor MockPuffco {
 
     public let model: ThermalModel
     public var faults = Faults()
+    /// R7: realistic lighting refusals (a device that ignores CBOR, an unreadable colour, a uint32 timer…).
+    public private(set) var lightingQuirks = LightingQuirks()
+    public func setLightingQuirks(_ q: LightingQuirks) { lightingQuirks = q }
     /// When true, replies are held until `releaseHeldReply()` (queue tests).
     public var holdReplies = false
 
@@ -118,6 +121,8 @@ public actor MockPuffco {
         store[Paths.chamber] = [4]
         store[Paths.drawSensor] = LE.f32(0)
         store[Paths.stealth] = [0]
+        store[LightingPaths.lanternCommand] = [0]
+        store[LightingPaths.lanternTime] = LE.f32(7200)
         store[Paths.brightness] = [255, 255, 128, 255]
         store[Paths.chargeLimit] = LE.f32(100)
         store[Paths.boostOverride] = LE.f32(0)
@@ -266,6 +271,9 @@ public actor MockPuffco {
         case Paths.drawSensor:
             let v = drawLeftS > 0 ? drawIntensity : 0
             return drawEncoding == .f32 ? LE.f32(Float(v)) : LE.i32(Int32((v * 4096).rounded()))
+        case LightingPaths.lanternColor where !lightingQuirks.lanternColorReadable: return nil
+        case LightingPaths.lanternCommand where !lightingQuirks.commandReadsBack, LightingPaths.stealth where !lightingQuirks.commandReadsBack:
+            return [0]
         default: break
         }
         if let (slot, field) = Self.profilePath(path) {
@@ -304,6 +312,18 @@ public actor MockPuffco {
         case Paths.live(.time):
             guard state.isHeating, let f = LE.f32(v) else { return DeviceStatus.invalidValue.code }
             totalS = Double(f)
+            return 0
+        case LightingPaths.lanternColor:
+            let behaviour = (v.first.map { (0xA0...0xBF).contains($0) } ?? false) ? lightingQuirks.cborLanternColor : lightingQuirks.legacyLanternColor
+            switch behaviour {
+            case .accept: store[path] = v; return 0
+            case .refuse: return DeviceStatus.invalidValue.code
+            case .ignore: return 0
+            }
+        case LightingPaths.lanternTime where lightingQuirks.timerIsScaledUInt32:
+            // A device that stores uint32 seconds × 200 refuses a float32 bit pattern (it decodes to millions of seconds).
+            guard let u = LE.u32(v), u <= 86400 * 200 else { return DeviceStatus.invalidValue.code }
+            store[path] = v
             return 0
         default: break
         }

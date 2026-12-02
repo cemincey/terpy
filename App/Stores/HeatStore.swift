@@ -47,6 +47,10 @@ final class HeatStore {
     private(set) var drawLevel: Double = 0
     private(set) var liveDrawCount = 0
     private(set) var elapsedS: Double?
+    /// R7: the link dropped mid-cycle. The cycle stays on screen (the device may still be heating).
+    private(set) var linkLostDuringCycle = false
+    /// R7: one line per finished cycle (end reason + stop source) for the connection log.
+    @ObservationIgnored var logLine: ((String) -> Void)?
     private(set) var toast: Toast?
     /// Why Start is unavailable right now (nil = it can be sent).
     private(set) var startBlockReason: String? = "Not connected."
@@ -164,20 +168,29 @@ final class HeatStore {
     /// heating resumes the same record (N1 B6); otherwise it is saved as `linkLost` once the resume
     /// window has passed (or the next link shows it ended).
     func linkEnded() {
+        let wasRecording = recorder.isRecording
         recorder.suspend()
-        if recorder.hasParkedCycle {
+        if wasRecording && recorder.hasParkedCycle {
             parkTask?.cancel()
             let window = CycleRecorder.Config().resumeWindowS
             parkTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(window + 1))
                 guard !Task.isCancelled, let self else { return }
                 if let r = self.recorder.closeParked() { self.finish(r) }
+                self.linkLostDuringCycle = false
+                self.cycle = nil
+                self.elapsedS = nil
             }
         }
         optimistic = OptimisticHeat()
         pendingIntent = nil
-        cycle = nil
-        elapsedS = nil
+        // R7: a cycle that was running stays on screen as "link lost"; the dial and timers keep going.
+        if wasRecording || linkLostDuringCycle {
+            linkLostDuringCycle = true
+        } else {
+            cycle = nil
+            elapsedS = nil
+        }
         drawLevel = 0
         startBlockReason = "Not connected."
         boostBlockReason = "Boost works only while heating."
@@ -186,6 +199,9 @@ final class HeatStore {
     /// The source changed (Demo ⇄ device, forget): close everything, parked records included.
     func sourceChanged() {
         parkTask?.cancel()
+        linkLostDuringCycle = false
+        cycle = nil
+        elapsedS = nil
         for r in recorder.abandonAll() { finish(r) }
     }
 
@@ -195,6 +211,7 @@ final class HeatStore {
     func ingest(_ sample: TelemetrySample, events: [HeatEvent], dashboard: DashboardState,
                 context: CycleContext, sessionNow: Double) {
         lastContext = context
+        linkLostDuringCycle = false   // a sample arrived: the link is back
 
         // 1. Optimistic Start/Stop: confirm from telemetry, or revert after a timeout.
         switch optimistic.observe(state: sample.state, at: sessionNow) {
@@ -301,6 +318,7 @@ final class HeatStore {
     private func finish(_ r: RecordedCycle) {
         let r = sessions.save(r)   // as stored (carries a faceoff Rip Score when one was pending)
         lastFinished = r
+        logLine?("cycle ended: \(r.endReason.rawValue)\(r.emergencyReason.map { " (\($0))" } ?? "") · stopped by \(r.stopSource?.label ?? "none from Terpy") · \(Int(r.durationS)) s")
         cycleStartedAt = nil
         multiDab.noteCycleEnded(at: Self.timerNow(r.endedAt), counted: r.counted)
         if reloadEnabled { reload.start(at: Self.timerNow()) }
@@ -366,8 +384,8 @@ final class HeatStore {
         showToast(.warning, "Start refused", message)
     }
 
-    func willStop(at sessionNow: Double) {
-        recorder.noteTerpyStop(at: sessionNow)
+    func willStop(at sessionNow: Double, source: StopSource = .other) {
+        recorder.noteTerpyStop(at: sessionNow, source: source)
         optimistic.begin(.stop, at: sessionNow)
         pendingIntent = .stop
         haptic(nil)

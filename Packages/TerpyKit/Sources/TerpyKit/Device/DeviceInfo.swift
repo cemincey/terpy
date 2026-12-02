@@ -85,14 +85,24 @@ public struct DeviceInfo: Sendable, Equatable, Codable {
     public var serial: String?
     /// True when the chamber says Proxy, or (chamber unknown) slot 0's color is CBOR (a map byte 0xA0–0xBF).
     public var isProxy: Bool
+    /// First byte of `/u/app/hc/0/colr`; 0xA0…0xBF means the device itself stores CBOR colours (R7).
+    public var profileColorFirstByte: UInt8?
 
     public init(name: String? = nil, firmware: FirmwareInfo? = nil, chamber: ChamberType? = nil,
-                serial: String? = nil, isProxy: Bool = false) {
+                serial: String? = nil, isProxy: Bool = false, profileColorFirstByte: UInt8? = nil) {
+        self.profileColorFirstByte = profileColorFirstByte
         self.name = name
         self.firmware = firmware
         self.chamber = chamber
         self.serial = serial
         self.isProxy = isProxy
+    }
+}
+
+extension DeviceInfo {
+    /// What this device's identity says about Proxy lighting.
+    public var lightingSignals: LightingSignals {
+        LightingSignals(chamber: chamber?.raw, profileColorFirstByte: profileColorFirstByte, deviceName: name)
     }
 }
 
@@ -199,11 +209,9 @@ extension DeviceSession {
             let t = ValueCodec.decodeName(s)
             info.serial = t.isEmpty ? nil : t
         }
-        if let chamber = info.chamber {
-            info.isProxy = chamber.isProxy
-        } else if let colr = try? await readShort(Paths.profile(0, .colr), maxLength: 4), let first = colr.first {
-            info.isProxy = (0xA0...0xBF).contains(first)
-        }
+        // R7: the chamber code alone isn't trusted; the device's own colour format is read too.
+        info.profileColorFirstByte = (try? await readShort(Paths.profile(0, .colr), maxLength: 4))?.first
+        info.isProxy = LightingCapability.detect(info.lightingSignals).capability == .proxyCBOR
         return info
     }
 
