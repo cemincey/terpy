@@ -514,6 +514,7 @@ These read recorded data and existing app state only. None of them starts heat o
 | 210–219 v2 R6-B Ramp share | | |
 
 | 220–229 R6 C analysis, connection check, share card | | |
+| 240–249 R7 early-stop fixes + timing capture | | |
 | Failed step numbers | | |
 
 ## v2 R6-B: Ramp sharing (link, QR, file)
@@ -530,3 +531,19 @@ Compile-checked only (`swiftc -parse`); the codec is unit-tested. Nothing here m
 217. Edit one character of a link and paste it. It shows "damaged or incomplete" and offers no Save.
 218. Import a link made with a hotter ceiling than your warn limit (or lower your max temp in Settings first). Preview shows the clamp note and the curve at the clamped values.
 219. With the heater on or the device disconnected, repeat 213–214. Import never changes heat state; the QR can be scanned with the system Camera, which opens the preview in Terpy (in-app scanning is deferred).
+
+
+## R7-A: early-stop fixes and timing capture (steps 240–249)
+
+Compile-checked only (`swiftc -parse`); the logic is unit-tested in TerpyKit. Nothing here starts, extends or restarts heat, and nothing new is written to the device. Capture steps need the real Proxy; the rest also work in Demo.
+
+240. Settings > Advanced > Diagnostics > Cycle timing capture. Before any cycle it reads "Nothing captured yet" and Copy CSV is disabled.
+241. Start a cycle from Terpy with a 30 s slot (hold to start, as usual). During it watch the capture card: rows appear about once a second with state, `elap`, device "left" and Terpy "hold". Write down the state and `elap` while the dial says Preheat, and `elap` at the first Ready/Active row. This is the Q21 answer: `elap` above 0 during Preheat means the device clock counts from the button press.
+242. When the cycle ends, Copy CSV and paste it into Notes. Header is `t_s,state,device_elap_s,device_tott_s,device_remaining_s,hold_remaining_s,temp_f`. Also Export log: the same CSV is under "Cycle timing capture (CSV)". Send both back.
+243. Repeat 241-242 with a 60 s slot. Compare the time from button press to the device fading in both runs against `tott` (see PROTOCOL_NOTES Q21).
+244. On the Heat tab, while a cycle runs and the device's `tott - elap` differs from Terpy's countdown by more than 5 s, a line "Device says Ns left. The device counts its own clock, which may include heat-up. Terpy counts from Ready." shows under the timing line. It does not show when they agree. Note whether the device actually faded at its number or Terpy's.
+245. Link loss: start a cycle, then move the phone out of range (or turn the Proxy's Bluetooth off by walking away) for 10-20 s while it heats. The Heat tab keeps the phase and counts down, with "Link lost, device may still be heating". Terpy does not stop the heater. Stop stays tappable and queues until the link returns.
+246. Come back in range inside about 90 s with the cycle still running. The warning disappears, the countdown carries on from where Terpy's own clock was (no jump back to the device's number unless it differs by more than 5 s), and the cycle in History is one record, not two.
+247. Queued stop dropped: with the link down, tap Stop (it says "Stop is queued"). Before the link returns, press the device button to end the cycle and start a new one with the device button. On reconnect, the new cycle keeps heating. Diagnostics > connection events shows "queued stop dropped: dropNewCycle" (or "dropNotHeating" if the device was idle). A queued Stop with the same cycle still running is still sent ("sending the queued stop").
+248. Stop sources: end one cycle each from the Heat card Stop, the cycle strip Stop and the lock-screen/Live Activity Stop. Diagnostics header shows "Last cycle: stoppedFromTerpy · stopped by Heat card / Cycle strip / Live Activity / widget" and the connection events have a "cycle ended: ... stopped by ..." line each. A device-button end shows "none from Terpy".
+249. Stale-temperature confirm: normally invisible. After any heat session, open Diagnostics: the Session line shows "stale confirms N (cleared M)". N above 0 with M equal to N means a slow temperature read that the old code would have treated as an emergency stop. A "Heater stopped" notice with stale confirms N > M means the confirm read also failed and the stop was real. Send back the log lines "stale temperature confirm: ...".

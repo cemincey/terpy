@@ -32,7 +32,7 @@ struct QuitMatchDialog: ViewModifier {
                                    isPresented: $isPresented, titleVisibility: .visible) {
             if heating {
                 Button("Stop heat and leave", role: .destructive) {
-                    model.device.stopHeat()
+                    model.device.stopHeat(source: .faceoff)
                     store.quit()
                 }
             }
@@ -485,7 +485,7 @@ struct FaceoffLiveView: View {
                 }
                 if dev.phase.isRunning {
                     // Stop is always one tap away (§12.1).
-                    TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat() }
+                    TButton("Stop", systemImage: "stop.fill", kind: .destructive, fullWidth: true) { dev.stopHeat(source: .faceoff) }
                         .accessibilityLabel("Stop heat")
                         .accessibilityIdentifier("faceoff.stop")
                 } else if showsStart {

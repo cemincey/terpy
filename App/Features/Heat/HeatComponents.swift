@@ -152,11 +152,11 @@ struct HeatActionArea: View {
         let dev = model.device
         let heat = dev.heat
         if dev.phase.isRunning && dev.phase != .cooldown {
-            StopBoostRow(boostBlockedReason: heat.boostBlockReason, onStop: { dev.stopHeat() }, onBoost: { dev.boost() })
+            StopBoostRow(boostBlockedReason: heat.boostBlockReason, onStop: { dev.stopHeat(source: .userCard) }, onBoost: { dev.boost() })
         } else if dev.phase == .cooldown {
             VStack(alignment: .leading, spacing: Space.s) {
                 // Stop stays reachable through cooldown too (a guard against a stuck heater state).
-                TButton("Stop", systemImage: "stop.fill", kind: theme.surface == .plate ? .destructive : .secondary, fullWidth: true) { dev.stopHeat() }
+                TButton("Stop", systemImage: "stop.fill", kind: theme.surface == .plate ? .destructive : .secondary, fullWidth: true) { dev.stopHeat(source: .userCard) }
                     .accessibilityLabel("Stop heat")
                     .accessibilityIdentifier("action.stop")
                 Label("Cooling down. Start unlocks when the cycle ends.", systemImage: "lock.fill")

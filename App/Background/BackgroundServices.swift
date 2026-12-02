@@ -389,7 +389,7 @@ final class BackgroundServices: TerpyIntentHandler {
         guard d.session != nil else {
             return "Terpy can't reach your Puffco right now. Press the device button to stop."
         }
-        d.stopHeat()   // stop works in any phase; DeviceStore reports failures in actionError
+        d.stopHeat(source: .liveActivity)   // stop works in any phase; DeviceStore reports failures in actionError
         return d.phase.isRunning ? "Stopping heat." : "Your Puffco isn't heating."
     }
 

@@ -47,6 +47,28 @@ struct DiagnosticsView: View {
                 TNote(exportError, tone: .error) { self.exportError = nil }
             }
 
+            TSectionLabel(text: "Cycle timing capture")
+            TCard {
+                let cap = model.device.timingCapture
+                Text(cap.rows.isEmpty
+                     ? "Nothing captured yet. Start a cycle and Terpy notes the clocks once a second."
+                     : "\(cap.rows.count) rows · \(cap.recording ? "recording" : "stopped")")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(Array(cap.rows.suffix(6).enumerated()), id: \.offset) { _, r in
+                    Text("\(Int(r.t))s \(r.state) elap \(r.deviceElapsedS.map { String(Int($0)) } ?? "-") left \(r.deviceRemainingS.map { String(Int($0)) } ?? "-") hold \(r.holdRemainingS.map(String.init) ?? "-")")
+                        .font(theme.surface == .plate ? theme.type.caption : .system(.caption2, design: .monospaced))
+                        .foregroundStyle(p.textPrimary)
+                }
+                TButton("Copy CSV", systemImage: "doc.on.doc", fullWidth: true) {
+                    UIPasteboard.general.string = cap.csv
+                }
+                .disabled(cap.rows.isEmpty)
+                .accessibilityIdentifier("diagnostics.copyTiming")
+                SettingsNote("Read-only: these are values Terpy already polls. Nothing is sent to the device.")
+            }
+
             TSectionLabel(text: "Connection events")
             TCard {
                 if events.isEmpty {
@@ -137,6 +159,8 @@ struct DiagnosticsView: View {
         lines += ["", "## Connection check"] + ConnectionCheck.exportLines(dev.connectionStages)
         lines += ["", "## Latest cycle analysis"]
         lines += CycleAnalysisLookup.latestSummary(model)
+        lines += ["", "## Cycle timing capture (CSV)"]
+        lines += dev.timingCapture.rows.isEmpty ? ["(none)"] : dev.timingCapture.csv.split(separator: "\n").map(String.init)
         let text = dev.log.exportText(header: lines)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("terpy-diagnostics-\(stamp).txt")
