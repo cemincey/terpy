@@ -66,12 +66,16 @@ public struct RecordedCycle: Codable, Sendable, Equatable, Identifiable {
     /// Faceoff Rip Score for this cycle (M7), nil when the cycle wasn't a scored round.
     /// Optional, so records saved before M10 still decode.
     public var ripScore: Double?
+    /// Which path sent the Stop that ended this cycle (R7). nil when nothing stopped it from Terpy.
+    public var stopSource: StopSource?
 
     public init(id: String = UUID().uuidString, startedAt: Date, durationS: Double, source: Source,
                 endReason: EndReason, emergencyReason: EmergencyReason? = nil, profile: ProfileSnapshot,
                 targetTempF: Double?, peakTempF: Double, averageTempF: Double?, boostOffsetsS: [Double],
                 drawCount: Int, batteryStartPct: Double?, batteryEndPct: Double?, isDemo: Bool,
-                telemetry: Data, ripScore: Double? = nil, gate: SessionQualityGate = SessionQualityGate()) {
+                telemetry: Data, ripScore: Double? = nil, stopSource: StopSource? = nil,
+                gate: SessionQualityGate = SessionQualityGate()) {
+        self.stopSource = stopSource
         self.id = id
         self.startedAt = startedAt
         self.durationS = durationS.isFinite ? Swift.max(0, durationS) : 0
@@ -161,6 +165,7 @@ public struct CycleRecorder: Sendable {
         var readyN = 0
         var reached = false
         var stopSent = false
+        var stopSource: StopSource?
         var emergency: EmergencyReason?
         var lastT: Double
         var lastBattery: Double?
@@ -192,7 +197,10 @@ public struct CycleRecorder: Sendable {
     /// The app sent Start (a direct user action) at `t`.
     public mutating func noteTerpyStart(at t: Double) { terpyStartAt = t }
     /// The app sent Stop at `t`.
-    public mutating func noteTerpyStop(at t: Double) { current?.stopSent = true }
+    public mutating func noteTerpyStop(at t: Double, source: StopSource = .other) {
+        current?.stopSent = true
+        if current?.stopSource != .safety { current?.stopSource = source }
+    }
     /// The app sent Boost at `t` (and the device accepted it).
     public mutating func noteBoost(at t: Double) {
         guard var c = current else { return }
@@ -248,6 +256,7 @@ public struct CycleRecorder: Sendable {
                 current?.reached = true
             case .emergencyStop(let reason):
                 if current?.emergency == nil { current?.emergency = reason }
+                current?.stopSource = .safety
             default:
                 break
             }
@@ -337,6 +346,7 @@ public struct CycleRecorder: Sendable {
             averageTempF: c.readyN > 0 ? Temperature.cToF(c.readySum / Double(c.readyN)) : nil,
             boostOffsetsS: c.boosts, drawCount: puffs.count,
             batteryStartPct: c.batteryStart, batteryEndPct: c.lastBattery, isDemo: c.isDemo,
-            telemetry: TelemetryBlob.encodeData(c.points))
+            telemetry: TelemetryBlob.encodeData(c.points),
+            stopSource: (c.stopSent || c.emergency != nil) ? c.stopSource : nil)
     }
 }

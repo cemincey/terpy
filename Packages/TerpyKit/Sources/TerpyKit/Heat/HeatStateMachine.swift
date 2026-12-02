@@ -175,6 +175,8 @@ public struct HeatStateMachine: Sendable {
     public struct Config: Sendable, Equatable {
         public var cutoffF: Double = HeatLimits.hardCutoffF
         public var staleAfterS: Double = 4
+        /// Extra seconds allowed before "stale" while reads are timing out (link trouble, R7).
+        public var linkTroubleExtraS: Double = 4
         public var emergencyMinIntervalS: Double = 3
         public var stopGuardS: Double = 2.5
         public var userMaxF: Double = 590
@@ -194,8 +196,22 @@ public struct HeatStateMachine: Sendable {
     private var lastEmergencyAt: Double = -.infinity
     private var stopGuardUntil: Double = -.infinity
     private var reachedThisCycle = false
+    /// The previous sample's time; a gap longer than `staleAfterS` is a slow tick (background wake,
+    /// BLE stall), not a silent sensor (R7).
+    private var lastIngestAt: Double?
+    private var staleGraceFrom: Double = -.infinity
+    public private(set) var linkTrouble = false
 
     public init(config: Config = Config()) { self.config = config }
+
+    /// The caller saw consecutive read timeouts (true) or a clean tick (false). While true the
+    /// stale-temperature limit is longer; over-temperature and target limits are unchanged.
+    public mutating func setLinkTrouble(_ trouble: Bool) { linkTrouble = trouble }
+
+    /// Lets the confirm read (R7) re-evaluate straight after a stale emergency was raised.
+    public mutating func resetEmergencyThrottle() { lastEmergencyAt = -.infinity }
+
+    var staleLimitS: Double { config.staleAfterS + (linkTrouble ? config.linkTroubleExtraS : 0) }
 
     /// Call once a Stop write is acknowledged: heating states show as cooldown for `stopGuardS`.
     /// The cycle itself ends only when the device reports a non-heating state, so a device that
@@ -225,6 +241,8 @@ public struct HeatStateMachine: Sendable {
 
     public mutating func ingest(_ s: TelemetrySample) -> [HeatEvent] {
         var events: [HeatEvent] = []
+        if let prev = lastIngestAt, s.time.isFinite, s.time - prev > config.staleAfterS { staleGraceFrom = s.time }
+        lastIngestAt = s.time
 
         if let t = s.tempC {
             lastTempC = t
@@ -276,8 +294,9 @@ public struct HeatStateMachine: Sendable {
     private func emergencyReason(at now: Double, sample s: TelemetrySample) -> EmergencyReason? {
         guard let state = lastDeviceState, state.isHeating else { return nil }
         if let t = s.tempC ?? lastTempC, Temperature.cToF(t) >= config.cutoffF { return .overTemperature }
-        if let at = lastTempAt { if now - at > config.staleAfterS { return .staleTemperature } }
-        else if let start = cycleStart, now - start > config.staleAfterS { return .staleTemperature }
+        let limit = staleLimitS
+        if let at = lastTempAt { if now - max(at, staleGraceFrom) > limit { return .staleTemperature } }
+        else if let start = cycleStart, now - max(start, staleGraceFrom) > limit { return .staleTemperature }
         if let target = s.targetC, Temperature.cToF(target) > min(590, config.userMaxF) + 5 { return .targetAboveLimit }
         return nil
     }

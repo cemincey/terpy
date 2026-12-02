@@ -81,6 +81,14 @@ public struct DashboardState: Sendable, Equatable {
     /// The app joined a cycle already at temperature (heat-up unseen), so only the device's
     /// own clock is available.
     public private(set) var joinedMidCycle = false
+    /// R7: the link dropped while a cycle was running. The device may still be heating, so the
+    /// hold clock keeps running (display only) until a reconnect adopts it or it expires.
+    public private(set) var linkLost = false
+    public private(set) var linkLostAt: Double?
+    /// A reconnect that finds the device still heating within this long adopts the running hold clock.
+    public static let adoptWindowS: Double = 90
+    /// After this long without a link the lost-link display is dropped (the device has finished or is out of reach).
+    public static let linkLostMaxS: Double = 600
 
     /// Hold length for the running cycle: the device total (it grows with boosts), else the
     /// profile's time plus 10 s per boost sent by the app.
@@ -139,9 +147,12 @@ public struct DashboardState: Sendable, Equatable {
 
     public mutating func apply(_ s: TelemetrySample, phase hp: HeatPhase, events: [HeatEvent]) {
         if let st = s.state { operatingState = st }
+        let adoptable = linkLost && hold.isRunning && (linkLostAt.map { s.time - $0 <= Self.adoptWindowS } ?? false)
+        linkLost = false
+        linkLostAt = nil
         lastSampleT = s.time
         heatPhase = hp
-        applyHold(s, events: events)
+        applyHold(s, events: events, adopting: adoptable)
         if let t = s.tempC { tempC = t }
         if let t = s.targetC { targetC = t }
         if s.elapsedS != nil { elapsedS = s.elapsedS }
@@ -153,8 +164,10 @@ public struct DashboardState: Sendable, Equatable {
 
     /// Hold-clock bookkeeping. A cycle that starts already at temperature in the same batch was
     /// joined mid-way: its heat-up was not seen, so the device's clock stays in charge.
-    private mutating func applyHold(_ s: TelemetrySample, events: [HeatEvent]) {
+    private mutating func applyHold(_ s: TelemetrySample, events: [HeatEvent], adopting: Bool = false) {
         let started = events.contains { if case .cycleStarted = $0 { return true } else { return false } }
+        // R7: a reconnect that finds the device still heating keeps the hold clock it was running.
+        if started && adopting && phase != .idle { return }
         if started { hold.reset(); joinedMidCycle = false }
         for case .reachedTemperature(let at, _) in events {
             if started { joinedMidCycle = true; continue }
@@ -165,7 +178,37 @@ public struct DashboardState: Sendable, Equatable {
 
     public mutating func noteBoostSent() { boostCount += 1 }
 
+    /// R7: the link dropped. During a running cycle keep the phase and the hold clock (the device
+    /// may still be heating); otherwise behave like `markDisconnected()`.
+    public mutating func markLinkLost(at t: Double) {
+        guard phase.isRunning else { markDisconnected(); return }
+        linkLost = true
+        linkLostAt = t.isFinite ? t : lastSampleT
+        if t.isFinite, t > (lastSampleT ?? -.infinity) { lastSampleT = t }
+    }
+
+    /// Advance the display clock while no samples arrive (link lost). Returns false once the
+    /// lost-link display has expired and was cleared.
+    @discardableResult
+    public mutating func advance(to t: Double) -> Bool {
+        guard linkLost else { return true }
+        if let at = linkLostAt, t - at > Self.linkLostMaxS { markDisconnected(); return false }
+        if t.isFinite, t > (lastSampleT ?? -.infinity) { lastSampleT = t }
+        return true
+    }
+
+    /// The device's own `tott − elap`, whole seconds (nil without both values).
+    public var deviceRemainingS: Int? { TimingDisagreement.deviceRemainingS(elapsedS: elapsedS, totalS: totalS) }
+
+    /// True when Terpy's hold countdown and the device's differ by more than 5 s while running.
+    public var timingDisagrees: Bool {
+        guard phase == .ready || phase == .active, hold.isRunning else { return false }
+        return TimingDisagreement.differs(terpyRemainingS: timeRemainingS, deviceRemainingS: deviceRemainingS)
+    }
+
     public mutating func markDisconnected() {
+        linkLost = false
+        linkLostAt = nil
         hold.reset()
         joinedMidCycle = false
         heatPhase = .disconnected
