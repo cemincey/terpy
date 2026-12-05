@@ -14,8 +14,9 @@ enum CapsulePhase: Sendable, Equatable {
 }
 
 /// Capsule machine (§6.4): 100 Terps a pull, one free pull a day, level-reward pulls. A capsule drops,
-/// cracks open in its rarity's colour, and reveals the item with "Use now" and "Later". A duplicate
-/// shows the Terps it converted to. Needs no heat cycle and no device.
+/// cracks open in its rarity's colour, and reveals the item with "Use now" and "Later". Pulls never
+/// award a duplicate: once the collection is complete the capsule pays Terps instead. Needs no heat
+/// cycle and no device.
 struct CapsuleMachineView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
@@ -119,7 +120,14 @@ enum CapsuleText {
     static func spoken(_ outcome: CapsuleOutcome, catalog: CosmeticCatalog) -> String {
         let name = itemName(outcome, catalog: catalog)
         let kind = kindLabel(outcome, catalog: catalog).map { ", \($0)" } ?? ""
-        let what = outcome.isDuplicate ? "Duplicate, converted to \(outcome.duplicateTerps) Terps" : "New"
+        let what: String
+        if outcome.itemID == nil {
+            what = "Every item collected, converted to \(outcome.duplicateTerps) Terps"
+        } else if outcome.isDuplicate {
+            what = "Already in your collection, converted to \(outcome.duplicateTerps) Terps"
+        } else {
+            what = "New"
+        }
         return "\(outcome.rarity.houseLabel). \(name)\(kind). \(what)."
     }
 }
@@ -281,7 +289,7 @@ private struct CapsuleRevealCard: View {
 
     private var duplicateText: String {
         outcome.itemID == nil
-            ? "You own every \(outcome.rarity.houseLabel) item: +\(outcome.duplicateTerps) Terps"
+            ? "Every item collected: +\(outcome.duplicateTerps) Terps"
             : "Already in your collection: +\(outcome.duplicateTerps) Terps"
     }
 

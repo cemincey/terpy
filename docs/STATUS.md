@@ -1,6 +1,37 @@
 # Terpy — Status
 
-_Updated 2026-12-05 (R11 draw fix)._
+_Updated 2026-12-05 (R11b: bot games + capsule duplicates)._
+
+## R11b — Bot-game pulls and capsule duplicates (v2.4.2, build 14) · in progress
+
+The owner reported that bot games still did not read pulls: a pull either never registered or
+counted as maximum strength. The Dab meter itself was fixed in R11; the games were not. Capsules
+could also award an item already owned.
+
+### Root cause
+`FaceoffStore` fed the Proxy's raw `led/dif` into its own `DrawNormalizer` (live meter) and
+`RipScorer` did the same for round scoring. On the Proxy that signal is a pinned 0–1 inhale
+reading, so the normalizer pegged every pull at maximum, then adapted its baseline to 1.0 and
+stopped seeing later pulls. The heat path already used the direct detector; Faceoff never did.
+
+### What changed
+- `FaceoffSample` carries an optional `drawLevel` / `drawPulling` from the app's direct detector.
+  `RipScorer` uses that path when present: pulls are boundaries of the pulling flag, levels are
+  the meter levels, and the adaptive peak history is untouched.
+- The Proxy round skips hard-pull penalties: a saturating sensor cannot measure effort, so the
+  app stops punishing every pull as "too hard". Adaptive rounds keep the warning.
+- The live Faceoff screen shows the same level as the Dab meter, the per-round pull count from the
+  heat recorder, and a live `Hit x.x s`.
+- Capsules never award an owned item. The rarity roll is unchanged; a completed rarity falls back
+  to the nearest rarity that still has a new item. Only a complete collection pays Terps.
+- Demo, Ghost on another device, and older Peaks still use the adaptive path unchanged.
+
+### Verification record
+- **Tested (Windows, TerpyKit):** pending for this slice (4 new tests: direct Faceoff scoring,
+  adaptive regression, old-sample decoding, capsule no-duplicate/complete-collection).
+- **Syntax / gates:** pending.
+- **Compiled / IPA:** pending.
+- **Hardware:** not verified; needs a real bot match and a capsule pull.
 
 ## R11 — Draw meter fix (v2.4.1, build 13) · built, waiting for a real cycle
 
@@ -15,7 +46,8 @@ The owner reported the draw meter did not measure draws. Full record: `docs/R11_
   ends. A sub-0.45 s blip is not a puff.
 - If React to inhale is off (`/p/app/led/dia` is 0), the reading is frozen; the meter says so and
   points at Tune → Lights → Motion.
-- Peak Pro, Demo, Faceoff and Rip Score keep the adaptive normalizer.
+- Peak Pro and Demo keep the adaptive normalizer. Faceoff on a Proxy moved to the direct detector
+  in R11b; the adaptive Faceoff path is unchanged for older Peaks.
 
 ### Verification record
 - **Tested (Windows, TerpyKit):** 701 XCTest, 1 skipped, 0 failures (8 new `R11DrawTests`).

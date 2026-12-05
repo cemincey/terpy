@@ -137,25 +137,59 @@ final class EconomyGamesTests: XCTestCase {
         }
     }
 
-    func testDuplicatesConvertAndExhaustedOrEmptyRarityPays() {
+    func testNoDuplicatesAndCompleteCollectionPays() {
         let items = catalog()
-        let allIDs = Set(items.map(\.id))
+        let allIDs = Set(items.filter(\.capsuleEligible).map(\.id))
         var rng = FaceoffRandom(seed: 11)
         var pity = CapsulePity()
-        for _ in 0..<500 {
+        // Every eligible item owned: the capsule pays instead of repeating one.
+        for _ in 0..<200 {
             let o = CapsuleMachine.pull(catalog: items, owned: allIDs, config: cfg.capsule, pity: &pity, rng: &rng)
             XCTAssertTrue(o.isDuplicate)
+            XCTAssertNil(o.itemID)
             XCTAssertEqual(o.duplicateTerps, cfg.capsule.duplicateValue(o.rarity))
         }
-        // A rarity with no eligible items pays its duplicate value too.
-        let onlyCommons = [CapsuleCatalogItem(id: "c", rarity: .common)]
+        // A completed rarity borrows from the nearest rarity that still has a new item.
+        let twoRarities = [CapsuleCatalogItem(id: "c", rarity: .common),
+                           CapsuleCatalogItem(id: "r", rarity: .rare)]
         var p2 = CapsulePity(sinceEpicOrBetter: 0, sinceLegendary: 39)
-        let forced = CapsuleMachine.pull(catalog: onlyCommons, owned: [], config: cfg.capsule, pity: &p2, rng: &rng)
-        XCTAssertEqual(forced.rarity, .legendary)
+        let forced = CapsuleMachine.pull(catalog: twoRarities, owned: ["c"], config: cfg.capsule,
+                                         pity: &p2, rng: &rng)
+        XCTAssertEqual(forced.rarity, .rare)
+        XCTAssertEqual(forced.itemID, "r")
+        XCTAssertFalse(forced.isDuplicate)
         XCTAssertTrue(forced.pityTriggered)
-        XCTAssertNil(forced.itemID)
-        XCTAssertEqual(forced.duplicateTerps, 150)
+        // An empty eligible catalog still pays the rolled rarity's value.
+        let empty = [CapsuleCatalogItem(id: "trophy", rarity: .legendary, capsuleEligible: false)]
+        let paid = CapsuleMachine.pull(catalog: empty, owned: [], config: cfg.capsule,
+                                       pity: &pity, rng: &rng)
+        XCTAssertTrue(paid.isDuplicate)
+        XCTAssertNil(paid.itemID)
+        XCTAssertEqual(paid.duplicateTerps, cfg.capsule.duplicateValue(paid.rarity))
         XCTAssertEqual([10, 25, 60, 150], CapsuleRarity.allCases.map { cfg.capsule.duplicateValue($0) })
+    }
+
+    func testCapsuleNeverAwardsAnOwnedItem() {
+        let items = catalog()
+        var owned = Set<String>()
+        var rng = FaceoffRandom(seed: 99)
+        var pity = CapsulePity()
+        var delivered = 0
+        for _ in 0..<200 {
+            let o = CapsuleMachine.pull(catalog: items, owned: owned, config: cfg.capsule,
+                                        pity: &pity, rng: &rng)
+            if let id = o.itemID {
+                XCTAssertFalse(owned.contains(id), "awarded an owned item: \(id)")
+                XCTAssertFalse(o.isDuplicate)
+                owned.insert(id)
+                delivered += 1
+            } else {
+                XCTAssertTrue(o.isDuplicate)
+                XCTAssertEqual(owned, Set(items.filter(\.capsuleEligible).map(\.id)),
+                               "pays only when the whole collection is complete")
+            }
+        }
+        XCTAssertEqual(delivered, items.filter(\.capsuleEligible).count)
     }
 
     func testCapsuleOwnershipFollowsProgressionNotTheMachinesOwnRecord() throws {

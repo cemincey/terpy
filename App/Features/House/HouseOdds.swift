@@ -82,7 +82,7 @@ private struct CapsuleOddsCard: View {
             OddsNote(text: "Guaranteed: an Epic or better within every \(config.epicPity) pulls, a Legendary within every \(config.legendaryPity).")
             HouseValueRow(label: "Pulls since Epic or better", value: "\(pity.sinceEpicOrBetter) of \(config.epicPity)")
             HouseValueRow(label: "Pulls since Legendary", value: "\(pity.sinceLegendary) of \(config.legendaryPity)")
-            OddsNote(text: "A duplicate converts to Terps: Common \(config.duplicateCommon), Rare \(config.duplicateRare), Epic \(config.duplicateEpic), Legendary \(config.duplicateLegendary). Own everything in a rarity and it pays that value.")
+            OddsNote(text: "Pulls never give a duplicate. A completed rarity borrows from the nearest rarity that still has something new, and once the whole collection is complete a capsule pays Terps: Common \(config.duplicateCommon), Rare \(config.duplicateRare), Epic \(config.duplicateEpic), Legendary \(config.duplicateLegendary).")
         }
     }
 }

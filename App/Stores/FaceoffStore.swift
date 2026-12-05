@@ -33,6 +33,8 @@ final class FaceoffStore {
         var windowOpenedAt: Double?
         var roundClock: Double = 0
         var pulls = 0
+        /// R11: live hit time on the Proxy's direct sensor (0 on the adaptive path).
+        var hitSeconds: Double = 0
         var hardPullWarnings = 0
         var linkNote: String?
         var cappedWindow = false
@@ -180,6 +182,9 @@ final class FaceoffStore {
     @ObservationIgnored private var lastRaw = 0.0
     @ObservationIgnored private var lastDrawAt: Double?
     @ObservationIgnored private var disconnectedSince: Double?
+    /// R11: the heat recorder's puff count when the round opened, so a Proxy round can show
+    /// pulls from the same detector the Dab meter uses.
+    @ObservationIgnored private var puffsAtRoundStart = 0
 
     static let disconnectGraceSeconds = 15.0
     static let sampleInterval = Duration.milliseconds(200)
@@ -471,6 +476,7 @@ final class FaceoffStore {
         live = LiveState(targetF: intent.targetTempF)
         liveStart = Date()
         lastDrawAt = nil   // round clock restarts at 0
+        puffsAtRoundStart = device.heat.liveDrawCount
         disconnectedSince = nil
         demoHolding = false
         stage = .live
@@ -507,10 +513,20 @@ final class FaceoffStore {
         disconnectedSince = nil
         live.linkNote = nil
 
+        let direct = !device.isDemo && device.drawSensorMode == .direct01
         let raw: Double
         var gotDraw = true
+        var directLevel: Double?
         if device.isDemo {
             raw = synth.sample(time: t, holding: demoHolding)
+        } else if direct {
+            // R11: the Proxy path uses the same detector as the Dab meter. `faceoffDraw()`'s
+            // adaptive normalizer treats the Proxy's pinned 0-1 inhale reading as a maximum, so
+            // pulls either scored at full strength or were absorbed into the baseline.
+            raw = device.latestDrawRaw ?? lastRaw
+            directLevel = device.heat.drawLevel
+            gotDraw = !device.heat.drawSensorPaused
+                && (device.latestDrawAt.map { Date().timeIntervalSince($0) < 2 } ?? false)
         } else if let r = await device.faceoffDraw() {
             raw = r
         } else {
@@ -523,20 +539,30 @@ final class FaceoffStore {
         let drawMissing = state.isInCycle && t - (lastDrawAt ?? -.infinity) > 2
         if live.drawMissing != drawMissing { live.drawMissing = drawMissing }
         let tempF = device.heaterF
-        let sample = FaceoffSample(time: t, tempF: tempF, drawRaw: raw, state: state)
+        let directPulling: Bool? = direct ? device.heat.isDrawing : nil
+        let sample = FaceoffSample(time: t, tempF: tempF, drawRaw: raw, state: state,
+                                   drawLevel: directLevel,
+                                   drawPulling: directPulling)
         let events = engine.ingest(sample)
         self.engine = engine
 
-        let out = normalizer.update(raw: raw, time: t)
-        live.level = out.level
+        if direct {
+            live.level = device.heat.drawLevel
+            live.pulls = Swift.max(0, device.heat.liveDrawCount - puffsAtRoundStart)
+            live.hitSeconds = device.heat.drawSeconds
+        } else {
+            let out = normalizer.update(raw: raw, time: t)
+            live.level = out.level
+            live.hitSeconds = 0
+            if out.pullEnded { live.pulls += 1 }
+            if state.isInCycle, hardWatch.update(level: out.level, time: t) {
+                live.hardPullWarnings += 1
+                FeedbackCenter.send(.refused)   // MinceWare's "ease off" haptic; no banner without heat
+            }
+        }
         live.tempF = tempF
         live.phase = engine.phase
         live.roundClock = engine.roundClock
-        if out.pullEnded { live.pulls += 1 }
-        if state.isInCycle, hardWatch.update(level: out.level, time: t) {
-            live.hardPullWarnings += 1
-            FeedbackCenter.send(.refused)   // MinceWare's "ease off" haptic; no banner without heat
-        }
         for e in events {
             switch e {
             case .heatStarted(let at): live.heatStartedAt = at

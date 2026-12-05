@@ -177,7 +177,14 @@ public struct RipScorer: Sendable {
         let gate = config.qualityGate.evaluate(samples)
 
         // Draw sensor → levels, pulls, puffs, hard pulls.
+        //
+        // Two input shapes: the raw sensor through `DrawNormalizer` (older Peaks), or the app's
+        // already-normalized direct level for the Proxy (`led/dif` is a pinned 0-1 inhale reading,
+        // not a proportional airflow value). Mixing them would make every Proxy pull score as a
+        // maximum, which is exactly what made Faceoff unplayable on the Proxy.
         var normalizer = DrawNormalizer(config: config.normalizer, peaks: priorPeaks)
+        let direct = samples.contains { $0.drawLevel != nil }
+        var wasPulling = false
         var puffs = PuffCounter(countAt: config.puffCountAt, rearmAt: config.puffRearmAt)
         var dips = TempDipDetector(config: config.tempDip)
         var levels: [Double] = []
@@ -189,40 +196,61 @@ public struct RipScorer: Sendable {
         var overStart: Double?
 
         for s in samples {
-            let out = normalizer.update(raw: s.drawRaw, time: s.time)
-            levels.append(out.level)
-            inPull.append(out.inPull || out.pullEnded)
-            puffs.update(level: out.level)
+            let level: Double
+            let pulling: Bool
+            let started: Bool
+            let ended: Bool
+            if direct {
+                level = FaceoffStats.clamp01(s.drawLevel ?? 0)
+                pulling = s.drawPulling ?? (level >= 0.9)
+                started = pulling && !wasPulling
+                ended = !pulling && wasPulling
+                wasPulling = pulling
+            } else {
+                let out = normalizer.update(raw: s.drawRaw, time: s.time)
+                level = out.level
+                pulling = out.inPull
+                started = out.pullStarted
+                ended = out.pullEnded
+            }
+            levels.append(level)
+            inPull.append(pulling || ended)
+            puffs.update(level: level)
             dips.update(time: s.time, tempF: s.tempF)
 
-            if out.pullStarted {
+            if started {
                 current = PullSegment(start: s.time, end: s.time, levels: [])
-                pullBaseline = normalizer.baseline ?? 0
+                pullBaseline = direct ? 0 : (normalizer.baseline ?? 0)
             }
-            if out.inPull {
-                current?.levels.append(out.level)
-                current?.lifts.append(Swift.max(0, s.drawRaw - pullBaseline))
+            if pulling {
+                current?.levels.append(level)
+                current?.lifts.append(Swift.max(0, (direct ? level : s.drawRaw) - pullBaseline))
             }
-            if out.pullEnded, var c = current {
+            if ended, var c = current {
                 c.end = s.time
                 pulls.append(c)
                 current = nil
             }
 
-            let over = out.level > config.pullWarnThreshold && s.state.isInCycle
-            if over, overStart == nil { overStart = s.time }
-            if !over, let st = overStart {
-                if s.time - st >= config.controlPenalty.minOverSeconds {
-                    hardPulls.append(HardPullEvent(start: st, duration: s.time - st))
+            // The direct reading saturates at 1.0 for every real pull, so it cannot tell a hard
+            // pull from a normal one. Skipping the control penalty is honest; inventing one would
+            // punish every Proxy pull.
+            if !direct {
+                let over = level > config.pullWarnThreshold && s.state.isInCycle
+                if over, overStart == nil { overStart = s.time }
+                if !over, let st = overStart {
+                    if s.time - st >= config.controlPenalty.minOverSeconds {
+                        hardPulls.append(HardPullEvent(start: st, duration: s.time - st))
+                    }
+                    overStart = nil
                 }
-                overStart = nil
             }
         }
         if var c = current, let last = samples.last {
             c.end = last.time
             pulls.append(c)
         }
-        if let st = overStart, let last = samples.last, last.time - st >= config.controlPenalty.minOverSeconds {
+        if !direct, let st = overStart, let last = samples.last, last.time - st >= config.controlPenalty.minOverSeconds {
             hardPulls.append(HardPullEvent(start: st, duration: last.time - st))
         }
 
@@ -248,7 +276,7 @@ public struct RipScorer: Sendable {
         return RipReport(breakdown: breakdown, pulls: pulls, hardPulls: hardPulls,
                          puffCount: puffs.count, tempDips: dips.dips,
                          dipAgreement: scored.isEmpty ? 0 : Double(agreeing) / Double(scored.count),
-                         gate: gate, drawPeaks: normalizer.peaks, windowOpen: open, windowClose: close)
+                         gate: gate, drawPeaks: direct ? priorPeaks : normalizer.peaks, windowOpen: open, windowClose: close)
     }
 
     // MARK: Components

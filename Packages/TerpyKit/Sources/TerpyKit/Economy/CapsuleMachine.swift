@@ -53,7 +53,7 @@ public struct CapsuleOutcome: Codable, Sendable, Equatable {
     public let rarity: CapsuleRarity
     /// The item drawn; `nil` when the catalog has no eligible item of this rarity.
     public let itemID: String?
-    /// True when the owner already owned the item (or the rarity was exhausted/empty).
+    /// True only when every eligible item is already owned, so the pull pays Terps instead.
     public let isDuplicate: Bool
     /// Terps paid for a duplicate (0 for a new item).
     public let duplicateTerps: Int
@@ -94,19 +94,46 @@ public enum CapsuleMachine {
     }
 
     /// One complete pull. Updates `pity`; never touches money (the House does that).
+    ///
+    /// Duplicates are not awarded. The rarity roll still follows the weights and pity, but the
+    /// item is picked from the unowned items of that rarity. If the rarity is complete the
+    /// capsule delivers the nearest rarity that still has a new item; only when every eligible
+    /// item is owned does it convert to Terps.
     public static func pull(catalog: [CapsuleCatalogItem], owned: Set<String>, config: EconomyConfig.Capsule,
                             pity: inout CapsulePity, rng: inout FaceoffRandom) -> CapsuleOutcome {
         let (rarity, forced) = rollRarity(config, pity: pity, rng: &rng)
         pity.record(rarity)
-        let pool = catalog.filter { $0.capsuleEligible && $0.capsuleRarity == rarity }
-            .sorted { $0.id < $1.id }
-        guard let item = rng.pick(pool) else {
+        let eligible = catalog.filter(\.capsuleEligible)
+        let unowned = eligible.filter { !owned.contains($0.id) }
+        guard !unowned.isEmpty else {
             return CapsuleOutcome(rarity: rarity, itemID: nil, isDuplicate: true,
                                   duplicateTerps: config.duplicateValue(rarity), pityTriggered: forced)
         }
-        let dup = owned.contains(item.id)
-        return CapsuleOutcome(rarity: rarity, itemID: item.id, isDuplicate: dup,
-                              duplicateTerps: dup ? config.duplicateValue(rarity) : 0, pityTriggered: forced)
+        let delivered = deliveryRarity(preferred: rarity, unowned: unowned)
+        let pool = unowned.filter { $0.capsuleRarity == delivered }
+            .sorted { $0.id < $1.id }
+        guard let item = rng.pick(pool) else {
+            return CapsuleOutcome(rarity: delivered, itemID: nil, isDuplicate: true,
+                                  duplicateTerps: config.duplicateValue(delivered), pityTriggered: forced)
+        }
+        return CapsuleOutcome(rarity: delivered, itemID: item.id, isDuplicate: false,
+                              duplicateTerps: 0, pityTriggered: forced)
+    }
+
+    /// The rolled rarity if it still has a new item, otherwise the nearest rarity that does.
+    /// Ties go to the better rarity, so a completed tier never feels like a downgrade.
+    private static func deliveryRarity(preferred: CapsuleRarity,
+                                       unowned: [CapsuleCatalogItem]) -> CapsuleRarity {
+        let available = CapsuleRarity.allCases.filter { r in
+            unowned.contains { $0.capsuleRarity == r }
+        }
+        if available.contains(preferred) { return preferred }
+        return available.min { a, b in
+            let da = Swift.abs(a.rank - preferred.rank)
+            let db = Swift.abs(b.rank - preferred.rank)
+            if da != db { return da < db }
+            return a.rank > b.rank
+        } ?? preferred
     }
 }
 

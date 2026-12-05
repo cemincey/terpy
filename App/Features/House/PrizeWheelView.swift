@@ -245,7 +245,9 @@ private struct WheelResultCard: View {
                     .font(theme.type.title)
                     .foregroundStyle(p.textPrimary)
                 if capsule.isDuplicate {
-                    Text("Already in your collection: +\(capsule.duplicateTerps) Terps")
+                    Text(capsule.itemID == nil
+                         ? "Every item collected: +\(capsule.duplicateTerps) Terps"
+                         : "Already in your collection: +\(capsule.duplicateTerps) Terps")
                         .font(theme.type.callout)
                         .foregroundStyle(p.textSecondary)
                 } else {

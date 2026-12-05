@@ -43,12 +43,21 @@ public struct FaceoffSample: Codable, Sendable, Equatable {
     /// Draw sensor value (`/p/app/led/dif` decoded, §7.8.3). Unitless; the normalizer adapts.
     public var drawRaw: Double
     public var state: FaceoffHeatState
+    /// Already-normalized 0-1 level from the app's direct detector (Proxy `direct01`). When set,
+    /// scoring uses this instead of feeding `drawRaw` to `DrawNormalizer`: the Proxy's inhale
+    /// reading is a pinned 0-1 signal, so the adaptive normalizer reads every pull as a maximum.
+    public var drawLevel: Double?
+    /// True while that detector says a pull is in progress. Only meaningful with `drawLevel`.
+    public var drawPulling: Bool?
 
-    public init(time: Double, tempF: Double, drawRaw: Double, state: FaceoffHeatState) {
+    public init(time: Double, tempF: Double, drawRaw: Double, state: FaceoffHeatState,
+                drawLevel: Double? = nil, drawPulling: Bool? = nil) {
         self.time = time
         self.tempF = tempF
         self.drawRaw = drawRaw
         self.state = state
+        self.drawLevel = drawLevel
+        self.drawPulling = drawPulling
     }
 }
 

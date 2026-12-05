@@ -126,7 +126,7 @@ extension LedgerKind {
         case .propRefund: "Prop bet returned"
         case .propLoss: "Prop bet lost"
         case .capsulePull: "Capsule pull"
-        case .capsuleDuplicate: "Duplicate converted"
+        case .capsuleDuplicate: "Capsule collection bonus"
         case .wheelPrize: "Weekly wheel"
         case .slotsBet: "Terp Slots bet"
         case .slotsWin: "Terp Slots win"

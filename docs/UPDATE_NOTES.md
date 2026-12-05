@@ -1,5 +1,27 @@
 # Terpy — update notes
 
+## v2.4.2 (build 14) — bot games read your pulls, and capsules stop repeating
+
+v2.4.1 fixed the Dab meter. Bot games were still broken: their round scoring and Rip Meter used a
+separate adaptive normalizer on the Proxy's inhale reading, so a pull scored as a maximum or got
+absorbed into the baseline and disappeared. Capsules could award an item you already owned.
+
+**Faceoff and every bot mode**
+- On a Proxy, a round now uses the same direct detector as the Dab meter. Pulls register at the
+  real time they happen, the live screen shows `Pulls n` and `Hit x.x s`, and scoring counts each
+  pull once.
+- The `too hard` warning is skipped on the Proxy: its sensor saturates at 1.0 for every pull and
+  cannot tell a hard pull from a normal one. You are not punished for a limit the sensor cannot
+  measure. Older Peaks keep the warning.
+- Demo, Ghost rounds on another device, and older Peaks still use the adaptive path unchanged.
+- The round's Rip Score is built from timing, consistency, temperature and efficiency on the
+  Proxy; smoothness is neutral because the sensor does not report it.
+
+**Capsules**
+- A pull never awards a cosmetic you already own. The rarity roll is unchanged; if that rarity is
+  complete, the capsule delivers the nearest rarity that still has something new.
+- Once the whole collection is complete, a capsule pays Terps instead. The odds sheet says so.
+
 ## v2.4.1 (build 13) — the draw meter actually measures draws
 
 The Proxy's inhale sensor is not a proportional airflow value. A labeled capture shows it jumps

@@ -455,6 +455,9 @@ struct FaceoffLiveView: View {
             TempCurve(points: live.curve, target: live.targetF, color: p.accent)
             HStack {
                 Text("Pulls \(live.pulls)")
+                if live.hitSeconds > 0 {
+                    Text(String(format: "Hit %.1f s", live.hitSeconds))
+                }
                 Spacer()
                 if live.hardPullWarnings > 0 {
                     Label("\(live.hardPullWarnings) too hard", systemImage: "exclamationmark.triangle.fill")

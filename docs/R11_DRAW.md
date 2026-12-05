@@ -108,11 +108,48 @@ No existing adaptive path changed.
    inhale**, then repeat.
 6. Settings → Advanced → Diagnostics → Sensor check should show **Proxy 0-1 (direct)**, the live
    hit time and the puff count.
+7. Play one bot round: pulls should increment `Pulls`, `Hit x.x s` should rise, and no `too hard`
+   line should appear on the Proxy.
+8. Pull a capsule while a rarity is partly owned: the item must be one you don't own yet. When the
+   whole collection is complete it should say **Every item collected** and pay Terps.
 
-## 6. Next
+## 6. R11b — the bot games were the missing half
 
+The R11 fix covered the Dab/heat meter only. The owner's next report was specific: bot games either
+did not register a pull or registered it as maximum strength, while the heat recorder in the same
+cycle counted three pulls. That split confirmed the remaining path.
+
+`FaceoffStore` and `RipScorer` were still feeding the Proxy's raw `led/dif` into `DrawNormalizer`.
+On the Proxy that signal sits at 1.0 during a pull, so the first pull normalized to a maximum, the
+normalizer then drifted its baseline up to the pinned value, and later pulls had no lift left. The
+round's Rip Meter therefore pegged, the score was built from the wrong levels, and the hard-pull
+watch fired on every pull.
+
+R11b closes that path without touching the adaptive one:
+
+- `FaceoffSample` gained optional `drawLevel` / `drawPulling`. Old archived samples decode with
+  both nil because the fields are optional in the synthesized Codable form.
+- `RipScorer` uses the direct fields when present: pull boundaries come from `drawPulling`, levels
+  from `drawLevel`, and `drawPeaks` returns the carried peaks unchanged. Smoothness is neutral
+  because the sensor does not report it; hard-pull penalties are skipped because the signal
+  saturates for every pull. Adaptive scoring is byte-for-byte the old path.
+- `FaceoffStore` reads the heat recorder's direct level during a Proxy round, shows `Hit x.x s` and
+  the per-round pull count, and no longer calls `faceoffDraw()` (one less read in the round loop).
+- Calibration is unchanged. Its raw pull detection still works on the Proxy, and the peaks it
+  saves are simply unused in direct mode.
+
+Capsules were the other report. `CapsuleMachine.pull` now excludes owned items before picking;
+the rolled rarity is honoured when it still has something new, otherwise the nearest rarity with a
+new item is used (ties go to the better rarity). When every eligible item is owned, the capsule
+pays Terps under the existing `capsuleDuplicate` ledger entry. The reveal card, wheel reveal,
+VoiceOver text and odds sheet now say "every item collected" instead of showing duplicate items.
+
+## 7. Next
+
+- Play one real bot match on the Proxy and confirm pulls count once each, `Hit` rises, and no
+  "too hard" line appears.
+- Pull a capsule with a partly complete collection and confirm the item is always new.
 - Capture one real cycle's raw `led/dif` / `dia` samples (Sensor check CSV) and tune the 0.90 /
   0.86 thresholds and the 0.55 / 0.60 lag constants if the hit times feel short or long.
-- Move the Faceoff live bridge to `InhaleMeter` and re-tune Rip Score for the direct signal.
 - Add a "draw sensor paused" one-tap route to Lights → Motion (deep link), so the fix is two taps.
 - Remove the hidden Live route after one release.

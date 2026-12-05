@@ -146,4 +146,58 @@ final class R11DrawTests: XCTestCase {
         XCTAssertEqual(rec.drawSensorMode, .adaptive)
         XCTAssertEqual(InhaleMeter().puffs, 0)
     }
+
+    // MARK: - Faceoff scoring on the direct signal
+
+    private func directSamples(pulls: Int) -> [FaceoffSample] {
+        var samples: [FaceoffSample] = []
+        var t = 0.0
+        func add(_ pulling: Bool) {
+            samples.append(FaceoffSample(time: t, tempF: 505, drawRaw: pulling ? 1 : 0,
+                                         state: .active,
+                                         drawLevel: pulling ? 1 : 0,
+                                         drawPulling: pulling))
+            t += 0.2
+        }
+        for _ in 0..<5 { add(false) }
+        for _ in 0..<pulls {
+            for _ in 0..<5 { add(true) }
+            for _ in 0..<5 { add(false) }
+        }
+        return samples
+    }
+
+    func testFaceoffDirectLevelScoresPullsWithoutMaxStrengthPenalty() {
+        let samples = directSamples(pulls: 2)
+        let intent = FaceoffProfileIntent(targetTempF: 505)
+        let report = RipScorer().score(samples, intent: intent, windowOpen: 0)
+        XCTAssertEqual(report.pulls.count, 2, "every real pull must register")
+        XCTAssertEqual(report.puffCount, 2)
+        XCTAssertTrue(report.hardPulls.isEmpty, "a binary sensor must not flag every pull as too hard")
+        XCTAssertEqual(report.drawPeaks, [], "the adaptive peak history is not used in direct mode")
+        XCTAssertGreaterThan(report.breakdown.timing, 0)
+    }
+
+    func testFaceoffAdaptiveSamplesStillUseTheNormalizer() {
+        // A proportional sensor: a lift above the resting baseline is a pull.
+        var samples: [FaceoffSample] = []
+        var t = 0.0
+        for i in 0..<40 {
+            let pulling = (10...16).contains(i) || (28...34).contains(i)
+            samples.append(FaceoffSample(time: t, tempF: 505,
+                                         drawRaw: pulling ? 0.35 : 0.03, state: .active))
+            t += 0.2
+        }
+        let intent = FaceoffProfileIntent(targetTempF: 505)
+        let report = RipScorer(config: .default, priorPeaks: [0.3]).score(samples, intent: intent, windowOpen: 0)
+        XCTAssertEqual(report.pulls.count, 2)
+    }
+
+    func testFaceoffSampleDecodesWithoutTheDirectFields() throws {
+        // Archived rounds and old backups must keep decoding after the optional fields were added.
+        let json = #"{"time":1,"tempF":500,"drawRaw":0.1,"state":"active"}"#
+        let sample = try JSONDecoder().decode(FaceoffSample.self, from: Data(json.utf8))
+        XCTAssertNil(sample.drawLevel)
+        XCTAssertNil(sample.drawPulling)
+    }
 }
