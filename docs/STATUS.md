@@ -32,6 +32,7 @@ The 20-item UX review, built as one release. Full status table: `docs/R8_FEEL.md
 
 ### Next
 - Owner: sideload the v2.2.0 IPA, run the normal smoke test plus the recap/advice path on a real cycle and a device-button cycle. Send the Diagnostics export if the new text looks wrong.
+- **R9 brief is written:** `docs/R9_AESTHETIC_PROMPT.md` — aesthetic rehaul, flow cleanup, haptics/feedback contract, and three new themes (Signal, Foundry, Vellum). Slice 0 is an audit + design contract; no UI changes until the owner approves it.
 
 ---
 
