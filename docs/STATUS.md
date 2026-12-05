@@ -32,8 +32,13 @@ R9 gave the app a visual system. R10 finishes the shape it exposed. Full record:
   the new quiet-confirmation test for the R10 events).
 - **Syntax:** `swiftc -parse` clean on 162 app/extension files.
 - **Gates:** `check-spacing.ps1` and the stricter `check-haptics.ps1` pass.
-- **Compiled:** pending.
-- **Rendered:** pending; `claim` and `firstDab` were added to the screenshot harness.
+- **Compiled:** IPA run `47476007024` green on `macos-15-intel`;
+  `build-output/r10/Terpy-2.4.0-unsigned.ipa` (8.2 MB; `com.terpy.app` 2.4.0 (12), iOS 26.0 min,
+  widget extension 2.4.0 (12) embedded, Live Activities enabled).
+- **Rendered:** screenshot run `47476866134` green; 57 images in
+  `build-output/r10/shots/…/screenshots/`, including the new **claim** and **firstDab** steps in
+  Alchemy dark and light, plus the three R9 themes. Every screen marker resolved and no test
+  crashed. The images were checked by palette/presence, not eyeballed.
 
 ### Not done (deliberate)
 - **`HeatView` is not deleted.** It is a hidden route for one release; delete it after Dab has run

@@ -85,8 +85,9 @@ exposed: one screen for a dab, one short first run, and a feedback layer that ca
 
 - TerpyKit: `swift test --filter R9FeedbackTests` — 10 tests, 0 failures (one new quiet-confirmation
   test covering the R10 events).
-- Full suite: see `docs/STATUS.md` for the final count.
+- Full suite: **693 XCTest, 1 skipped, 0 failures**.
 - `swiftc -parse` clean on 162 app/extension files.
 - `check-spacing.ps1` and `check-haptics.ps1` pass; the haptics gate now covers raw service calls.
-- IPA + screenshots: recorded in `docs/STATUS.md`. `claim` and `firstDab` are now captured by the
-  harness.
+- IPA run `47476007024` green: `build-output/r10/Terpy-2.4.0-unsigned.ipa` (2.4.0 build 12).
+- Screenshot run `47476866134` green: 57 images, including the new claim and first-dab steps.
+  Captures were checked for palette and presence, not eyeballed.

@@ -32,9 +32,8 @@ one short first run, and one feedback path that cannot drift.
 **Not in this build:** the old Live screen is kept as a hidden route for one release; widget and
 Live Activity layouts are unchanged beyond face, marks and rules. See `docs/R10_ONE_SURFACE.md`.
 
-**Not verified yet:** build and screenshots are recorded in `docs/STATUS.md`. Nothing has run on
-hardware; the first-dab demo has not been watched, and the three tabs have not been used for a real
-cycle.
+**Not verified yet:** the IPA and 57 screenshots built in CI; nothing has run on hardware. The
+first-dab demo has not been watched, and the three tabs have not been used for a real cycle.
 
 ## v2.3.0 (build 11) — Instrument
 
