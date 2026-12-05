@@ -2,7 +2,7 @@
 
 _Updated 2026-12-05 (R11c: full rips + bot heat settings)._
 
-## R11c — Full rips, no preheat hit, correct bot heat (v2.4.3, build 15) · in progress
+## R11c — Full rips, no preheat hit, correct bot heat (v2.4.3, build 15) · built, waiting for a real match
 
 The owner's real Proxy test after v2.4.2 showed three separate faults: only part of a rip counted,
 the first seconds of heating scored as a rip, and bot matches heated 570 °F regardless of the bot
@@ -36,9 +36,15 @@ or preferred temp.
   including a never-exceed cap. Bot's Rules scoring uses that applied target, never a stale preset.
 
 ### Verification record
-- **Tested (Windows, TerpyKit):** pending final run (new arm/merge/preheat-window tests).
-- **Syntax / gates:** pending.
-- **Compiled / IPA:** pending.
+- **Tested (Windows, TerpyKit):** 708 XCTest, 1 skipped, 0 failures (new arm, preheat-leftover,
+  dip-merge and pre-window Faceoff tests).
+- **Syntax:** `swiftc -parse` clean on 286 app/extension/package files.
+- **Gates:** `check-spacing.ps1` and `check-haptics.ps1` pass.
+- **Compiled:** IPA run `47563169836` green (2.4.3, build 15). Archive, widget embed and ad-hoc
+  signing all passed.
+- **Deliverable:** `build-output/r11c/Terpy-2.4.3-unsigned.ipa`. Verified: Info.plist 2.4.3 / 15,
+  embedded widget matches, binary contains the new arm/merge fields, restore strings and applied
+  temp fields.
 - **Hardware:** not verified; needs one real bot match and one Your Rules round.
 
 ## R11b — Bot-game pulls and capsule duplicates (v2.4.2, build 14) · built, waiting for a real match

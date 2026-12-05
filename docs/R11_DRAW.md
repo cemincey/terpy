@@ -189,8 +189,9 @@ on a profile a previous Bot's Rules match changed; the session log shows a Seth 
   never-exceed cap. A 575 °F request applied as 570 °F is labelled that way and scored against
   570 °F.
 
-Verification: 708 XCTest (0 failures), parse clean on 286 files, both gates pass. IPA and hardware
-verification pending.
+Verification: 708 XCTest (0 failures), parse clean on 286 files, both gates pass, and IPA run
+`47563169836` is green. Artifact: `build-output/r11c/Terpy-2.4.3-unsigned.ipa` (2.4.3 / build 15,
+widget embedded). Hardware is still the real test.
 
 ## 8. Next
 
