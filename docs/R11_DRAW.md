@@ -144,6 +144,10 @@ new item is used (ties go to the better rarity). When every eligible item is own
 pays Terps under the existing `capsuleDuplicate` ledger entry. The reveal card, wheel reveal,
 VoiceOver text and odds sheet now say "every item collected" instead of showing duplicate items.
 
+Verification for this slice: 705 XCTest (0 failures), parse clean on 286 files, both gates pass,
+and IPA run `47518132797` is green. Artifact: `build-output/r11b/Terpy-2.4.2-unsigned.ipa`
+(2.4.2 / build 14, widget embedded). Hardware is still the real test.
+
 ## 7. Next
 
 - Play one real bot match on the Proxy and confirm pulls count once each, `Hit` rises, and no

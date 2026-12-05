@@ -2,7 +2,7 @@
 
 _Updated 2026-12-05 (R11b: bot games + capsule duplicates)._
 
-## R11b — Bot-game pulls and capsule duplicates (v2.4.2, build 14) · in progress
+## R11b — Bot-game pulls and capsule duplicates (v2.4.2, build 14) · built, waiting for a real match
 
 The owner reported that bot games still did not read pulls: a pull either never registered or
 counted as maximum strength. The Dab meter itself was fixed in R11; the games were not. Capsules
@@ -27,10 +27,14 @@ stopped seeing later pulls. The heat path already used the direct detector; Face
 - Demo, Ghost on another device, and older Peaks still use the adaptive path unchanged.
 
 ### Verification record
-- **Tested (Windows, TerpyKit):** pending for this slice (4 new tests: direct Faceoff scoring,
-  adaptive regression, old-sample decoding, capsule no-duplicate/complete-collection).
-- **Syntax / gates:** pending.
-- **Compiled / IPA:** pending.
+- **Tested (Windows, TerpyKit):** 705 XCTest, 1 skipped, 0 failures (4 new tests: direct Faceoff
+  scoring, adaptive regression, old-sample decoding, capsule no-duplicate/complete-collection).
+- **Syntax:** `swiftc -parse` clean on 286 app/extension/package files.
+- **Gates:** `check-spacing.ps1` and `check-haptics.ps1` pass.
+- **Compiled:** IPA run `47518132797` green (2.4.2, build 14). Archive, widget embed and ad-hoc
+  signing all passed.
+- **Deliverable:** `build-output/r11b/Terpy-2.4.2-unsigned.ipa`. Verified: Info.plist 2.4.2 / 14,
+  embedded widget matches, binary contains the direct Faceoff fields and the new capsule wording.
 - **Hardware:** not verified; needs a real bot match and a capsule pull.
 
 ## R11 — Draw meter fix (v2.4.1, build 13) · built, waiting for a real cycle
