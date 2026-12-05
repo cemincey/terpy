@@ -21,7 +21,7 @@ struct HeatView: View {
         let badgeRow = ax ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.xs))
                           : AnyLayout(HStackLayout(spacing: Space.xs))
         let available = model.deviceAvailable
-        TScreen(id: "heat", title: "Heat", subtitle: "This cycle, timers and history", showsGear: true, mode: .laboratory) {
+        TScreen(id: "heat", title: "Live", subtitle: "This cycle, timers and history", showsGear: true, mode: .laboratory) {
             // Live status.
             TCard {
                 statusRow {

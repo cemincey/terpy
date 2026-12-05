@@ -3,8 +3,9 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The 5-tab shell (§5.4, v2 D1: Home · Heat · Ramp · Lights · 1v1; Settings is a gear in each tab's header):
-/// one NavigationStack per tab, themed tab bar.
+/// The R9 shell: four visible tabs (Dab · Live · Tune · Play; Settings is a gear in each tab's
+/// header), one NavigationStack per tab and a themed tab bar. Lights stays a route (deep links and
+/// the Tune hub) but no longer takes a tab of its own.
 struct ShellView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -23,7 +24,12 @@ struct ShellView: View {
             switch model.selectedTab {
             case .home: NavigationStack { HomeView().settingsDestination() }.id(token(.home))
             case .heat: NavigationStack { HeatView().settingsDestination() }.id(token(.heat))
-            case .ramp: NavigationStack { RampView().settingsDestination() }.id(token(.ramp))
+            case .ramp:
+                NavigationStack {
+                    // A terpy://ramp import preview needs the Ramp screen itself; otherwise Tune is the hub.
+                    if model.pendingRampImport != nil { RampView().settingsDestination() }
+                    else { TuneView().settingsDestination() }
+                }.id(token(.ramp))
             case .lights: NavigationStack { LightsView().settingsDestination() }.id(token(.lights))
             case .faceoff: NavigationStack { FaceoffView().settingsDestination() }.id(token(.faceoff))
             }

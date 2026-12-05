@@ -22,7 +22,100 @@ struct ThemedBackdrop: View {
             // Very slow 45 s drift of the centre point (±0.08 / ±0.07 of the screen: slow and
             // small enough to read as breathing, not motion); static when `moving` is false.
             MeshBackdrop(colors: colors, driftSeconds: moving ? 45 : nil)
+        case .field:
+            FieldBackdrop()
+        case .foundry:
+            FoundryBackdrop()
+        case .paper:
+            PaperBackdrop()
         }
+    }
+}
+
+// MARK: - R9 backdrops (Signal, Foundry, Vellum)
+
+/// Signal: a black field with a sparse 1 pt grid. Static, no glow, no gradient. The grid is a
+/// measurement aid, not decoration; it stays under 8 % so it never competes with the dial.
+private struct FieldBackdrop: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Canvas { ctx, size in
+            let step: CGFloat = 28
+            var path = Path()
+            var x: CGFloat = 0
+            while x <= size.width {
+                path.move(to: CGPoint(x: x, y: 0))
+                path.addLine(to: CGPoint(x: x, y: size.height))
+                x += step
+            }
+            var y: CGFloat = 0
+            while y <= size.height {
+                path.move(to: CGPoint(x: 0, y: y))
+                path.addLine(to: CGPoint(x: size.width, y: y))
+                y += step
+            }
+            ctx.stroke(path, with: .color(theme.palette.stroke.opacity(0.55)), lineWidth: 0.5)
+        }
+        .background(theme.palette.background)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Foundry: concrete ground with ledger rules, heavier at the top edge. Each screen reads like a
+/// printed form without drawing a fake paper texture or any image.
+private struct FoundryBackdrop: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Canvas { ctx, size in
+            let step: CGFloat = 32
+            var rules = Path()
+            var y: CGFloat = step
+            while y <= size.height {
+                rules.move(to: CGPoint(x: 0, y: y))
+                rules.addLine(to: CGPoint(x: size.width, y: y))
+                y += step
+            }
+            ctx.stroke(rules, with: .color(theme.palette.stroke.opacity(0.22)), lineWidth: 0.5)
+            var header = Path()
+            header.move(to: CGPoint(x: 16, y: 12))
+            header.addLine(to: CGPoint(x: size.width - 16, y: 12))
+            header.move(to: CGPoint(x: 16, y: 16))
+            header.addLine(to: CGPoint(x: size.width - 16, y: 16))
+            ctx.stroke(header, with: .color(theme.palette.stroke.opacity(0.55)), lineWidth: 1)
+        }
+        .background(theme.palette.background)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Vellum: paper ground, faint ruling and one margin rule. The red margin is the only accent on
+/// the field; the owner's cards sit on top of it as clean pages.
+private struct PaperBackdrop: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Canvas { ctx, size in
+            let step: CGFloat = 28
+            var ruling = Path()
+            var y: CGFloat = 48
+            while y <= size.height {
+                ruling.move(to: CGPoint(x: 0, y: y))
+                ruling.addLine(to: CGPoint(x: size.width, y: y))
+                y += step
+            }
+            ctx.stroke(ruling, with: .color(theme.palette.stroke.opacity(0.35)), lineWidth: 0.5)
+            var margin = Path()
+            margin.move(to: CGPoint(x: 24, y: 0))
+            margin.addLine(to: CGPoint(x: 24, y: size.height))
+            ctx.stroke(margin, with: .color(theme.palette.accent.opacity(0.35)), lineWidth: 1)
+        }
+        .background(theme.palette.background)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

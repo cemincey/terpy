@@ -246,3 +246,15 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Home order:** compact profile header + pencil, action, live briefing, session, recap, presets (last used first), Looks, then Profiles/Ramp/Care/Today/House.
 - **Not shipped:** ride-along 1v1 (needs a raw-draw/state bridge into `FaceoffSample`; deferred to R9), scripted first-run demo, tab restructure, theme consolidation, weekly report.
 - **Version 2.2.0 (10).** 683 XCTest, 1 skipped, 0 failures; parse clean on 159 files; spacing and haptics gates pass. Not rendered or run on hardware.
+
+## 2026-12-04 - R9 "Instrument" release
+- **Scope:** aesthetic rehaul, flow cleanup, feedback vocabulary and three new themes, shipped as one release (v2.3.0, build 11). Full record in `docs/R9_AESTHETIC.md`.
+- **Shell:** the brief's fallback, not the full restructure. Four visible tabs (Dab - Live - Tune - Play); Lights is a route and a Tune row. `AppTab` raw values are unchanged so deep links, the screenshot harness and old snapshots keep working.
+- **Theme choice moved after the first dab.** Onboarding no longer contains the theme step (`OnboardingStep.allCases` excludes it, the case stays for the harness). A one-time Home card appears after the first recorded cycle; existing owners with a stored theme never see it.
+- **New capability token, not a theme check:** `SurfaceStyle.ruled` (paper: small radius, hairline edge, bottom rule, margin rule). Signal and Foundry reuse `.plate` with their own `PlateStyle`; Vellum uses `.ruled`. Every switch over `SurfaceStyle` was updated.
+- **Three new backdrops:** `.field` (measurement grid), `.foundry` (ledger rules), `.paper` (ruling + margin). All Canvas, static, no assets.
+- **Feedback is one table:** `FeedbackPlanner` (TerpyKit, 15 events) decides haptic/sound/banner; `FeedbackCenter` applies it. `HeatStore` no longer owns ad-hoc haptics for commands; Ready and cycle-saved go through the same table. Emergency banner is written once.
+- **Haptics default stays Subtle.** The brief recommended Full; changing an existing owner's default is a surprise, so Full stays one tap away.
+- **Alternate icons deferred** for the three themes (no icon art; primary T used, which the brief allows). Widget palettes match the themes; widget layouts were not redesigned.
+- **Not done:** literal Home/Heat merge and a three-screen onboarding. Reasons in `docs/R9_AESTHETIC.md` §4.
+- **Verification:** 692 XCTest, 1 skipped, 0 failures; parse clean on 162 files; spacing and haptics gates pass; contrast computed (Signal 17.7/8.1/17.7/6.3, Foundry 12.4/6.5/6.6/5.3, Vellum light 16.2/7.0/8.3/6.9, dark 13.4/7.1/5.9/5.1). No screenshot run; IPA run recorded in STATUS.

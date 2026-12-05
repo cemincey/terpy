@@ -24,7 +24,7 @@ struct StatsView: View {
             }
             SettingsNote("No sessions yet. Every heat cycle (from Terpy or the device button) is logged here.")
             if model.deviceAvailable {
-                TButton("Go to Heat", systemImage: "flame", fullWidth: true) { model.selectedTab = .heat }
+                TButton("Go to Live", systemImage: "flame", fullWidth: true) { model.selectedTab = .heat }
             } else {
                 TButton("Connect a device", systemImage: "dot.radiowaves.left.and.right", kind: .primary, fullWidth: true) { connectAction() }
                 if !model.demoMode {

@@ -34,6 +34,10 @@ enum HapticsLevel: String, CaseIterable, Identifiable, Sendable {
 
 enum OnboardingStep: String, CaseIterable, Sendable {
     case welcome, theme, bluetooth, scan, connect
+
+    /// R9: the flow no longer asks for a look before the first dab. The step stays for the
+    /// screenshot harness and old links, but it is not part of the path.
+    static var allCases: [OnboardingStep] { [.welcome, .bluetooth, .scan, .connect] }
 }
 
 /// App-wide UI state: theme, appearance, Demo mode, onboarding and tab selection.
@@ -56,6 +60,9 @@ final class AppModel {
     private(set) var appearance: AppearanceMode
     private(set) var demoMode: Bool
     private(set) var hasOnboarded: Bool
+    /// R9: true once the owner has chosen a look (or skipped the one-time invitation). The theme
+    /// question moved to after the first cycle; new installs start on the default theme.
+    private(set) var themePicked: Bool
     private(set) var units: TempUnit
     private(set) var haptics: HapticsLevel
     /// Settings → Sound effects (N3 §4.3). Default on; mirrored into `SoundService.enabled`.
@@ -93,6 +100,7 @@ final class AppModel {
         static let sound = "terpy.soundEffects"
         static let reduceMotion = "terpy.reduceMotion", reduceTransparency = "terpy.reduceTransparency"
         static let themeVariant = "terpy.themeVariant", crt = "terpy.crt"
+        static let themePicked = "terpy.themePicked"
     }
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments, defaults: UserDefaults = .standard) {
@@ -115,6 +123,8 @@ final class AppModel {
         appearance = AppearanceMode(rawValue: arg("appearance") ?? (shots ? "" : defaults.string(forKey: Key.appearance) ?? "")) ?? .system
         demoMode = arguments.contains("-demo") || (!shots && defaults.bool(forKey: Key.demo))
         hasOnboarded = !shots && defaults.bool(forKey: Key.onboarded)
+        let savedPick: Bool? = defaults.object(forKey: Key.themePicked).map { _ in defaults.bool(forKey: Key.themePicked) }
+        themePicked = shots || (savedPick ?? (defaults.string(forKey: Key.theme) != nil))
         units = TempUnit(rawValue: shots ? "" : defaults.string(forKey: Key.units) ?? "") ?? .fahrenheit
         let hapticsLevel = HapticsLevel(rawValue: shots ? "" : defaults.string(forKey: Key.haptics) ?? "") ?? .subtle
         haptics = hapticsLevel
@@ -187,7 +197,18 @@ final class AppModel {
 
     // MARK: Mutations (persisted unless in screenshot mode)
 
-    func setTheme(_ id: ThemeID) { themeID = id; save(id.rawValue, Key.theme) }
+    func setTheme(_ id: ThemeID) {
+        themeID = id
+        themePicked = true
+        save(id.rawValue, Key.theme)
+        save(true, Key.themePicked)
+    }
+
+    /// The one-time post-first-dab invitation was dismissed without changing the theme.
+    func markThemePicked() {
+        themePicked = true
+        save(true, Key.themePicked)
+    }
     func setThemeVariant(_ id: String?) {
         if themeID == .alchemy, let id, ThemeCatalog.variants(themeID).contains(where: { $0.id == id }) {
             setAppearance(id == "Albedo" ? .light : .dark)

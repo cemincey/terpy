@@ -13,13 +13,8 @@ struct SettingsView: View {
         let p = theme.palette
         let settings = M8Hub.settings(model)
         TScreen(id: "settings", title: "Settings", showsNavBar: true, mode: .laboratory) {
-            TSectionLabel(text: "Your data")
-            TCard {
-                SettingsLinkRow(title: "Stats & history", detail: "Sessions, charts, export", systemImage: "chart.bar.xaxis",
-                                accessibilityID: "settings.stats") { StatsView() }
-                SettingsLinkRow(title: "Care & maintenance", detail: "Cleaning, parts, battery, help", systemImage: "sparkles",
-                                accessibilityID: "settings.care") { CareView() }
-            }
+            TSectionLabel(text: "Device")
+            deviceCard
 
             TSectionLabel(text: "Theme")
             ThemePickerGrid(selection: model.themeID) { model.setTheme($0) }
@@ -66,7 +61,7 @@ struct SettingsView: View {
                 Task { await AlternateIcons.shared.applyForTheme(iconName: ThemeCatalog.appIconName(newID)) }
             }
 
-            TSectionLabel(text: "Units & feel")
+            TSectionLabel(text: "Dab")
             TCard {
                 Text("Temperature")
                     .font(theme.type.body)
@@ -101,10 +96,7 @@ struct SettingsView: View {
                     .foregroundStyle(p.textSecondary)
             }
 
-            TSectionLabel(text: "Device")
-            deviceCard
-
-            TSectionLabel(text: "1v1")
+            TSectionLabel(text: "Play")
             TCard {
                 SettingsLinkRow(title: "Roster", detail: "Rename bots, parody aliases", systemImage: "person.2",
                                 accessibilityID: "settings.roster") {
@@ -117,11 +109,19 @@ struct SettingsView: View {
             TCard {
                 SettingsLinkRow(title: "Notifications", detail: "Choose each kind", systemImage: "bell.badge",
                                 accessibilityID: "settings.notifications") { NotificationSettingsView() }
-                SettingsLinkRow(title: "Data & privacy", detail: "Backup, restore, export, reset", systemImage: "externaldrive",
-                                accessibilityID: "settings.data") { DataPrivacyView() }
             }
 
             BackgroundSettingsSection()   // M9: signing expiry, Lock Screen activity, widgets, background log
+
+            TSectionLabel(text: "Data")
+            TCard {
+                SettingsLinkRow(title: "Stats & history", detail: "Sessions, charts, export", systemImage: "chart.bar.xaxis",
+                                accessibilityID: "settings.stats") { StatsView() }
+                SettingsLinkRow(title: "Care & maintenance", detail: "Cleaning, parts, battery, help", systemImage: "sparkles",
+                                accessibilityID: "settings.care") { CareView() }
+                SettingsLinkRow(title: "Data & privacy", detail: "Backup, restore, export, reset", systemImage: "externaldrive",
+                                accessibilityID: "settings.data") { DataPrivacyView() }
+            }
 
             TSectionLabel(text: "Advanced")
             TCard {

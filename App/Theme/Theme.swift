@@ -6,7 +6,7 @@ import TerpyKit
 // motion only from `Theme` via `@Environment(\.theme)` — never hard-coded values.
 
 enum ThemeID: String, CaseIterable, Identifiable, Sendable {
-    case glassware, softClay, tagged, sage, grandaddyPurp, alchemy
+    case glassware, softClay, tagged, sage, grandaddyPurp, alchemy, signal, foundry, vellum
 
     var id: String { rawValue }
 
@@ -18,6 +18,9 @@ enum ThemeID: String, CaseIterable, Identifiable, Sendable {
         case .sage: "Sage"
         case .grandaddyPurp: "Grandaddy Purp"
         case .alchemy: "Alchemy"
+        case .signal: "Signal"
+        case .foundry: "Foundry"
+        case .vellum: "Vellum"
         }
     }
 
@@ -29,6 +32,9 @@ enum ThemeID: String, CaseIterable, Identifiable, Sendable {
         case .sage: "A greenhouse at dusk, frosted and quiet"
         case .grandaddyPurp: "Smoked glass lit from inside by violet"
         case .alchemy: "A ruled instrument · gold on soot"
+        case .signal: "One bit of light on a black field"
+        case .foundry: "Stamped steel, safety orange, chalk"
+        case .vellum: "Paper, black ink, one red stamp"
         }
     }
 
@@ -78,7 +84,8 @@ enum ThemeCatalog {
 
 /// How surfaces are drawn.
 /// `.plate` (v2 R3): 0-radius hairline plates with registration marks; inversion for pressed/selected.
-enum SurfaceStyle: Sendable { case glass, clay, sticker, plate }
+/// `.ruled` (R9): paper — a small radius, a hairline edge, a bottom rule and a margin rule on cards.
+enum SurfaceStyle: Sendable { case glass, clay, sticker, plate, ruled }
 
 enum HapticStyle: Sendable { case soft, physical, snappy }
 
@@ -128,6 +135,12 @@ enum BackdropStyle: Sendable {
     case canopy([Color])
     /// Grandaddy Purp: 3×3 mesh (9 colours) on a very slow 45 s drift.
     case void([Color])
+    /// R9 Signal: black with a sparse measurement grid.
+    case field
+    /// R9 Foundry: concrete with ledger rules and a double header rule.
+    case foundry
+    /// R9 Vellum: paper with faint ruling and a red margin rule.
+    case paper
 }
 
 /// How wins are celebrated. Read only by `CelebrationBurst` (App/Components/Celebration.swift).
@@ -290,6 +303,9 @@ extension Theme {
         case .sage: Theme.sage(ctx)
         case .grandaddyPurp: Theme.grandaddyPurp(ctx)
         case .alchemy: Theme.opus(id: .alchemy, ctx, palette: Theme.opusPalette(for: ctx))
+        case .signal: Theme.signal(ctx)
+        case .foundry: Theme.foundry(ctx)
+        case .vellum: Theme.vellum(ctx)
         }
         return base.applyingCosmetics(ctx.cosmetics)
     }
@@ -309,6 +325,15 @@ extension Theme {
 }
 
 extension ThemeTypography {
+    /// R9: six semantic levels, mapped onto the existing faces so no view needs a size literal.
+    /// New and edited views read these; the older names stay for the views not yet migrated.
+    var screenTitle: Font { display }
+    var sectionTitle: Font { title }
+    var bodyCopy: Font { body }
+    var dataValue: Font { numerals }
+    var captionText: Font { caption }
+    var actionLabel: Font { label }
+
     /// System-font typography (no bundled faces) — the font design hook. `heading` is the design
     /// for `display` and `title`, `celebration` for the big win numerals, `text` for everything
     /// else. Sage passes `.serif` (New York) for heading + celebration. Numerals always stay

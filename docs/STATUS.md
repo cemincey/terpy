@@ -1,6 +1,53 @@
 # Terpy — Status
 
-_Updated 2026-12-04 (R8)._
+_Updated 2026-12-04 (R9)._
+
+## R9 — "Instrument" (v2.3.0, build 11) · not yet on the phone
+
+An aesthetic rehaul, a shorter flow, one feedback vocabulary and three new themes. Full record:
+`docs/R9_AESTHETIC.md`; palettes: `docs/THEMES.md`.
+
+### What should now work
+- **Nine themes.** Signal (1-bit dither, dark), Foundry (stamped industrial, dark), Vellum (paper
+  and ink, light + dark) alongside the six existing ones. All three use the token engine; no
+  feature view checks a theme id.
+- **A hierarchy.** `TCard` takes a role (hero / panel / row); hero cards get more air. Six
+  semantic type levels exist on `ThemeTypography`.
+- **Four tabs:** Dab · Live · Tune · Play. Lights moved into **Tune** (Profiles · Ramps · Lights);
+  the Lights route still works for deep links.
+- **Home is more of the dab surface:** while a cycle runs it shows the live graph and draw meter,
+  under the "Ready in ~N s" briefing.
+- **The theme question waits:** onboarding no longer asks for a look. After the first recorded
+  cycle, Home offers a one-time "Choose a look" card; existing owners with a saved theme never see it.
+- **Settings by task:** Device · Theme · Dab · Demo · Play · App · Data · Advanced · About.
+- **One feedback vocabulary:** start sent / confirmed, ready, stop, boost, refusal, queued stop,
+  emergency and cycle saved all route through `FeedbackPlanner` + `FeedbackCenter`. Emergency has
+  one banner that stays until dismissed.
+
+### Verification record
+- **Tested (Windows, TerpyKit):** 692 XCTest, 1 skipped, 0 failures (new `R9FeedbackTests`, 9 cases).
+- **Syntax:** `swiftc -parse` clean on 162 app/extension files; spacing and haptics gates pass.
+- **Compiled:** IPA run pending.
+- **NOT verified:** nothing rendered or run. The three new themes, the ruled surface, the three
+  backdrops, the Tune hub, the theme invite and the settings order have never been seen. Contrast
+  is computed from hex values. The dark-only themes have not been checked in light appearance.
+
+### Not done (deliberate)
+- **Home/Heat merged into one screen.** Live remains for timers, presets and history; Home now
+  carries the live graph/meter. Deleting Live is a separate change.
+- **Three-screen onboarding.** The theme step is gone, but the Bluetooth explainer and scan remain
+  separate because the permission prompt needs its own explanation.
+- **Alternate icons** for Signal, Foundry and Vellum; primary T only (allowed by the brief).
+- **Widget layouts** beyond the matching palettes; the Live Activity is unchanged.
+
+### Next
+- Owner: sideload the v2.3.0 IPA. Try each new theme on Home and Live, one cycle on Signal and one
+  on Vellum (banding, ruled-card legibility), the Tune hub, and the post-first-dab theme invite
+  (fresh install or reset the flag). Send the Diagnostics export if anything looks wrong.
+- If the visual pass is accepted, R10 should merge Live into Dab and redesign the widget/Live
+  Activity surface.
+
+---
 
 ## R8 — "Feel" release (v2.2.0, build 10) · not yet on the phone
 

@@ -1,6 +1,14 @@
 import SwiftUI
 import UIKit
 
+/// How much weight a card carries on a screen (R9). Hierarchy is spacing, not a new ornament:
+/// one hero, a few panels, many rows. `compact` still wins when a caller needs the old density.
+enum CardRole: Sendable {
+    case hero
+    case panel
+    case row
+}
+
 /// Themed container. Data cards never rotate; Tagged stickers may (`sticker: true`, ±1.5°).
 /// Padding comes from the theme (16, or 12 with `compact`); pass `padding` only for a real exception.
 struct TCard<Content: View>: View {
@@ -9,14 +17,23 @@ struct TCard<Content: View>: View {
     var compact = false
     var sticker = false
     var stickerShadow: Color?
+    /// R9: a hero gets more air than a panel; a row keeps the compact density.
+    var role: CardRole = .panel
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.space.rowGap, content: content)
-            .padding(padding ?? (compact ? theme.space.cardPaddingCompact : theme.space.cardPadding))
+            .padding(padding ?? resolvedPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .themedSurface(.card, stickerShadow: stickerShadow)
             .rotationEffect(.degrees(sticker && theme.decorated ? -1.5 : 0))
+    }
+
+    private var resolvedPadding: CGFloat {
+        if let padding { return padding }
+        if compact || role == .row { return theme.space.cardPaddingCompact }
+        if role == .hero { return theme.space.cardPadding + Space.s }
+        return theme.space.cardPadding
     }
 }
 

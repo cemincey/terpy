@@ -49,12 +49,18 @@ struct HomeView: View {
             // R8: the preheat window is the one time the owner is definitely looking at the app.
             LiveBriefing()
 
+            // R9: the live graph and draw meter belong on the dab surface, not one tab away.
+            LiveTelemetryCard()
+
             // R8: a multi-dab sitting is the real unit of use, not one cycle.
             SessionCard()
 
             // N3 cycle recap: inline under the controls (never over the dial or Stop).
             CycleRecapSlot(live: dev.heat.recap, running: dev.phase.isRunning,
                            useCelsius: model.units == .celsius) { dev.heat.dismissRecap() }
+
+            // R9: the look question waits until the owner has actually dabbed once.
+            ThemeInviteCard()
 
             VStack(alignment: .leading, spacing: Space.s) {
                 TSectionLabel(text: "Quick presets")
@@ -576,5 +582,71 @@ struct WarmQtipRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the warm q-tip cycle")
+    }
+}
+
+// MARK: - R9: the live instrument on the dab surface, and the one-time look question
+
+/// While a cycle runs, the graph and draw meter sit under the briefing so the owner never has to
+/// change tabs to see what the chamber is doing. Same components the Live tab uses.
+struct LiveTelemetryCard: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let dev = model.device
+        if dev.phase.isRunning, model.deviceAvailable {
+            let heat = dev.heat
+            TCard {
+                HeatGraph(points: heat.livePoints.isEmpty ? (heat.lastFinished?.points ?? []) : heat.livePoints,
+                          targetF: heat.liveTargetF ?? dev.targetF,
+                          useCelsius: model.units == .celsius,
+                          color: dev.activeProfile.color)
+                DrawMeter(level: heat.drawLevel, puffs: heat.liveDrawCount,
+                          noReading: dev.drawReadingMissing, flat: dev.drawHealthFlat)
+            }
+            .accessibilityIdentifier("home.liveTelemetry")
+        }
+    }
+}
+
+/// The theme question used to be step two of onboarding, before the owner had seen a cycle. R9
+/// moves it here: after the first recorded dab, once, with "keep this one" as a real answer.
+struct ThemeInviteCard: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    @State private var browse = false
+
+    var body: some View {
+        if !model.themePicked, !model.screenshotMode, !model.device.sessions.recent.isEmpty {
+            let p = theme.palette
+            TCard(role: .hero) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Image(systemName: "paintpalette")
+                        .foregroundStyle(p.accentText)
+                        .accessibilityHidden(true)
+                    Text("Choose a look")
+                        .font(theme.type.headline)
+                        .foregroundStyle(p.textPrimary)
+                }
+                Text("You have dabbed once. Terpy has nine themes now — three of them change the instrument, not just the colour.")
+                    .font(theme.type.callout)
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                AdaptiveRow {
+                    TButton("Browse themes", kind: .primary, fullWidth: true) { browse = true }
+                    TButton("Keep this one", fullWidth: true) { model.markThemePicked() }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("home.themeInvite")
+            .tSheet(isPresented: $browse, title: "Theme", scrolls: true) {
+                ThemePickerGrid(selection: model.themeID) { id in
+                    model.setTheme(id)
+                    browse = false
+                }
+                .environment(\.screenMode, .ritual)
+            }
+        }
     }
 }

@@ -141,6 +141,7 @@ struct StickerEmblem: View {
             case .clay: clayBase
             case .sticker: stickerBase
             case .plate: plateBase
+            case .ruled: ruledBase
             }
         } else {
             quietBase
@@ -191,6 +192,16 @@ struct StickerEmblem: View {
         return ZStack {
             EmblemShape(group: group).fill(p.surface)
             EmblemShape(group: group).stroke(p.textPrimary, lineWidth: theme.shape.hairline)
+        }
+        .padding(Space.xs)
+    }
+
+    /// Vellum: a stamped ink figure on the raised page.
+    private var ruledBase: some View {
+        let p = theme.palette
+        return ZStack {
+            EmblemShape(group: group).fill(p.surfaceRaised)
+            EmblemShape(group: group).stroke(p.accentText, lineWidth: 1.5)
         }
         .padding(Space.xs)
     }

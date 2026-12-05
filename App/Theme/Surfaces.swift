@@ -37,6 +37,7 @@ struct ThemedSurface: ViewModifier {
         case .clay: clay(content, shape)
         case .sticker: sticker(content, shape)
         case .plate: plate(content, shape)
+        case .ruled: ruled(content, shape)
         }
     }
 
@@ -77,6 +78,39 @@ struct ThemedSurface: ViewModifier {
                     }
                 }
         }
+    }
+
+    // MARK: Ruled (Vellum, R9)
+    /// Paper: a small radius, one hairline edge, a rule across the foot of the card and a margin
+    /// rule down its leading edge. No shadow, glass or gradient. Selected = a 2 pt accent edge.
+    @ViewBuilder
+    private func ruled(_ content: Content, _ shape: AnyShape) -> some View {
+        let p = theme.palette
+        let selected = state == .selected
+        content
+            .background(shape.fill(fill ?? p.surface))
+            .overlay(shape.stroke(selected ? p.accent : p.stroke,
+                                  lineWidth: selected ? 2 : theme.shape.hairline))
+            .overlay(alignment: .bottom) {
+                if role == .card {
+                    Rectangle()
+                        .fill(p.stroke)
+                        .frame(height: theme.shape.hairline)
+                        .padding(.horizontal, Space.m)
+                        .padding(.bottom, Space.s)
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if role == .card {
+                    Rectangle()
+                        .fill(p.accent.opacity(0.55))
+                        .frame(width: theme.shape.hairline)
+                        .padding(.vertical, Space.m)
+                        .padding(.leading, Space.m)
+                        .allowsHitTesting(false)
+                }
+            }
     }
 
     // MARK: Glass (Glassware, Sage, Grandaddy Purp)

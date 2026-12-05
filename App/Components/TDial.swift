@@ -169,6 +169,13 @@ struct TDial: View {
             Circle()
                 .fill(p.surface)
                 .overlay(Circle().stroke(p.stroke, lineWidth: theme.shape.hairline))
+        case .ruled:
+            // Paper disc: a clean page with one margin ring and no shadow.
+            Circle()
+                .fill(p.surface)
+                .overlay(Circle().stroke(p.stroke, lineWidth: theme.shape.hairline))
+                .overlay(Circle().stroke(p.accent.opacity(0.35), lineWidth: theme.shape.hairline)
+                    .padding(diameter * 0.16))
         }
     }
 

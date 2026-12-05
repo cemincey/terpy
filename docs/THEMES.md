@@ -1,6 +1,6 @@
 # Terpy — Themes
 
-Written spec for the five themes (TERPY_MASTER_PROMPT.md §8; Sage and Grandaddy Purp: TERPY_V1_1_PROMPT.md §3). **Keep in sync with code:**
+Written spec for the nine themes (TERPY_MASTER_PROMPT.md §8; Sage and Grandaddy Purp: TERPY_V1_1_PROMPT.md §3; Signal, Foundry and Vellum: R9). **Keep in sync with code:**
 tokens live in `App/Theme/Theme.swift` (types), `App/Theme/Themes.swift` (values),
 `App/Theme/Surfaces.swift` (surface drawing), `App/Theme/Backdrop.swift` (backdrops, Sage's leaf shadows, Tagged decoration) and `App/Theme/AlternateIcons.swift` (app icons).
 
@@ -231,3 +231,95 @@ Closest to a floor: Nigredo and Saturnus alarm (4.5 / 4.9), Azoth and Saturnus s
 - `variants` and `variantID`: palette swatches and a stable preference ID. Backup fields are optional; widget snapshots carry the resolved colors when a registered theme provides variants.
 
 The fixture does not ship Alchemy’s fonts, glyph assets, dial design or per-screen polish. R4 verifies render parity and records measured contrast with CRT enabled.
+
+## Signal (R9) — 1-bit dither instrument, dark only
+
+Concept: one ink on a black field. Temperature is density, not hue. A signal analyser, not glass.
+Factory: `Theme.signal` (`App/Theme/R9Themes.swift`); uses the plate engine with a monochrome palette.
+
+| Token | Value |
+|---|---|
+| background / backgroundAlt | `#050505` / `#0B0B0B` |
+| surface / surfaceRaised | `#0E0E0E` / `#161616` |
+| textPrimary / textSecondary | `#F5F5F5` / `#A8A8A8` |
+| accent / accentText / onAccent | `#F5F5F5` / `#F5F5F5` / `#050505` |
+| accent2 | `#7A7A7A` |
+| success / warning / danger | `#7BE0A3` / `#FFD166` / `#FF5A4E` |
+| stroke / track | `#2A2A2A` / `#1C1C1C` |
+| heat | monochrome ramp `#F5F5F5` → `#BDBDBD` → `#7A7A7A`, drawn as a Bayer dither (`heatFill: .dither(cell: 2)`), never a gradient |
+| backdrop | `.field`: the black ground plus a 28 pt measurement grid at 55 % of the hairline colour |
+| surface | `.plate`, 0 radius, 1 pt frame, 8 pt registration marks, no double rule |
+| type | system monospaced at every level; tabular numerals. No serif, no rounded |
+| shape | 0 radius; no shadow, blur, glow or gradient |
+| motion | `SteppedMotion.fast` (8 frames); cuts, dither dissolve (`reveal: .dissolve`) |
+| haptic / weight | snappy / regular |
+| signature | the dial is a dithered field; preheat fills in Bayer order, Ready holds a solid ring, the draw meter is a 1-bit bar |
+| widget | bg `#050505`, text `#F5F5F5`, accent `#F5F5F5`, accent2 `#7A7A7A`, plate style, alarm `#FF5A4E` |
+| icon | primary Terpy T (deferred: no alternate icon art) |
+
+Contrast (ink on surface): **17.7 / 8.1 / 17.7 / 6.3** (ink · secondary · accentText · danger).
+`locksDuotone: true` — a cosmetic accent or dial skin cannot inject a hue.
+
+## Foundry (R9) — Soviet-industrial instrument, dark only
+
+Concept: a stamped steel control panel. Concrete, chalk, rust and safety orange; heavy rules,
+condensed labels, printed form numbers. No decoration.
+
+| Token | Value |
+|---|---|
+| background / backgroundAlt | `#1A1A18` / `#20201D` |
+| surface / surfaceRaised | `#262622` / `#30302B` |
+| textPrimary / textSecondary | `#EDE8DC` / `#B0A99A` |
+| accent / accentText / onAccent | `#E4552B` / `#FF8A63` / `#1A1A18` |
+| accent2 | `#C9B458` |
+| success / warning / danger | `#7FA36B` / `#E0A63C` / `#EC7668` |
+| stroke / track | `#4A463C` / `#33332D` |
+| heat | `#8C8C7A` → `#C9B458` → `#E4552B` → `#D9483B` |
+| backdrop | `.foundry`: concrete ground, 32 pt ledger rules at 22 %, a double rule at the top edge |
+| surface | `.plate`, 2 pt frame, 2 pt corners, no registration marks, no double rule, no capsules |
+| type | system condensed heavy for display/title/numerals (`Font.width(.condensed)`), SF Pro body |
+| shape | 2 pt rules; no shadow, blur or glow |
+| motion | 0.2 s, damping 1 (mechanical, no bounce); wipes and slides |
+| haptic / weight | physical / bold |
+| signature | every screen reads like a printed form: header rule, section rules, stamped labels. The dial is an instrument face with ticks; the session card is a batch record |
+| widget | bg `#1A1A18`, text `#EDE8DC`, accent `#FF8A63`, accent2 `#C9B458`, plate style, alarm `#EC7668` |
+| icon | primary Terpy T (deferred) |
+
+Contrast: **12.4 / 6.5 / 6.6 / 5.3**. Danger was lightened from `#D9483B` (3.6) to `#EC7668` to
+clear 4.5 as text on both the surface and raised panels.
+
+## Vellum (R9) — paper and ink field notes, light + dark
+
+Concept: a warm paper page, black ink and one red stamp. Flat, quiet, editorial. The opposite of
+glass. Light is the default; dark is the same page at night.
+
+| Token | Light | Dark |
+|---|---|---|
+| background / backgroundAlt | `#F3EEE3` / `#EAE4D6` | `#17150F` / `#1E1B14` |
+| surface / surfaceRaised | `#FBF7EC` / `#F6F0E2` | `#211E16` / `#2A261C` |
+| textPrimary / textSecondary | `#1C1A16` / `#5A5448` | `#EDE6D6` / `#B3A992` |
+| accent / accentText / onAccent | `#9E2B25` / `#8A241F` / `#FBF7EC` | `#D9564A` / `#E8796E` / `#17150F` |
+| accent2 | `#6B7F6E` | `#8FA58F` |
+| success / warning / danger | `#3F6B4A` / `#8A6A1F` / `#9E2B25` | `#7FA36B` / `#E0A63C` / `#E06A5C` |
+| stroke / track | `#D6CDBB` / `#E3DACA` | `#3A3428` / `#2A261C` |
+| heat | `#6B7F6E` → `#B08D57` → `#9E2B25` | same |
+| backdrop | `.paper`: ruling every 28 pt at 35 %, one red margin rule at x = 24 pt |
+| surface | `.ruled`: 3 pt card radius, 1 pt edge, a bottom rule and a margin rule on cards; selected = 2 pt accent edge |
+| type | system serif (New York) display and titles, SF Pro body, tabular numerals |
+| shape | 2–4 pt radius; no shadow, glass or glow |
+| motion | 0.4 s page-like fade; no bounce |
+| haptic / weight | soft / light |
+| signature | the page: ruling, a red margin, a stamped recap mark, an ink-gauge dial with a margin ring |
+| widget | bg `#17150F`, text `#EDE6D6`, accent `#E8796E`, accent2 `#8FA58F`, alarm `#E06A5C` |
+| icon | primary Terpy T (deferred) |
+
+Contrast — light: **16.2 / 7.0 / 8.3 / 6.9**; dark: **13.4 / 7.1 / 5.9 / 5.1**.
+`locksDuotone: true`: extra hues would break the paper-and-one-stamp rule.
+
+### What the three share
+
+- No new font family, no new artwork, no new image asset.
+- Every behaviour comes from the existing tokens; there is no `if theme.id ==` in a feature view.
+- Widget palettes are written through the existing snapshot path.
+- Alternate icons are the one deferred piece (allowed by the brief); the primary T is used.
+- Contrast above is computed from the hex values, not measured from a render.

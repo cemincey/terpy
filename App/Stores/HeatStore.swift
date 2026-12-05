@@ -61,6 +61,10 @@ final class HeatStore {
     private(set) var lastFinished: RecordedCycle?
     private(set) var appActive = true
 
+    /// True when a haptic may play: the owner's switch is on and the app is in front. The banner
+    /// host does not depend on this; an emergency still shows when haptics are off.
+    var feedbackAllowed: Bool { hapticsOn && appActive }
+
     /// N3 §4.1 moments. `readyMoment` is set each time the chamber reaches temperature while the
     /// app is active; `recap` is the cycle-complete card (stays until dismissed or the next cycle).
     private(set) var readyMoment: ReadyMoment?
@@ -216,8 +220,7 @@ final class HeatStore {
         // 1. Optimistic Start/Stop: confirm from telemetry, or revert after a timeout.
         switch optimistic.observe(state: sample.state, at: sessionNow) {
         case .reverted(_, let reason):
-            showToast(.warning, "Didn't take", reason)
-            haptic(.warning)
+            FeedbackCenter.send(.refused, title: "Didn't take", detail: reason, heat: self)
         case .confirmed, .none: break
         }
         pendingIntent = optimistic.pending?.intent
@@ -248,19 +251,18 @@ final class HeatStore {
                 if recorder.liveSource == .deviceButton {
                     showToast(.info, "Cycle started on the device", "Terpy is recording it. Stop is right here.")
                 }
-                haptic(nil)
+                FeedbackCenter.send(.startConfirmed, heat: self)
             case .reachedTemperature:
                 multiDab.noteHoldStarted(at: Self.timerNow(context.now))
                 if appActive {
                     showToast(.success, "Ready", "\(context.profile.name) is up to temperature.")
                     readyMoment = ReadyMoment(at: Date())
-                    SoundService.shared.play(.readyChime)
                 }
-                readyHaptic()
+                FeedbackCenter.send(.ready, heat: self)
             case .emergencyStop(let reason):
-                showToast(.emergency, "Heater stopped",
-                          "Terpy stopped the heater: \(HeatNoticePlanner.describe(reason)). Check the device.")
-                haptic(.error)
+                FeedbackCenter.send(.emergencyStop,
+                                   detail: "Terpy stopped the heater: \(HeatNoticePlanner.describe(reason)). Check the device.",
+                                   heat: self)
                 broadcast(.emergencyStop(reason))
             default:
                 break
@@ -352,7 +354,7 @@ final class HeatStore {
             if let data = try? JSONEncoder().encode(bests) { defaults.set(data, forKey: Key.recapBests) }
         }
         recap = made
-        SoundService.shared.play(.cycleDone)
+        FeedbackCenter.send(.cycleSaved, heat: self)
         // R8: the recap stays until the owner dismisses it or the next cycle ends. The old 8 s
         // auto-dismiss hid the only actionable moment in the app.
         recapTask?.cancel()
@@ -372,45 +374,44 @@ final class HeatStore {
         recorder.noteTerpyStart(at: sessionNow)
         optimistic.begin(.start, at: sessionNow)
         pendingIntent = .start
-        haptic(nil)
+        FeedbackCenter.send(.startSent, heat: self)
         if notificationsEnabled { Task { await notifier.requestAuthorizationIfNeeded() } }
     }
 
     func startRefused(_ message: String) {
-        if case .reverted = optimistic.refused(reason: message) { haptic(.warning) }
+        _ = optimistic.refused(reason: message)
         pendingIntent = nil
-        showToast(.warning, "Start refused", message)
+        FeedbackCenter.send(.refused, title: "Start refused", detail: message, heat: self)
     }
 
     func willStop(at sessionNow: Double, source: StopSource = .other) {
         recorder.noteTerpyStop(at: sessionNow, source: source)
         optimistic.begin(.stop, at: sessionNow)
         pendingIntent = .stop
-        haptic(nil)
+        FeedbackCenter.send(.stop, heat: self)
     }
 
     /// Stop tapped while the link is down (N1 S6): it goes out on reconnect.
     func stopQueued() {
         showToast(.emergency, "Reconnecting — Stop is queued",
                   "Terpy sends Stop as soon as the link is back. Press the device button to stop it now.")
-        haptic(.warning)
+        FeedbackCenter.send(.linkLost)
     }
 
     func stopFailed() {
         _ = optimistic.refused(reason: "")
         pendingIntent = nil
-        showToast(.emergency, "Stop didn't reach the device", "Press the device button to stop.")
-        haptic(.error)
+        FeedbackCenter.send(.emergencyStop, title: "Stop didn't reach the device",
+                            detail: "Press the device button to stop.", heat: self)
     }
 
     func boostSent(at sessionNow: Double) {
         recorder.noteBoost(at: sessionNow)
-        haptic(nil)
+        FeedbackCenter.send(.boost, heat: self)
     }
 
     func boostRefused(_ message: String) {
-        showToast(.warning, "No boost", message)
-        haptic(.warning)
+        FeedbackCenter.send(.refused, title: "No boost", detail: message, heat: self)
     }
 
     func setAppActive(_ active: Bool) { appActive = active }
@@ -439,18 +440,6 @@ final class HeatStore {
     func dismissToast() {
         toastTask?.cancel()
         toast = nil
-    }
-
-    /// Ready: the Full-level Core Haptics pattern, otherwise today's success tap (Subtle).
-    private func readyHaptic() {
-        guard hapticsOn, appActive else { return }
-        if Haptics.level == .full { Haptics.play(.ready) } else { Haptics.notify(.success) }
-    }
-
-    /// nil = a light impact (commands); otherwise a notification pattern.
-    private func haptic(_ kind: UINotificationFeedbackGenerator.FeedbackType?) {
-        guard hapticsOn, appActive else { return }
-        if let kind { Haptics.notify(kind) } else { Haptics.impact(.medium) }
     }
 }
 

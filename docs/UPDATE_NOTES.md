@@ -1,5 +1,42 @@
 # Terpy — update notes
 
+## v2.3.0 (build 11) — Instrument
+
+An aesthetic rehaul: the app now has a hierarchy, one feedback vocabulary, a shorter path to a
+dab, and three themes that change the instrument rather than the tint.
+
+**Three new themes (nine total)**
+- **Signal** — one bit on a black field. Monospaced, zero radius, temperature as a Bayer dither,
+  stepped motion. Dark only.
+- **Foundry** — a stamped steel panel. Condensed heavy type, 2 pt rules, ledger backdrop, safety
+  orange. Dark only.
+- **Vellum** — paper and ink field notes. New York serif, ruled cards, a red margin, light and dark.
+
+**Hierarchy and type**
+- Cards now have a role: hero, panel or row. One hero per screen, more air around it.
+- Six semantic type levels (`screenTitle`, `sectionTitle`, `bodyCopy`, `dataValue`, `captionText`,
+  `actionLabel`) so views stop choosing sizes by hand.
+
+**Shorter path**
+- Four tabs: **Dab · Live · Tune · Play**. Lights is no longer a tab; **Tune** holds Profiles,
+  Ramps and Lights in one place.
+- Home shows the live graph and draw meter while a cycle runs, so you rarely need the Live tab.
+- The theme question moved out of onboarding. After your first recorded cycle, Home offers
+  "Choose a look" once; "Keep this one" is a real answer.
+- Settings is grouped by task: Device · Theme · Dab · Demo · Play · App · Data · Advanced · About.
+
+**Feel**
+- One feedback table drives haptics, sound and banners: start sent (firm), start confirmed (double
+  soft), ready (pattern + chime), stop (thud), boost (crisp double), refusal (warning), emergency
+  (triple + a banner that stays).
+- The emergency banner is written once and shown from the shell on every tab.
+
+**Not in this build:** a literal Home/Heat merge, a three-screen onboarding, alternate icons for
+the new themes, and redesigned widget layouts. See `docs/R9_AESTHETIC.md`.
+
+**Not verified:** compiled on CI only. No screenshot was taken; the three themes and the ruled
+surface have not been seen on a phone. Contrast is computed, not measured.
+
 ## v2.2.0 (build 10) — Feel
 
 This release is about the reason to open Terpy instead of the Puffco app: one action, a better 30 seconds, and something useful after the dab.

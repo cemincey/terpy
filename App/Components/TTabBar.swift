@@ -7,13 +7,17 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .home: "Home"
-        case .heat: "Heat"
-        case .ramp: "Ramp"
+        case .home: "Dab"
+        case .heat: "Live"
+        case .ramp: "Tune"
         case .lights: "Lights"
-        case .faceoff: "1v1"
+        case .faceoff: "Play"
         }
     }
+
+    /// R9 shell: four tabs. Lights lives inside Tune now; the case stays so old links and the
+    /// screenshot harness still resolve, it just is not drawn in the bar.
+    static var visibleCases: [AppTab] { allCases.filter { $0 != .lights } }
 
     var symbol: String {
         switch self {
@@ -42,7 +46,7 @@ struct TTabBar: View {
 
     var body: some View {
         HStack(spacing: Space.xs) {
-            ForEach(AppTab.allCases) { tab in
+            ForEach(AppTab.visibleCases) { tab in
                 item(tab)
             }
         }
@@ -100,6 +104,12 @@ struct TTabBar: View {
         case .plate:
             // An inverted block (ink ground); the label switches to the base colour below.
             Rectangle().fill(p.accent)
+        case .ruled:
+            // Paper: a drawn rule under the word, no pill and no fill.
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                Rectangle().fill(p.accent).frame(height: 2).padding(.horizontal, Space.s)
+            }
         case .sticker:
             // Sits under the label, never over it.
             SprayStroke(color: p.accent2, seed: 7)

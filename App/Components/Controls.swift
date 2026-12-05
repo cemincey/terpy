@@ -484,6 +484,11 @@ struct TSegmented<Option: Hashable>: View {
         case .plate:
             // Selected = inversion: an ink block (labels read onAccent, the base colour).
             Rectangle().fill(p.accent)
+        case .ruled:
+            // Paper: the raised page plus an ink rule; the label keeps its accent text.
+            RoundedRectangle(cornerRadius: r, style: .continuous)
+                .fill(p.surfaceRaised)
+                .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).stroke(p.accent, lineWidth: 1.5))
         }
     }
 }
