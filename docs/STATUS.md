@@ -2,7 +2,7 @@
 
 _Updated 2026-12-05 (R11d: soft pulls + heat-up gate)._
 
-## R11d — Soft pulls count, heat-up is never a rip (v2.4.4, build 16) · in progress
+## R11d — Soft pulls count, heat-up is never a rip (v2.4.4, build 16) · built, waiting for a real Proxy cycle
 
 The owner's Proxy test after v2.4.3 was specific: only an extremely hard pull registered, and the
 first ~30 seconds of the cycle still counted as one rip. The 30 s number is the detector's own
@@ -29,7 +29,10 @@ first ~30 seconds of the cycle still counted as one rip. The 30 s number is the 
   pull above a 0.6 rest, sustained high at cycle start, high-at-Ready recorder path).
 - **Syntax:** `swiftc -parse` clean on 286 app/extension/package files.
 - **Gates:** `check-spacing.ps1` and `check-haptics.ps1` pass.
-- **Compiled / IPA:** pending.
+- **Compiled / IPA:** green. Run `47566142188`, artifact
+  `build-output/r11d/Terpy-2.4.4-unsigned.ipa` (2.4.4 / build 16, widget embedded at the same
+  version; binary carries `minStartLevel`, `startRise`, `minEndLevel` and `baselineFallPerSample`,
+  and no longer carries `armBelowLevel`).
 - **Hardware:** not verified; one real Proxy cycle is the test.
 
 ## R11c — Full rips, no preheat hit, correct bot heat (v2.4.3, build 15) · built, hardware still failed

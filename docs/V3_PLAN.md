@@ -1,9 +1,9 @@
 # Terpy 3.0 — the instrument, the studio, the floor, the vault
 
-Status: **planning draft, nothing built.** This is the discussion document for 3.0, not the build
-prompt. It records what is actually cramped and boring in the current app, a proposed structure,
-the visual contract, the new systems, and the sequence. The build prompt (`TERPY_V3_PROMPT.md`)
-gets written only after the owner settles §9.
+Status: **planning settled; build prompt written** (`TERPY_V3_PROMPT.md`). The owner settled the open
+questions in §9 on 2026-12-05. This note records what is actually cramped and boring in the current
+app, the proposed structure, the visual contract, the new systems, and the sequence. The build
+prompt turns this into seven slices with acceptance criteria.
 
 Owner brief (2026-12-05): massive visual overhaul, new systems, new reasons to use the app. The UI
 is cramped and clustered; small cards lead to big features; Tune is three dead rows; many lighting
