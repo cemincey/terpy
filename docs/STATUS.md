@@ -1,6 +1,39 @@
 # Terpy — Status
 
-_Updated 2026-12-02 (R7)._
+_Updated 2026-12-04 (R8)._
+
+## R8 — "Feel" release (v2.2.0, build 10) · not yet on the phone
+
+The 20-item UX review, built as one release. Full status table: `docs/R8_FEEL.md`.
+
+### What should now work
+- **Home above the fold:** compact profile header with a pencil (the old full-width "Edit" row is gone), the action directly under the dial, and presets ordered by last use.
+- **"Hold to dab":** the Home action says dab and uses the last-used profile. Presets reorder themselves.
+- **Preheat briefing:** "Ready in ~N s" from the owner's own heat-up history, target/time, and one tip from the last recap.
+- **Session card:** cycles so far, the reload countdown and End, once a sitting has 2+ cycles or a reload is running.
+- **Recap that tells you what to do:** `CycleAdvice` names the problem (early pull, hot peak, early stop, spiky draw, no draw, chamber care) and the card stays until dismissed. "Tune" prefills the normal quick-edit sheet. Device-button cycles say "Captured from the device button".
+- **History-based tuning:** Stats shows one suggestion after 3 similar cycles (shorter time or lower temp) and opens the same reviewed editor.
+- **Battery in dabs:** "~9 dabs" from the median battery drop of real cycles, hidden while charging or without history.
+- **Care ritual:** when care is due, Home adds a "Warm q-tip" row that opens the existing 20 s low-temp cycle.
+- **Looks on Home:** three one-tap looks, only when idle and connected.
+- **Outside the app:** new "Dab in Terpy" / "Same again in Terpy" Shortcuts and Siri phrases. They open the confirmation; they never start heat.
+- **Smaller:** screen stays awake while heating; failed connections mention the Puffco app holding the link; start logs "tap → sent in N ms" to Diagnostics.
+
+### Verification record
+- **Tested (Windows, TerpyKit):** 683 XCTest, 1 skipped, 0 failures (new `R8AdviceTests`, 14 cases).
+- **Syntax:** `swiftc -parse` clean on all 159 app/extension files; `check-spacing.ps1` and `check-haptics.ps1` exit 0.
+- **Compiled:** IPA run pending.
+- **NOT verified:** nothing rendered or run. The new Home stack, session card, look chips, Tune sheet and advice text have never been on a phone. Advice thresholds and the heat-up estimate are tuned on synthetic data. Contention copy is a guess, not a measured failure mode.
+
+### Deferred (with reasons)
+- **Ride-along 1v1:** the faceoff steam needs `FaceoffSample` with raw draw + state; the recorder stores a normalised draw level. Needs a telemetry bridge and a one-round match path. First item for R9.
+- **Scripted first-run demo:** onboarding already offers Demo; a guided cycle is a separate change.
+- **Tab restructure / one theme / weekly report:** not touched in R8; Home's order was the low-risk fix.
+
+### Next
+- Owner: sideload the v2.2.0 IPA, run the normal smoke test plus the recap/advice path on a real cycle and a device-button cycle. Send the Diagnostics export if the new text looks wrong.
+
+---
 
 ## R7 — lantern/lighting rebuild and early-stop fixes (v2.1.0, build 9) · branch `r7` merged to `main` · not yet on the phone
 

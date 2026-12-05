@@ -9,6 +9,7 @@ import TerpyKit
 /// VoiceOver: the default action starts (an explicit, deliberate gesture — §12.1).
 struct HoldToStartButton: View {
     @Environment(\.theme) private var theme
+    var title: String = "Hold to start"
     var blockedReason: String?
     var onStart: () -> Void
 
@@ -28,7 +29,7 @@ struct HoldToStartButton: View {
             } label: {
                 HStack(spacing: Space.s) {
                     Image(systemName: "flame.fill")
-                    Text(holding ? "Keep holding…" : "Hold to start").lineLimit(1).minimumScaleFactor(0.8)
+                    Text(holding ? "Keep holding…" : title).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -139,6 +140,7 @@ struct StopBoostRow: View {
 struct HeatActionArea: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    var startTitle: String = "Hold to start"
 
     var body: some View {
         actions
@@ -164,7 +166,7 @@ struct HeatActionArea: View {
                     .foregroundStyle(theme.palette.textSecondary)
             }
         } else {
-            HoldToStartButton(blockedReason: model.screenshotMode ? nil : heat.startBlockReason) { dev.startHeat() }
+            HoldToStartButton(title: startTitle, blockedReason: model.screenshotMode ? nil : heat.startBlockReason) { dev.startHeat() }
         }
     }
 }

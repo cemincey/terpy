@@ -114,6 +114,31 @@ struct PreheatInTerpyIntent: AppIntent {
     }
 }
 
+/// "Dab in Terpy" — the fastest outside-the-app path (R8). One Siri/Shortcuts/Action Button tap
+/// opens Terpy on the confirmation with the last-used profile already selected. It still does not
+/// start heat; the owner's Start tap does that (§12.1).
+struct DabIntent: AppIntent {
+    static let title: LocalizedStringResource = "Dab in Terpy"
+    static var description: IntentDescription {
+        IntentDescription("Opens Terpy ready to dab, with the last-used profile selected.")
+    }
+    static var openAppWhenRun: Bool { true }
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if TERPY_APP
+        if let handler = TerpyRuntime.handler {
+            handler.intentRequestPreheat(slot: nil)
+            return .result()
+        }
+        #endif
+        SnapshotStore.markPendingLaunch(.preheat)
+        return .result()
+    }
+}
+
 /// Which of the four device slots a "Start flavor" Shortcut means (slot 1 is the first, "Flavor").
 enum FlavorSlot: Int, AppEnum {
     case one = 1, two, three, four

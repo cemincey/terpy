@@ -41,17 +41,16 @@ struct HomeView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, Space.xs)
 
-            // The visible way in to the editor (hold-the-dial still works too).
-            Button { editProfile = true } label: {
-                Label("Edit \(dev.activeProfile.name)", systemImage: "slider.horizontal.3")
-                    .font(theme.type.callout.weight(.semibold))
-                    .foregroundStyle(theme.palette.accentText)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(TTapStyle())
-            .accessibilityIdentifier("home.editProfile")
+            // The profile and the way into its editor sit together, above the action (R8).
+            DabHeader { editProfile = true }
 
             primaryActions
+
+            // R8: the preheat window is the one time the owner is definitely looking at the app.
+            LiveBriefing()
+
+            // R8: a multi-dab sitting is the real unit of use, not one cycle.
+            SessionCard()
 
             // N3 cycle recap: inline under the controls (never over the dial or Stop).
             CycleRecapSlot(live: dev.heat.recap, running: dev.phase.isRunning,
@@ -61,7 +60,7 @@ struct HomeView: View {
                 TSectionLabel(text: "Quick presets")
                 ScrollView(.horizontal) {
                     HStack(spacing: Space.m) {
-                        ForEach(dev.profiles) { profile in
+                        ForEach(dev.orderedProfiles) { profile in
                             TButton(profile.name, kind: .chip, isSelected: profile.id == dev.activeProfileID) {
                                 dev.selectProfile(profile.id)
                             }
@@ -84,6 +83,8 @@ struct HomeView: View {
                 }
             }
 
+            LookChips()
+
             NavigationLink {
                 ProfilesView()
             } label: {
@@ -104,6 +105,13 @@ struct HomeView: View {
                 }
                 .buttonStyle(TTapStyle())
                 .accessibilityIdentifier("careDue")
+                NavigationLink {
+                    WarmQtipView()
+                } label: {
+                    WarmQtipRow()
+                }
+                .buttonStyle(TTapStyle())
+                .accessibilityIdentifier("warmQtip")
             }
 
             // N3 §4.4: the Today card opens the real Stats screen.
@@ -146,6 +154,12 @@ struct HomeView: View {
                     Text(dev.link.detail ?? "Wake your \(dev.deviceName) with a button press; Terpy connects when it's in range.")
                         .font(theme.type.callout)
                         .foregroundStyle(theme.palette.textSecondary)
+                    if case .failed = dev.link {
+                        Text("If the Puffco app is open, close it — only one app can hold the connection.")
+                            .font(theme.type.caption)
+                            .foregroundStyle(theme.palette.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if dev.link != .keyMissing {
                         TButton("Retry now", systemImage: "arrow.clockwise", kind: .primary, fullWidth: true) { dev.retry() }
                     }
@@ -173,7 +187,7 @@ struct HomeView: View {
             }
         } else {
             // Hold-to-start when idle (interlock reason shown), Stop + Boost while running (§7.3).
-            HeatActionArea()
+            HeatActionArea(startTitle: "Hold to dab")
         }
     }
 }
@@ -213,7 +227,7 @@ struct StatusRail: View {
                 if !ax { Spacer(minLength: Space.s) }
                 HStack(spacing: Space.s) {
                     if model.deviceAvailable {
-                        BatteryPill(level: dev.battery, charging: dev.isCharging)
+                        BatteryPill(level: dev.battery, charging: dev.isCharging, dabsLeft: dev.dabsLeftEstimate)
                     }
                     SettingsGearButton()
                 }
@@ -226,6 +240,8 @@ struct BatteryPill: View {
     @Environment(\.theme) private var theme
     var level: Double
     var charging: Bool
+    /// R8: "~9 dabs" from the owner's own battery-per-cycle history; nil when unknown.
+    var dabsLeft: Int? = nil
 
     var body: some View {
         let p = theme.palette
@@ -236,16 +252,23 @@ struct BatteryPill: View {
             Image(systemName: symbol)
                 .font(theme.type.body.weight(theme.symbolWeight))
                 .foregroundStyle(level < 0.2 ? (theme.surface == .plate ? p.warning : p.danger) : p.textPrimary)
-            Text("\(pct)%")
-                .font(theme.type.numeralsSmall)
-                .foregroundStyle(p.textPrimary)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(pct)%")
+                    .font(theme.type.numeralsSmall)
+                    .foregroundStyle(p.textPrimary)
+                if let dabsLeft, !charging {
+                    Text("~\(dabsLeft) dabs")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                }
+            }
         }
         .fixedSize()
         .padding(.horizontal, Space.m)
         .frame(minHeight: 40)
         .themedSurface(.capsule, stickerShadow: p.accent2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Battery \(pct) percent\(charging ? ", charging" : "")")
+        .accessibilityLabel("Battery \(pct) percent\(charging ? ", charging" : "")\(dabsLeft.map { ", enough for about \($0) more dabs" } ?? "")")
     }
 }
 
@@ -377,5 +400,181 @@ struct CareDueRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens Care")
+    }
+}
+
+// MARK: - R8: one action, the preheat window, the sitting, and a look
+
+/// Profile + its editor in one place, directly above the action. The old full-width "Edit" row
+/// pushed Start down a line; the pencil is 44 pt and the dial long-press still works.
+struct DabHeader: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    var onEdit: () -> Void
+
+    var body: some View {
+        let p = theme.palette
+        let dev = model.device
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(dev.activeProfile.name)
+                    .font(theme.type.headline)
+                    .foregroundStyle(p.textPrimary)
+                Text("\(CycleRecapCard.temp(Double(dev.activeProfile.tempF), celsius: model.units == .celsius)) · \(dev.activeProfile.seconds) s")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+            }
+            Spacer(minLength: 0)
+            Button(action: onEdit) {
+                Image(systemName: "slider.horizontal.3")
+                    .font(theme.type.body.weight(.semibold))
+                    .foregroundStyle(p.accentText)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(TTapStyle())
+            .accessibilityLabel("Edit \(dev.activeProfile.name)")
+            .accessibilityIdentifier("home.editProfile")
+        }
+    }
+}
+
+/// While a cycle runs: what it is holding at, a calm heat-up estimate from the owner's own
+/// cycles, and one line from the last recap. Never over the Stop control.
+struct LiveBriefing: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let dev = model.device
+        if dev.phase.isRunning, dev.phase != .cooldown, model.deviceAvailable {
+            let celsius = model.units == .celsius
+            let target = dev.targetF
+            let typical = HeatUpEstimate.typicalReadySeconds(targetF: Double(dev.activeProfile.tempF),
+                                                             cycles: dev.sessions.recent)
+            let elapsed = dev.heat.cycle?.elapsedS ?? 0
+            let eta: Int? = {
+                guard dev.phase == .preheat, let typical else { return nil }
+                return max(0, Int((typical - elapsed).rounded()))
+            }()
+            TCard(compact: true) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Text(eta.map { $0 > 0 ? "Ready in ~\($0) s" : "Ready" } ?? "Heating")
+                        .font(theme.type.headline)
+                        .foregroundStyle(theme.palette.textPrimary)
+                    Spacer(minLength: 0)
+                    Text("\(CycleRecapCard.temp(target, celsius: celsius)) · \(dev.timeRemaining) s")
+                        .font(theme.type.callout)
+                        .foregroundStyle(theme.palette.textSecondary)
+                }
+                if let advice = dev.heat.recap?.advice {
+                    Text(AdviceText.tip(advice))
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if dev.phase == .preheat {
+                    Text("Wait for Ready, then draw — early pulls run cooler.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// One sitting, not one cycle: cycles so far and the reload countdown between dabs.
+struct SessionCard: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let heat = model.device.heat
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let now = HeatStore.timerNow(ctx.date)
+            if heat.multiDab.isActive(at: now) && (heat.multiDab.cycles >= 2 || heat.reload.isRunning(at: now)) {
+                TCard(compact: true) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Text("Session")
+                            .font(theme.type.headline)
+                            .foregroundStyle(theme.palette.textPrimary)
+                        Spacer(minLength: 0)
+                        Text("\(heat.multiDab.cycles) \(heat.multiDab.cycles == 1 ? "cycle" : "cycles")")
+                            .font(theme.type.callout)
+                            .foregroundStyle(theme.palette.textSecondary)
+                    }
+                    if let left = heat.reload.remaining(at: now) {
+                        Text("Next dab in \(CycleRecap.clock(Double(left)))")
+                            .font(theme.type.callout)
+                            .foregroundStyle(theme.palette.textSecondary)
+                    }
+                    Button("End session") { heat.endMultiDabSession() }
+                        .font(theme.type.callout.weight(.semibold))
+                        .foregroundStyle(theme.palette.accentText)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("home.endSession")
+                }
+                .accessibilityElement(children: .contain)
+            }
+        }
+    }
+}
+
+/// Three one-tap looks, right where the dab starts. Lighting is the only change the owner can
+/// see on the physical device, so it belongs on Home, not three disclosures deep.
+struct LookChips: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let dev = model.device
+        let store = dev.lighting
+        let looks = Array(LightingLook.builtIns.prefix(3))
+        VStack(alignment: .leading, spacing: Space.s) {
+            TSectionLabel(text: "Look")
+            HStack(spacing: Space.s) {
+                ForEach(looks, id: \.id) { look in
+                    TButton(look.name, kind: .chip, isSelected: store.lookID == look.id) {
+                        store.selectLook(look)
+                    }
+                    .disabled(dev.phase.isRunning || !store.canWrite)
+                }
+            }
+            if dev.phase.isRunning {
+                Text("Looks unlock when the cycle ends.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(theme.palette.textSecondary)
+            } else if !store.canWrite {
+                Text("Connect your device to change its light.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(theme.palette.textSecondary)
+            }
+        }
+    }
+}
+
+/// Care due + the one action that fixes it: a 20 s warm q-tip cycle on the lowest temperature.
+struct WarmQtipRow: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let p = theme.palette
+        TCard(compact: true) {
+            HStack(spacing: Space.m) {
+                Image(systemName: "drop.fill")
+                    .font(theme.type.body.weight(.semibold))
+                    .foregroundStyle(p.accentText)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text("Warm q-tip").font(theme.type.headline).foregroundStyle(p.textPrimary)
+                    Text("20 s at the device minimum. Not counted in stats.").font(theme.type.callout).foregroundStyle(p.textSecondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(theme.type.caption.weight(.bold)).foregroundStyle(p.textSecondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens the warm q-tip cycle")
     }
 }

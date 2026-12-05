@@ -235,3 +235,14 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 ## 2026-12-02 — R7 lighting and early stop
 - Lighting audit (ranked): stale lantern state; colour pick wrote only a live preview; one colour format with no fallback; Proxy detection from chamber code alone; mandatory cmd/stealth read-back aborting the sequence; swallowed errors; per-phase lighting overwriting the lantern. Timer default stays float32 (PROTOCOL_NOTES Q24 text was wrong).
 - Early stop: Terpy has one automatic stop (safety). Most likely cause is device-side (Q21). No time write added; wait for the capture.
+
+## 2026-12-04 - R8 "Feel" release
+- **Scope:** the 20-item UX review, built as one release (v2.2.0, build 10). Full status table in `docs/R8_FEEL.md`.
+- **No queued or delayed heat start.** The review asked for a start queued through the connect; that would let heat begin after the owner stopped looking, so it was rejected under §12.1. The disconnected state now says what is happening and offers Retry; the Start tap stays the only start.
+- **"Dab" shortcut opens the confirmation, never heat.** `DabIntent` mirrors `PreheatInTerpyIntent`; the owner still taps Start.
+- **Recap persists until dismissed or the next cycle.** The 8 s auto-dismiss hid the only actionable moment. It carries one `CycleAdvice` line and an optional "Tune" button.
+- **Advice, suggestions and the battery estimate are TerpyKit, pure and tested.** `CycleAdvice`, `ProfileAdvisor`, `BatteryEstimate`, `HeatUpEstimate`; no new device reads.
+- **The Tune button prefills the existing quick-edit sheet.** It does not write directly; the owner still reviews and saves through `SlotSyncFlow`.
+- **Home order:** compact profile header + pencil, action, live briefing, session, recap, presets (last used first), Looks, then Profiles/Ramp/Care/Today/House.
+- **Not shipped:** ride-along 1v1 (needs a raw-draw/state bridge into `FaceoffSample`; deferred to R9), scripted first-run demo, tab restructure, theme consolidation, weekly report.
+- **Version 2.2.0 (10).** 683 XCTest, 1 skipped, 0 failures; parse clean on 159 files; spacing and haptics gates pass. Not rendered or run on hardware.

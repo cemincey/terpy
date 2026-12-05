@@ -55,6 +55,8 @@ struct StatsView: View {
 
             StatsSummaryCard(summary: summary, unit: unit)
 
+            ProfileTuneCard()
+
             if stats.records.isEmpty {
                 emptyCard
             } else {
@@ -268,6 +270,56 @@ struct PacingCards: View {
                     TButton("End the break", systemImage: "play.circle", fullWidth: true) { care.endBreak() }
                 }
             }
+        }
+    }
+}
+
+// MARK: - R8: a profile change the history supports
+
+/// One honest suggestion from the owner's own recorded cycles, with a reviewed way to apply it.
+/// Nothing is written to the device from here: the button opens the normal quick-edit sheet.
+struct ProfileTuneCard: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    @State private var edit = false
+
+    var body: some View {
+        let dev = model.device
+        if !dev.phase.isRunning,
+           let s = ProfileAdvisor.suggest(profile: dev.profileSnapshot, cycles: dev.sessions.recent) {
+            TCard(compact: true) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Image(systemName: "wand.and.stars")
+                        .foregroundStyle(theme.palette.accentText)
+                        .accessibilityHidden(true)
+                    Text("From your history")
+                        .font(theme.type.headline)
+                        .foregroundStyle(theme.palette.textPrimary)
+                }
+                Text(Self.line(s, celsius: model.units == .celsius))
+                    .font(theme.type.callout)
+                    .foregroundStyle(theme.palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                TButton("Review \(s.field == .tempF ? "temperature" : "time")",
+                        systemImage: "slider.horizontal.3", kind: .secondary, fullWidth: true) {
+                    edit = true
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .tSheet(isPresented: $edit, title: "Tune \(dev.activeProfile.name)", scrolls: true) {
+                SlotQuickEditView(initialTempF: s.field == .tempF ? s.proposedValue : nil,
+                                  initialTimeS: s.field == .timeS ? s.proposedValue : nil) { edit = false }
+            }
+        }
+    }
+
+    static func line(_ s: ProfileSuggestion, celsius: Bool) -> String {
+        let count = "\(s.sampleCount) cycle\(s.sampleCount == 1 ? "" : "s")"
+        switch s.field {
+        case .timeS:
+            return "Your last \(count) stopped around \(Int(s.proposedValue.rounded())) s, not \(Int(s.currentValue.rounded())) s. A shorter stored time matches how you dab."
+        case .tempF:
+            return "Peaks over your last \(count) ran hot. Try \(CycleRecapCard.temp(s.proposedValue, celsius: celsius)) instead of \(CycleRecapCard.temp(s.currentValue, celsius: celsius))."
         }
     }
 }

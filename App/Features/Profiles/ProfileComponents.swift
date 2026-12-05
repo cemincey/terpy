@@ -334,6 +334,9 @@ private struct SlotReviewPresenter: ViewModifier {
 struct SlotQuickEditView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    /// R8: a recap's suggested values prefill the sliders; the owner still reviews and saves.
+    var initialTempF: Double? = nil
+    var initialTimeS: Double? = nil
     var onSave: () -> Void
     @State private var tempF: Double = 500
     @State private var timeS: Double = 40
@@ -381,9 +384,11 @@ struct SlotQuickEditView: View {
             guard !loaded else { return }
             loaded = true
             // Start on the slider's 5-step grid so the first drag doesn't jump (a device slot can
-            // hold e.g. 512 °F or 43 s).
-            tempF = min(max((Double(dev.activeProfile.tempF) / 5).rounded() * 5, limits.minTempF), limits.maxTempF)
-            timeS = min(max((Double(dev.activeProfile.seconds) / 5).rounded() * 5, limits.minTimeS), limits.maxTimeS)
+            // hold e.g. 512 °F or 43 s). A recap suggestion overrides the stored value (R8).
+            let startTemp = initialTempF ?? Double(dev.activeProfile.tempF)
+            let startTime = initialTimeS ?? Double(dev.activeProfile.seconds)
+            tempF = min(max((startTemp / 5).rounded() * 5, limits.minTempF), limits.maxTempF)
+            timeS = min(max((startTime / 5).rounded() * 5, limits.minTimeS), limits.maxTimeS)
         }
     }
 }

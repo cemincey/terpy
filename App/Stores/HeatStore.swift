@@ -62,7 +62,7 @@ final class HeatStore {
     private(set) var appActive = true
 
     /// N3 §4.1 moments. `readyMoment` is set each time the chamber reaches temperature while the
-    /// app is active; `recap` is the cycle-complete card (auto-dismissed after `recapSeconds`).
+    /// app is active; `recap` is the cycle-complete card (stays until dismissed or the next cycle).
     private(set) var readyMoment: ReadyMoment?
     private(set) var recap: CycleRecap?
 
@@ -353,12 +353,10 @@ final class HeatStore {
         }
         recap = made
         SoundService.shared.play(.cycleDone)
+        // R8: the recap stays until the owner dismisses it or the next cycle ends. The old 8 s
+        // auto-dismiss hid the only actionable moment in the app.
         recapTask?.cancel()
-        recapTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(HeatStore.recapSeconds))
-            guard !Task.isCancelled, let self else { return }
-            self.recap = nil
-        }
+        recapTask = nil
     }
 
     /// One tap on the recap card, or a new cycle starting.

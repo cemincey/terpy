@@ -14,6 +14,10 @@ struct TerpyShortcuts: AppShortcutsProvider {
         AppShortcut(intent: PreheatInTerpyIntent(),
                     phrases: ["Preheat in \(.applicationName)"],
                     shortTitle: "Preheat", systemImageName: "flame")
+        AppShortcut(intent: DabIntent(),
+                    phrases: ["Dab in \(.applicationName)", "\(.applicationName) dab",
+                              "Same again in \(.applicationName)"],
+                    shortTitle: "Dab", systemImageName: "flame.fill")
         AppShortcut(intent: StartFlavorIntent(),
                     phrases: ["Start \(\.$slot) in \(.applicationName)", "\(.applicationName) start \(\.$slot)"],
                     shortTitle: "Start a flavor", systemImageName: "flame.circle")

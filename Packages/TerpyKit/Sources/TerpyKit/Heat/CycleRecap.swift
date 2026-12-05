@@ -33,6 +33,8 @@ public struct CycleRecap: Codable, Sendable, Equatable {
     public var newBestLine: String?
     /// Heat-up, pulls from temperature dips and the chamber-health estimate (R6 C). nil in records saved before.
     public var analysis: CycleAnalysis?
+    /// One actionable read of the cycle (R8). nil in records saved before R8.
+    public var advice: CycleAdvice?
 
     /// Within this many °F of target counts as "at temperature" (matches the Faceoff ready band).
     public static let readyBandF: Double = 10
@@ -71,9 +73,12 @@ public struct CycleRecap: Codable, Sendable, Equatable {
                 line = "Highest peak: \(Int(cycle.peakTempF.rounded())) °F"
             }
         }
+        let analysis = CycleAnalyzer.analyze(cycle: cycle, prior: prior)
+        let advice = CycleAdvice.make(cycle: cycle, analysis: analysis,
+                                      pulls: cycle.drawCount, steadinessPct: steadiness)
         return CycleRecap(timeAtTempS: atTemp, thresholdF: threshold, peakTempF: cycle.peakTempF,
                           pulls: cycle.drawCount, steadinessPct: steadiness, newBestLine: line,
-                          analysis: CycleAnalyzer.analyze(cycle: cycle, prior: prior))
+                          analysis: analysis, advice: advice)
     }
 
     /// "1:05" / "0:42".

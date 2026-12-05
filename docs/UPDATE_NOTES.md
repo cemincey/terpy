@@ -1,5 +1,35 @@
 # Terpy — update notes
 
+## v2.2.0 (build 10) — Feel
+
+This release is about the reason to open Terpy instead of the Puffco app: one action, a better 30 seconds, and something useful after the dab.
+
+**Faster**
+- **Home is one screen for starting.** The profile and its edit pencil sit in a compact header; the dab button is directly under the dial. The full-width "Edit" row is gone.
+- **"Hold to dab"** uses the last profile you used, and the quick presets reorder themselves by recent use.
+- **"Dab in Terpy" / "Same again in Terpy"** in Siri and Shortcuts. One tap opens the confirmation with the profile ready; heat still waits for your Start tap.
+
+**The 30 seconds**
+- **Preheat briefing:** "Ready in ~24 s" from your own heat-up history, the target and time, and one line from last time.
+- **A sitting, not a cycle:** after two cycles a Session card shows how many you've done, the reload countdown and End.
+- **The screen stays awake** while a cycle runs.
+
+**After the dab**
+- **The recap now tells you what to do.** "First pull 12 s before Ready" or "Peak ran 34 °F hot", with a Tune button that prefills the normal profile editor. It stays until you dismiss it.
+- **Captured from the device button** is stated on the recap, so device-started cycles count as first-class.
+- **From your history:** after three similar cycles, Stats suggests a shorter time or a lower temperature. It never changes anything by itself.
+- **Battery in dabs:** "~9 dabs" from how much your own cycles actually use.
+- **Care ritual:** when something is due, Home offers the 20 s warm q-tip cycle.
+
+**Looks and small things**
+- Three one-tap looks on Home, when the device is idle.
+- A failed connection now mentions the Puffco app holding the link.
+- Start logs how long the tap took to send, in Diagnostics.
+
+**Not in this build:** ride-along 1v1, a scripted first-run demo, tab restructuring. See `docs/R8_FEEL.md`.
+
+**Not verified:** compiled on CI only. Nothing has been rendered or run on the phone. The advice thresholds and heat-up estimate are tuned on synthetic cycles.
+
 ## v1.7.0 (build 7) — Alchemy
 
 - **Alchemy theme:** choose from nine OPUS MAGNUM palettes. Citrinitas is gold on soot; Albedo is the light palette. Square plates, inscriptional headings and bundled mono controls replace glass and glow.

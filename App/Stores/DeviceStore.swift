@@ -80,6 +80,10 @@ final class DeviceStore {
     private let sink: AppLogSink
     private let connections: ConnectionManager
     private let key: AccessKey?
+    private let defaults = UserDefaults.standard
+    /// Last time each slot was started or selected (R8): Home orders presets by it.
+    private(set) var lastUsedAt: [Int: Date] = [:]
+    private static let lastUsedKey = "terpy.profiles.lastUsedAt"
     private(set) var session: DeviceSession?
     private var mock: MockPuffco?
     private var runTask: Task<Void, Never>?
@@ -139,6 +143,35 @@ final class DeviceStore {
         connections.onDisconnect = { [weak self] id, reason in self?.linkDropped(id, reason: reason) }
         connections.onBluetoothReady = { [weak self] in self?.bluetoothReady() }
         connections.onBluetoothLost = { [weak self] in self?.bluetoothLost() }
+        var loaded: [Int: Date] = [:]
+        for (k, v) in (defaults.dictionary(forKey: Self.lastUsedKey) as? [String: Double] ?? [:]) {
+            if let id = Int(k) { loaded[id] = Date(timeIntervalSince1970: v) }
+        }
+        lastUsedAt = loaded
+    }
+
+    /// Presets in the order the owner actually uses them (R8): last started/selected first.
+    var orderedProfiles: [ProfileChip] {
+        profiles.sorted { a, b in
+            let da = lastUsedAt[a.id] ?? .distantPast
+            let db = lastUsedAt[b.id] ?? .distantPast
+            if da != db { return da > db }
+            return a.id < b.id
+        }
+    }
+
+    /// "Enough for ~N more dabs" from the owner's own battery-per-cycle history (R8). nil when
+    /// charging, disconnected, or there are too few recorded cycles to be honest about it.
+    var dabsLeftEstimate: Int? {
+        guard !isCharging, source != .none, let pct = dashboard.batteryPct else { return nil }
+        return BatteryEstimate.dabsLeft(batteryPct: pct, cycles: sessions.recent)
+    }
+
+    private func noteProfileUsed(_ id: Int) {
+        lastUsedAt[id] = Date()
+        var map = (defaults.dictionary(forKey: Self.lastUsedKey) as? [String: Double]) ?? [:]
+        map[String(id)] = Date().timeIntervalSince1970
+        defaults.set(map, forKey: Self.lastUsedKey)
     }
 
     var hasAccessKey: Bool { key != nil }
@@ -722,6 +755,7 @@ final class DeviceStore {
         actionError = nil
         guard frozen == nil, let session, link.isConnected else { return }
         queuedStopAt = nil          // R7: a new Start supersedes any Stop still queued from before
+        let tappedAt = Date()
         lastCycleStartAt = Date()
         heat.willStart(at: session.now)
         let select = pendingSelect
@@ -739,6 +773,9 @@ final class DeviceStore {
                 if let slot = try await session.startHeatCycle(UserHeatRequest(.tap)), slot != activeProfileID {
                     activeProfileID = slot
                 }
+                noteProfileUsed(activeProfileID)
+                let ms = Int(Date().timeIntervalSince(tappedAt) * 1000)
+                log.connectionEvent("start: tap \u{2192} sent in \(ms) ms")
             } catch {
                 heat.startRefused((error as? TerpyError)?.userMessage ?? error.localizedDescription)
             }
@@ -848,6 +885,7 @@ final class DeviceStore {
     func selectProfile(_ id: Int) {
         actionError = nil
         guard !phase.isRunning else { return }
+        noteProfileUsed(id)
         if frozen != nil { activeProfileID = id; return }
         guard let session, link.isConnected else { return }
         let previous = activeProfileID

@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The 5-tab shell (§5.4, v2 D1: Home · Heat · Ramp · Lights · 1v1; Settings is a gear in each tab's header):
 /// one NavigationStack per tab, themed tab bar.
@@ -26,6 +29,18 @@ struct ShellView: View {
             }
         }
         .onChange(of: model.selectedTab) { _, _ in model.showSettings = false }
+        // R8: keep the screen awake while a cycle runs, so the live surface stays readable without
+        // touching the phone. Restored the moment the cycle ends.
+        .onChange(of: model.device.phase.isRunning, initial: true) { _, running in
+            #if canImport(UIKit)
+            UIApplication.shared.isIdleTimerDisabled = running
+            #endif
+        }
+        .onDisappear {
+            #if canImport(UIKit)
+            UIApplication.shared.isIdleTimerDisabled = false
+            #endif
+        }
         .onChange(of: theme.surface == .plate, initial: true) { _, plate in
             SoundService.dryMechanical = plate
             MomentFeedback.instrumentFeedback = plate
