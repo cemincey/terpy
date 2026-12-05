@@ -193,12 +193,40 @@ Verification: 708 XCTest (0 failures), parse clean on 286 files, both gates pass
 `47563169836` is green. Artifact: `build-output/r11c/Terpy-2.4.3-unsigned.ipa` (2.4.3 / build 15,
 widget embedded). Hardware is still the real test.
 
-## 8. Next
+## 8. R11d — the thresholds were fitted to the wrong device
 
-- Play one real bot match on the Proxy and confirm pulls count once each, `Hit` rises, and no
-  "too hard" line appears.
-- Pull a capsule with a partly complete collection and confirm the item is always new.
-- Capture one real cycle's raw `led/dif` / `dia` samples (Sensor check CSV) and tune the 0.90 /
-  0.86 thresholds and the 0.55 / 0.60 lag constants if the hit times feel short or long.
+The next report was blunt: only an extremely hard pull registered, and the first ~30 seconds still
+counted as one rip. The 30 s figure is `maxPullS`, the stuck guard, which proves a pull was being
+started at the top of the cycle and simply never ended.
+
+**The fixed start was the problem.** One labeled capture pegged at 1.0 within 0.4 s, so the
+detector used 0.90. This Proxy's normal pull is lower; only a hard pull crossed the line. The
+detector now learns the cycle's quiet floor and starts when the reading rises 0.10 above it, with a
+0.50 absolute floor above the documented idle wobble. A 0.55 pull on a low-rest device counts, and
+so does a 0.75 pull on a device resting at 0.6.
+
+**A held high value is a floor, not a pull.** The first live sample after Ready becomes the floor.
+It cannot rise above itself, so the held preheat value no longer starts a 30 s hit. As the value
+fades, the floor follows it down quickly; as it drifts up, the floor follows slowly, so noise does
+not raise the bar. The end level is the higher of 0.34 and floor + 0.05, kept below the start.
+
+**Heat-up is not live.** `drawLiveNow` now requires the chamber to be within 15 °C of its target
+(or a cycle joined at temperature). A Proxy can report `active` while it is still climbing; the
+phase label alone was not proof that a pull could happen. This is the gate that makes the first 30
+seconds impossible to score, independent of the detector.
+
+The minimum pull is 0.35 s so a quick sip is not discarded. Merge gap, lag correction, the 30 s
+guard and the direct Faceoff scoring are unchanged. Everything is still read-only.
+
+Verification: 712 XCTest (0 failures), parse clean on 286 files, both gates pass. IPA pending.
+
+## 9. Next
+
+- Play one real bot match on the Proxy and confirm a **soft** pull raises `Pulls` and `Hit`, the
+  heat-up adds nothing, and no "too hard" line appears.
+- If a soft pull still misses, open Sensor check, take one pull, and send the **Cycle capture**
+  (min / max and CSV) with the diagnostics export. That is the only way to know this device's real
+  resting and pull levels.
+- Tune the 0.50 / 0.10 / 0.35 constants from that capture if the hit times feel short or long.
 - Add a "draw sensor paused" one-tap route to Lights → Motion (deep link), so the fix is two taps.
 - Remove the hidden Live route after one release.

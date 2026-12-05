@@ -1,5 +1,42 @@
 # Terpy — update notes
 
+## v2.4.4 (build 16) — soft pulls count, heat-up is never a rip
+
+v2.4.3 fixed the live pull count and the bot heat settings, but the owner's Proxy still showed the
+same two draw faults: only an extremely hard pull registered, and the first ~30 seconds of a cycle
+counted as one long hit. Both were in the detector, not the game logic.
+
+**What was wrong**
+
+- **A fixed 0.90 start.** The detector expected the inhale reading to peg at 1.0. On this Proxy a
+  normal pull sits well below that, so only a hard pull crossed the line. The 30 s false hit is the
+  detector's own stuck guard: the heat-up reading stayed high until the guard ended it.
+- **No per-cycle quiet floor.** The detector knew one absolute threshold, so a reading held high
+  after Ready looked like a pull in progress.
+- **Heat-up was treated as live in some phases.** A Proxy can report `active` while the chamber is
+  still climbing; the phase name alone was not proof that a pull could happen.
+
+**What v2.4.4 changes**
+
+- The detector now learns the **quiet floor** for the cycle and starts a pull only when the reading
+  rises above it. A soft 0.55 pull on a low-rest device and a 0.75 pull on a device that rests at
+  0.6 both count; a held high value never does.
+- The reading is **not live until the chamber is within 15 °C of target** (or the cycle was joined
+  at temperature). Heat-up cannot become a hit, whatever phase the device reports.
+- The minimum pull is slightly shorter (0.35 s), so a quick sip is not thrown away.
+- Dips, merge, lag correction and the 30 s stuck guard are unchanged.
+
+This is still read-only: no new heat path, no auto-start, no queued heat.
+
+**Check on the phone**
+
+1. Start a cycle and pull softly at Ready: `Pulls` should rise and `Hit` should show a real time.
+2. Watch the first seconds of heating: no hit should appear before Ready.
+3. One long pull should stay one hit; a short dip in the middle should not split it.
+4. A bot round should count the same pulls the Dab meter shows.
+5. If a soft pull still does not count, open Settings → Advanced → Diagnostics → Sensor check,
+   take one pull, and send the **Cycle capture** (min / max and the CSV) with the export.
+
 ## v2.4.3 (build 15) — full rips count, preheat is not a hit, and Bot's Rules heats its own temp
 
 v2.4.2 moved bot games onto the direct inhale detector. A real device test showed three remaining

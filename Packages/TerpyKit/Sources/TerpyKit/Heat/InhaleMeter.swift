@@ -16,35 +16,47 @@ public enum DrawSensorMode: String, Sendable, Equatable, Codable {
 
 /// Pull detector for a direct 0-1 inhale reading (the Proxy's `/p/app/led/dif`).
 ///
-/// A pull starts at `startLevel` and ends at `endLevel`, both well above the idle wobble. The
-/// reading lags the real pull by about 0.4 s at the start and 0.6 s at the end, so the reported
-/// pull time is corrected by those constants. The display level only rises while a pull is
-/// active and falls quickly after it ends, which stops the 5 s sensor fade from looking like a
+/// The absolute level varies by device and by how hard the pull is: one owner's recording pegs at
+/// 1.0, another only reaches ~0.6 unless the pull is hard. A fixed 0.90 start therefore missed
+/// ordinary pulls. The meter now tracks the quiet floor and starts when the reading rises
+/// `startRise` above it, with an absolute floor (`minStartLevel`) above the documented ~0.4 idle
+/// wobble. A reading that starts high and stays high (a held preheat value, or a sensor that is
+/// pinned) never rises above its own baseline, so it cannot become a 30 s hit.
+///
+/// The reading lags the real pull by about 0.4 s at the start and 0.6 s at the end, so the
+/// reported pull time is corrected by those constants. The display level only rises while a pull
+/// is active and falls quickly after it ends, which stops the 5 s sensor fade from looking like a
 /// 5 s draw.
 ///
 /// Pure value type: no I/O, no timers, no BLE traffic.
 public struct InhaleMeter: Sendable, Equatable {
     public struct Config: Sendable, Equatable {
-        /// At or above this the reading is a pull. The Proxy recording pegs at 1.0.
-        public var startLevel: Double = 0.9
-        /// Below this the pull has ended. Hysteresis keeps a shaky pull as one hit.
-        public var endLevel: Double = 0.86
+        /// Absolute floor for a pull start, above the ~0.4 idle wobble in the Proxy capture.
+        public var minStartLevel: Double = 0.5
+        /// A pull must also rise this far above the quiet floor. This is what makes a soft pull
+        /// (0.6 on a device whose rest is 0.5) register while a held preheat value does not.
+        public var startRise: Double = 0.1
+        /// A pull ends this far above the quiet floor...
+        public var endRise: Double = 0.05
+        /// ...but never below this absolute floor.
+        public var minEndLevel: Double = 0.34
         /// A pull shorter than this (after the lag correction) is a blip, not a puff.
-        public var minPullS: Double = 0.45
+        public var minPullS: Double = 0.35
         /// The sensor sees a pull about this long after it really starts.
         public var startLeadS: Double = 0.55
         /// ...and it lets go about this long after it really ends.
         public var endLagS: Double = 0.6
-        /// A dip below `endLevel` shorter than this is the same pull. Real pulls often wobble at
+        /// A dip below the end level shorter than this is the same pull. Real pulls often wobble at
         /// the sensor for a fraction of a second; splitting one rip into two made each look short.
         public var mergeGapS: Double = 0.7
-        /// The meter only starts timing after one live sample below this. A value left over from
-        /// preheat (the Proxy holds its last reading, then fades) otherwise counted as a long hit.
-        public var armBelowLevel: Double = 0.6
         /// How fast the bar falls after a pull ends, in level per second.
         public var releasePerS: Double = 4
         /// A frozen reading is not an eternal pull. End it after this long.
         public var maxPullS: Double = 30
+        /// How quickly the quiet floor follows a fall (fast) and a rise (slow). A real pull
+        /// outruns the slow rise; a preheat fade pulls the floor down quickly.
+        public var baselineFallPerSample: Double = 0.8
+        public var baselineRisePerSample: Double = 0.04
         public init() {}
     }
 
@@ -70,11 +82,12 @@ public struct InhaleMeter: Sendable, Equatable {
     public private(set) var level: Double = 0
     private var startedAt: Double?
     private var lastTime: Double?
-    /// Set at the first sample below `armBelowLevel`, so a leftover preheat value cannot start a
-    /// pull. Cleared again while the sensor is not live.
-    private var armed = false
-    /// The sample where the reading first fell below `endLevel`. The pull is only closed once the
-    /// merge gap passes, so a short dip stays one hit.
+    /// The quiet floor this cycle, learned from live samples while not pulling. nil until the
+    /// first live sample after preheat (or after a paused sensor). A held high value becomes the
+    /// floor, so it cannot start a pull by itself.
+    private var baseline: Double?
+    /// The sample where the reading first fell below the end level. The pull is only closed once
+    /// the merge gap passes, so a short dip stays one hit.
     private var pendingEndAt: Double?
 
     public init(config: Config = Config()) {
@@ -88,12 +101,13 @@ public struct InhaleMeter: Sendable, Equatable {
         level = 0
         startedAt = nil
         lastTime = nil
-        armed = false
+        baseline = nil
         pendingEndAt = nil
     }
 
     /// Feed one reading. `live` is false when the Proxy says dynamic inhale is off (`/p/app/led/dia`
-    /// is 0): the reading is frozen then, so it must not count as a pull.
+    /// is 0) or before the cycle has reached temperature: the reading is frozen or is heat-up, so it
+    /// must not count as a pull.
     public mutating func update(raw: Double, time: Double, live: Bool = true) -> Output {
         guard time.isFinite else {
             return Output(level: level, inPull: inPull, pullStarted: false, pullEnded: false,
@@ -104,13 +118,14 @@ public struct InhaleMeter: Sendable, Equatable {
         let isLive = live && raw.isFinite
         let v = isLive ? Swift.min(Swift.max(raw, 0), 1) : 0
         if !isLive {
-            // The reading is frozen or not meaningful yet. Do not let it arm the meter; the first
-            // live quiet sample after Ready does that.
-            armed = false
+            // Frozen, or heat-up. Forget the quiet floor so the first live sample after Ready
+            // becomes the new baseline instead of inheriting a preheat value.
+            baseline = nil
         }
         var started = false
         var ended = false
         var counted = false
+        let endLevel = self.endLevel
 
         // Close a pull once its short dip has lasted longer than the merge gap. Closing at the
         // dip's first low sample keeps the hit time from growing by the merge window.
@@ -131,12 +146,12 @@ public struct InhaleMeter: Sendable, Equatable {
         if inPull {
             // A reading that comes back inside the merge gap is the same pull: cancel the pending
             // end and keep the original start time.
-            if let endAt = pendingEndAt, v >= config.endLevel, time - endAt < config.mergeGapS {
+            if let endAt = pendingEndAt, v >= endLevel, time - endAt < config.mergeGapS {
                 pendingEndAt = nil
             }
             if pendingEndAt == nil {
                 level = Swift.max(level, v)
-                if v < config.endLevel { pendingEndAt = time }
+                if v < endLevel { pendingEndAt = time }
             } else {
                 // The sensor has let go; let the bar fall while we wait out the merge gap.
                 level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
@@ -155,20 +170,47 @@ public struct InhaleMeter: Sendable, Equatable {
                 pendingEndAt = nil
                 level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
             }
-        } else if armed, v >= config.startLevel {
-            inPull = true
-            started = true
-            startedAt = time
-            pendingEndAt = nil
-            level = v
+        } else if isLive {
+            if baseline == nil {
+                // The first live sample sets the floor, but cannot itself be a pull: a held
+                // preheat value is high at Ready and must not start a 30 s hit.
+                baseline = v
+                level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
+            } else if v >= startLevel {
+                inPull = true
+                started = true
+                startedAt = time
+                pendingEndAt = nil
+                level = v
+            } else {
+                updateBaseline(with: v)
+                level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
+            }
         } else {
-            // Idle wobble never rises here; the bar only decays. A quiet live sample arms timing.
-            if !armed, isLive, v < config.armBelowLevel { armed = true }
             level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
         }
 
         return Output(level: level, inPull: inPull, pullStarted: started, pullEnded: ended,
                       counted: counted, seconds: seconds, span: 1)
+    }
+
+    /// The level a pull must reach. `minStartLevel` clears the documented idle wobble; the rise
+    /// above the quiet floor is what lets a soft pull (or a device whose rest is high) count.
+    private var startLevel: Double {
+        Swift.max(config.minStartLevel, (baseline ?? 0) + config.startRise)
+    }
+
+    /// The level a pull must fall below to have ended, kept below the start for hysteresis.
+    private var endLevel: Double {
+        let floor = Swift.max(config.minEndLevel, (baseline ?? 0) + config.endRise)
+        return Swift.min(startLevel - 0.04, floor)
+    }
+
+    /// Follow a quiet reading: quickly downward (the preheat fade) and slowly upward (noise).
+    private mutating func updateBaseline(with v: Double) {
+        guard let b = baseline else { baseline = v; return }
+        let rate = v < b ? config.baselineFallPerSample : config.baselineRisePerSample
+        baseline = b + (v - b) * rate
     }
 
     /// Seconds in the current pull, 0 when not pulling. Corrected by the sensor's start lag. While

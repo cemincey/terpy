@@ -590,13 +590,26 @@ final class DeviceStore {
         }
     }
 
-    /// The Proxy's inhale reading is only meaningful at Ready/Active. Preheat is ignored so a
-    /// heater artifact cannot count as a pull.
+    /// The Proxy's inhale reading is only meaningful once the chamber is at dab temperature.
+    /// Phase labels alone are not enough: a Proxy can report `active` while it is still heating,
+    /// which is what turned the first ~30 s into one hit. The temperature gate is independent of
+    /// that label; a cycle joined at temperature is the only exception.
     private var drawLiveNow: Bool {
         switch dashboard.heatPhase {
-        case .ready, .active, .fading: true
-        default: false
+        case .ready:
+            return atDabTemperature
+        case .active, .fading:
+            return (dashboard.hold.isRunning || dashboard.joinedMidCycle) && atDabTemperature
+        default:
+            return false
         }
+    }
+
+    /// True when the chamber is within 15 °C of its target. Unknown readings fall back to the
+    /// phase/hold decision rather than blocking the meter.
+    private var atDabTemperature: Bool {
+        guard let t = dashboard.tempC, let target = dashboard.targetC, target > 0 else { return true }
+        return t >= target - 15
     }
 
     /// `led/dif` is only live while `/p/app/led/dia` is above zero. Check it once a second.

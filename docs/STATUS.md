@@ -1,8 +1,38 @@
 # Terpy — Status
 
-_Updated 2026-12-05 (R11c: full rips + bot heat settings)._
+_Updated 2026-12-05 (R11d: soft pulls + heat-up gate)._
 
-## R11c — Full rips, no preheat hit, correct bot heat (v2.4.3, build 15) · built, waiting for a real match
+## R11d — Soft pulls count, heat-up is never a rip (v2.4.4, build 16) · in progress
+
+The owner's Proxy test after v2.4.3 was specific: only an extremely hard pull registered, and the
+first ~30 seconds of the cycle still counted as one rip. The 30 s number is the detector's own
+`maxPullS` guard, which confirms a pull was starting at the top of the cycle.
+
+### Root causes
+- **The start was absolute and too high.** `InhaleMeter` started at 0.90 because one capture pegged
+  at 1.0. This Proxy's normal pull is lower, so only a hard pull crossed it.
+- **The detector had no per-cycle quiet floor.** A held high value had no baseline to rise above.
+- **Phase names were treated as proof of temperature.** A Proxy can report `active` while heating,
+  so the preheat reading was live and the 30 s guard closed it as one hit.
+
+### What changed
+- `InhaleMeter` learns the quiet floor (fast down, slow up) and starts at the higher of a 0.50
+  absolute floor and the floor + 0.10. A held high reading becomes the floor, not a hit. End at the
+  higher of 0.34 and the floor + 0.05, kept below the start for hysteresis. Minimum pull 0.35 s.
+- `DeviceStore.drawLiveNow` requires the chamber to be within 15 °C of target (or a cycle joined at
+  temperature) before a reading is live. Independent of the phase label.
+- No change to the recorder's per-cycle reset, merge gap, lag correction, Faceoff scoring or heat
+  settings. Read-only; no new heat path.
+
+### Verification record
+- **Tested (Windows, TerpyKit):** 712 XCTest, 1 skipped, 0 failures (4 new: soft 0.55 pull, soft
+  pull above a 0.6 rest, sustained high at cycle start, high-at-Ready recorder path).
+- **Syntax:** `swiftc -parse` clean on 286 app/extension/package files.
+- **Gates:** `check-spacing.ps1` and `check-haptics.ps1` pass.
+- **Compiled / IPA:** pending.
+- **Hardware:** not verified; one real Proxy cycle is the test.
+
+## R11c — Full rips, no preheat hit, correct bot heat (v2.4.3, build 15) · built, hardware still failed
 
 The owner's real Proxy test after v2.4.2 showed three separate faults: only part of a rip counted,
 the first seconds of heating scored as a rip, and bot matches heated 570 °F regardless of the bot

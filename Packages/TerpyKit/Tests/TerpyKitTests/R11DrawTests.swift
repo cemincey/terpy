@@ -115,15 +115,65 @@ final class R11DrawTests: XCTestCase {
         XCTAssertEqual(meter.puffs, 1)
     }
 
+    func testSoftPullAtHalfScaleCounts() {
+        var meter = InhaleMeter()
+        var t = 0.0
+        // A device whose pull only reaches 0.55. The old 0.90 start missed every one of these.
+        for _ in 0..<10 { _ = meter.update(raw: 0.05, time: t); t += 0.18 }
+        var started = false
+        for _ in 0..<8 {
+            let out = meter.update(raw: 0.55, time: t)
+            if out.pullStarted { started = true }
+            t += 0.18
+        }
+        XCTAssertTrue(started, "a soft pull above the quiet floor must start")
+        for _ in 0..<12 { _ = meter.update(raw: 0.05, time: t); t += 0.18 }
+        XCTAssertEqual(meter.puffs, 1)
+    }
+
+    func testSoftPullAboveAHighRestingFloorCounts() {
+        var meter = InhaleMeter()
+        var t = 0.0
+        // This device rests at 0.6, so a fixed start would either miss the pull or fire on idle.
+        for _ in 0..<12 { _ = meter.update(raw: 0.6, time: t); t += 0.18 }
+        var started = false
+        for _ in 0..<10 {
+            let out = meter.update(raw: 0.75, time: t)
+            if out.pullStarted { started = true }
+            t += 0.18
+        }
+        XCTAssertTrue(started, "a 0.15 rise above a high resting floor must start")
+        for _ in 0..<12 { _ = meter.update(raw: 0.6, time: t); t += 0.18 }
+        XCTAssertEqual(meter.puffs, 1)
+    }
+
+    func testSustainedHighAtCycleStartIsNotA30sHit() {
+        var meter = InhaleMeter()
+        var t = 0.0
+        // Ready arrives with the sensor held high for 27 s. It is the floor, not a pull.
+        for _ in 0..<150 {
+            let out = meter.update(raw: 1.0, time: t)
+            XCTAssertFalse(out.pullStarted, "a held high reading must never start a hit")
+            t += 0.18
+        }
+        XCTAssertFalse(meter.inPull)
+        XCTAssertEqual(meter.puffs, 0)
+        // Once it fades, a real pull counts normally.
+        for _ in 0..<20 { _ = meter.update(raw: 0.3, time: t); t += 0.18 }
+        for _ in 0..<8 { _ = meter.update(raw: 0.8, time: t); t += 0.18 }
+        for _ in 0..<12 { _ = meter.update(raw: 0.3, time: t); t += 0.18 }
+        XCTAssertEqual(meter.puffs, 1)
+    }
+
     func testShortDipInsideAPullIsMerged() {
         var meter = InhaleMeter()
         var t = 0.0
         _ = meter.update(raw: 0, time: t); t += 0.18
         // Two seconds of a real pull.
         for _ in 0..<11 { _ = meter.update(raw: 1.0, time: t); t += 0.18 }
-        // A 0.36 s sensor dip, then the same pull continues.
-        _ = meter.update(raw: 0.5, time: t); t += 0.18
-        _ = meter.update(raw: 0.5, time: t); t += 0.18
+        // A 0.36 s sensor dip below the end level, then the same pull continues.
+        _ = meter.update(raw: 0.3, time: t); t += 0.18
+        _ = meter.update(raw: 0.3, time: t); t += 0.18
         for _ in 0..<8 { _ = meter.update(raw: 1.0, time: t); t += 0.18 }
         // Release and wait out the merge gap.
         for _ in 0..<10 { _ = meter.update(raw: 0.0, time: t); t += 0.18 }
@@ -182,6 +232,34 @@ final class R11DrawTests: XCTestCase {
             _ = rec.ingestDraw(raw: 0.0, time: t)
             t += 0.15
         }
+        XCTAssertEqual(rec.liveDrawCount, 1)
+        XCTAssertFalse(rec.isDrawing)
+    }
+
+    func testFastDrawStartingHighDoesNotBecomeAHit() {
+        var rec = CycleRecorder()
+        rec.setDrawSensorMode(.direct01)
+        _ = rec.ingest(TelemetrySample(time: 0, tempC: 280, targetC: 282, draw: 0),
+                       events: [.cycleStarted(at: 0)], context: context)
+        var t = 0.1
+        // Heat-up: the app reports the reading as not live, even when the sensor is high.
+        for _ in 0..<100 {
+            _ = rec.ingestDraw(raw: 1.0, time: t, live: false)
+            t += 0.15
+        }
+        _ = rec.ingest(TelemetrySample(time: t, tempC: 282, draw: nil),
+                       events: [.reachedTemperature(at: t, tempC: 282)], context: context)
+        // Ready arrives with the sensor still held high for 3 s. It is the floor, not a hit.
+        for _ in 0..<20 {
+            _ = rec.ingestDraw(raw: 1.0, time: t, live: true)
+            t += 0.15
+        }
+        XCTAssertFalse(rec.isDrawing)
+        XCTAssertEqual(rec.liveDrawCount, 0)
+        // It fades; then one real pull is counted.
+        for _ in 0..<10 { _ = rec.ingestDraw(raw: 0.3, time: t, live: true); t += 0.15 }
+        for _ in 0..<8 { _ = rec.ingestDraw(raw: 0.9, time: t, live: true); t += 0.15 }
+        for _ in 0..<12 { _ = rec.ingestDraw(raw: 0.3, time: t, live: true); t += 0.15 }
         XCTAssertEqual(rec.liveDrawCount, 1)
         XCTAssertFalse(rec.isDrawing)
     }

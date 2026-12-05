@@ -294,3 +294,12 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Applied, not promised.** `loadFaceoffProfile` returns the clamped values; the card shows the device's real target. A 575 째F bot preset capped to 570 째F by never-exceed is labelled as such and scored against 570 째F, not 575 째F. The round no longer uses `loaded` from a previous bot.
 - **No new heat path.** No new `UserHeatRequest` builder, no auto-start, no queued heat. All writes remain the owner-confirmed profile load/restore through `DeviceSession`.
 - **Verification:** 708 XCTest, 1 skipped, 0 failures (new arm, preheat-leftover, dip-merge and pre-window Faceoff tests); `swiftc -parse` clean on 286 files; spacing and haptics gates pass. IPA run `47563169836` green (2.4.3, build 15); artifact `build-output/r11c/Terpy-2.4.3-unsigned.ipa`. Hardware verification pending.
+
+## 2026-12-05 - R11d soft pulls and a heat-up gate
+- **A fixed 0.90 start was the "only hard pulls" bug.** One Proxy capture pegged at 1.0, so the detector assumed every pull would. On the owner's device a normal pull sits well below that. `InhaleMeter` now learns the cycle's quiet floor (falls fast, rises slowly) and starts at the higher of 0.50 and floor + 0.10. A soft 0.55 pull on a low-rest device and a 0.75 pull on a device resting at 0.6 both count.
+- **The 30 s hit was the stuck guard, not a real pull.** A value held high after Ready had no floor to rise above; it started a pull and `maxPullS` closed it at 30 s. The first live sample now becomes the floor rather than a start. A sustained high reading cannot pull against itself.
+- **Heat-up is no longer live.** `drawLiveNow` requires the chamber to be within 15 캜 of target, or a cycle joined at temperature. A Proxy can report `active` while it is still climbing, so the phase name alone was not proof.
+- **Shorter sips count.** Minimum pull 0.35 s; merge gap, lag correction and the 30 s guard are unchanged.
+- **Read-only.** No new heat path, no auto-start, no queued heat. `DeviceStore.startHeat()` remains the only `UserHeatRequest` builder.
+- **Diagnosis path if it still misses.** Sensor check already records a raw cycle capture; the owner can send the min/max and CSV with the export, which will show the actual resting and pull levels on this device.
+- **Verification:** 712 XCTest, 1 skipped, 0 failures (new soft-pull, high-rest, sustained-high and high-at-Ready tests); `swiftc -parse` clean on 286 files; spacing and haptics gates pass. IPA pending.
