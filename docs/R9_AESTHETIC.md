@@ -100,7 +100,7 @@ Read against the R8 build:
 - TerpyKit: **692 XCTest, 1 skipped, 0 failures** (new `R9FeedbackTests`, 9 cases).
 - `swiftc -parse` clean on **162** app/extension files.
 - `check-spacing.ps1` and `check-haptics.ps1` exit 0.
-- IPA build: see `docs/STATUS.md` for the run id and the inspected manifest.
-- **Not rendered, not on hardware.** No screenshot was taken this round. The three themes, the
-  ruled surface, the paper/field/foundry backdrops, the Tune hub and the theme invite have not been
-  seen. Treat the first run as a visual smoke test.
+- IPA build: run `47470021615` green; `build-output/r9/Terpy-2.3.0-unsigned.ipa` (2.3.0 build 11,
+  widget extension embedded).
+- **Not rendered, not on hardware.** A screenshot pass is scheduled after the IPA; until its
+  images are inspected, treat the three themes, the ruled surface and the Tune hub as unseen.

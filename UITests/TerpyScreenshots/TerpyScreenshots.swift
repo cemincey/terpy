@@ -34,6 +34,20 @@ final class TerpyScreenshots: XCTestCase {
         }
     }
 
+    /// R9: the three new themes on the surfaces that carry their signature. Vellum is the only one
+    /// with a light variant, so it is captured both ways.
+    @MainActor func testF_NewThemes() {
+        for theme in ["signal", "foundry"] {
+            for screen in ["home", "settings", "ramp", "lights"] {
+                shoot(theme: theme, appearance: "dark", screen: screen)
+            }
+        }
+        for screen in ["home", "settings", "ramp", "lights"] {
+            shoot(theme: "vellum", appearance: "light", screen: screen)
+        }
+        shoot(theme: "vellum", appearance: "dark", screen: "home")
+    }
+
     /// Regression for the Albedo preference override found during R4 review. No cycle controls tapped.
     @MainActor func testE_AlbedoDoesNotLockAppearance() {
         let app = XCUIApplication()

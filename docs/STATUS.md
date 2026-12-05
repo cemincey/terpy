@@ -27,7 +27,7 @@ An aesthetic rehaul, a shorter flow, one feedback vocabulary and three new theme
 ### Verification record
 - **Tested (Windows, TerpyKit):** 692 XCTest, 1 skipped, 0 failures (new `R9FeedbackTests`, 9 cases).
 - **Syntax:** `swiftc -parse` clean on 162 app/extension files; spacing and haptics gates pass.
-- **Compiled:** IPA run pending.
+- **Compiled:** IPA run `47470021615` green on `macos-15-intel`; `build-output/r9/Terpy-2.3.0-unsigned.ipa` (8.1 MB; `com.terpy.app` 2.3.0 (11), iOS 26.0 min, widget extension 2.3.0 (11) embedded, Live Activities enabled).
 - **NOT verified:** nothing rendered or run. The three new themes, the ruled surface, the three
   backdrops, the Tune hub, the theme invite and the settings order have never been seen. Contrast
   is computed from hex values. The dark-only themes have not been checked in light appearance.
