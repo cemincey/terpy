@@ -14,7 +14,7 @@ R9 gave the app a visual system. R10 finishes the shape it exposed. Full record:
   theme invite, presets, looks, profiles, care, timers and recent cycles. Live and Lights remain
   hidden routes for deep links and the screenshot harness.
 - **A real first run: Welcome → Claim → First dab.** Claim combines the Bluetooth explainer,
-  permission, scan, connection state, name and device facts. First dab is a local 15-second
+  permission, scan, connection state, name and device facts. First dab is a short, local
   walkthrough (hold → preheat → Ready → draw → recap) that never touches the device or heat API.
 - **The theme question still waits:** onboarding does not ask; a one-time Home card appears after
   the first saved cycle.

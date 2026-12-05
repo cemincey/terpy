@@ -38,7 +38,7 @@ exposed: one screen for a dab, one short first run, and a feedback layer that ca
 - **Claim** is one screen: the Bluetooth explainer sits next to the permission button, then the
   scan list, then the connection state, device facts and name field inline. Claiming is still the
   only way a device becomes connectable.
-- **First dab** is a 15-second, fully local scripted cycle: hold → preheat → Ready → draw → recap.
+- **First dab** is a short, fully local scripted cycle: hold → preheat → Ready → draw → recap.
   It uses no `DeviceStore`, no `UserHeatRequest`, no BLE and no timer that can heat. In screenshot
   mode it freezes on the first beat.
 - Finishing the walkthrough only applies the source chosen earlier (real device or Demo). The

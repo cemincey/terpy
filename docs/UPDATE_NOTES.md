@@ -14,7 +14,7 @@ one short first run, and one feedback path that cannot drift.
 - Onboarding is **Welcome → Claim → First dab**.
 - **Claim** combines the Bluetooth explanation, permission, scanning, connection, device facts and
   naming on one screen.
-- **First dab** is a 15-second local demo of hold → preheat → Ready → draw → recap. It heats
+- **First dab** is a short local demo of hold → preheat → Ready → draw → recap. It heats
   nothing and touches no device. Finishing it only applies the source you chose.
 - The theme question is still one-time, after the first saved cycle.
 
