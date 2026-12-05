@@ -1,6 +1,45 @@
 # Terpy — Status
 
-_Updated 2026-12-05 (R11b: bot games + capsule duplicates)._
+_Updated 2026-12-05 (R11c: full rips + bot heat settings)._
+
+## R11c — Full rips, no preheat hit, correct bot heat (v2.4.3, build 15) · in progress
+
+The owner's real Proxy test after v2.4.2 showed three separate faults: only part of a rip counted,
+the first seconds of heating scored as a rip, and bot matches heated 570 °F regardless of the bot
+or preferred temp.
+
+### Root causes
+- **Live pulls were subtracted from a resetting count.** `FaceoffStore` stored
+  `device.heat.liveDrawCount` at round start, then subtracted it. The recorder resets that count
+  when the new heat cycle starts, so after a previous cycle the first pulls showed as zero.
+- **The preheat reading was treated as live at Ready.** The Proxy holds its last preheat value and
+  fades it. The direct detector started timing on the first high reading, so the fade counted as a
+  long rip.
+- **Dips split one rip.** A brief drop below the end threshold closed the pull, then the rest of
+  the same rip counted as a second short hit.
+- **The round heated a stale profile.** Bot's Rules only wrote the preset after a manual load, but
+  the round could start anyway; the round then scored against `loaded` (the previous bot) while the
+  device heated whatever profile was still active. Your Rules could also run on a profile a
+  previous Bot's Rules match had changed, which is how a 510 °F bot round heated a 575 °F Max Vapor
+  profile.
+
+### What changed
+- Live `Pulls` counts `isDrawing` false → true transitions, independent of the recorder reset.
+- `InhaleMeter` arms only after one live reading below 0.6. A preheat leftover never starts a pull.
+- A dip below 0.86 shorter than 0.7 s stays the same pull; the hit time ends at the first low
+  sample, not at the end of the merge window.
+- Direct Faceoff scoring ignores pulls before the scored window opens.
+- `needsPresetLoad` also checks the active slot. `Ready` is blocked with a plain reason when the
+  round would heat the wrong profile. The pre-round card carries a Restore / Keep it choice for
+  Your Rules, and switching to Your Rules restores the saved profile automatically.
+- `loadFaceoffProfile` returns the applied temp/time; the round card shows the real device target,
+  including a never-exceed cap. Bot's Rules scoring uses that applied target, never a stale preset.
+
+### Verification record
+- **Tested (Windows, TerpyKit):** pending final run (new arm/merge/preheat-window tests).
+- **Syntax / gates:** pending.
+- **Compiled / IPA:** pending.
+- **Hardware:** not verified; needs one real bot match and one Your Rules round.
 
 ## R11b — Bot-game pulls and capsule duplicates (v2.4.2, build 14) · built, waiting for a real match
 

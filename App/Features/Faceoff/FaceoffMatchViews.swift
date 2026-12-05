@@ -118,6 +118,7 @@ struct FaceoffPreRoundView: View {
             if match.persona != nil { rulesCard(match) }
 
             profileCard(dev)
+            restoreCard()
 
             if let notice = store.wagerNotice {
                 TNote(notice, tone: .warning) { store.wagerNotice = nil }
@@ -146,9 +147,14 @@ struct FaceoffPreRoundView: View {
                 .foregroundStyle(p.textSecondary)
             let prof = dev.activeProfile
             if store.rules == .botsRules, let loaded = store.loaded {
-                Text("\(loaded.preset.name) · \(Int(loaded.preset.targetF)) °F · \(Int(loaded.preset.durationS)) s on profile \(loaded.slot + 1)")
+                Text("\(loaded.preset.name) · \(Int(loaded.appliedTempF)) °F · \(Int(loaded.appliedSeconds)) s on profile \(loaded.slot + 1)")
                     .font(theme.type.body.weight(.semibold))
                     .foregroundStyle(p.textPrimary)
+                if abs(loaded.appliedTempF - loaded.preset.targetF) >= 1 {
+                    Text("Requested \(Int(loaded.preset.targetF)) °F. Your never-exceed setting or the device capped it at \(Int(loaded.appliedTempF)) °F.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                }
             } else {
                 Text("\(prof.name) · \(prof.tempF) °F · \(prof.seconds) s")
                     .font(theme.type.body.weight(.semibold))
@@ -160,20 +166,48 @@ struct FaceoffPreRoundView: View {
         }
     }
 
+    @ViewBuilder
+    private func restoreCard() -> some View {
+        let p = theme.palette
+        if store.rules == .yourRules, let restore = store.restoreAvailable {
+            TCard {
+                Label("Profile \(restore.slot + 1) still has Bot's Rules settings", systemImage: "arrow.uturn.backward.circle")
+                    .font(theme.type.headline)
+                    .foregroundStyle(p.textPrimary)
+                Text("Put back \(restore.previousName): \(Int(restore.previousTempF)) °F, \(Int(restore.previousSeconds)) s. Your Rules heats this profile, so restore it or keep the bot's settings before starting.")
+                    .font(theme.type.callout)
+                    .foregroundStyle(p.textSecondary)
+                AdaptiveRow(spacing: Space.s) {
+                    TButton(store.presetBusy ? "Restoring." : "Restore my profile", systemImage: "arrow.uturn.backward",
+                            kind: .primary, fullWidth: true) { store.restoreProfile() }
+                        .disabled(store.presetBusy)
+                    TButton("Keep it", fullWidth: true) { store.dismissRestore() }
+                        .disabled(store.presetBusy)
+                }
+                if let e = store.presetError {
+                    TNote(e, tone: .error) { store.presetError = nil }
+                }
+            }
+        }
+    }
+
     /// Pinned: Ready is always on screen, with the reason when it's off.
     private var readyBar: some View {
         let dev = model.device
+        let blocker = store.heatSetupBlocker
         return VStack(spacing: Space.s) {
             if let readyNote {
                 TNote(readyNote, tone: .error) { self.readyNote = nil }
             }
             TButton("Ready", systemImage: "flag.checkered", kind: .primary, fullWidth: true) { readyTapped() }
-                .disabled(!dev.isConnected || store.presetBusy)
+                .disabled(!dev.isConnected || store.presetBusy || blocker != nil)
                 .accessibilityIdentifier("faceoff.ready")
             if !dev.isConnected {
                 DisabledReason("Connect your Proxy or use Demo mode to play a round.")
             } else if store.presetBusy {
                 DisabledReason("Loading the profile. Ready unlocks when it's done.")
+            } else if let blocker {
+                DisabledReason(blocker)
             }
         }
         .pinnedBar()

@@ -45,18 +45,23 @@ extension DeviceStore {
     }
 
     /// Write temperature and time to the active profile slot (clamped, verified by read-back).
-    /// Called only after the owner confirms the Bot's Rules load (or a restore).
-    func loadFaceoffProfile(tempF: Double, seconds: Double) async throws -> Int {
+    /// Called only after the owner confirms the Bot's Rules load (or a restore). Returns the slot
+    /// and the values that were written, so the round card can show the real target.
+    func loadFaceoffProfile(tempF: Double, seconds: Double) async throws -> (slot: Int, tempF: Double, seconds: Double) {
         guard canLoadFaceoffPreset, let session else {
             throw TerpyError.notConnected
         }
         let slot = activeProfileID
         let limits = HeatLimits()
         let capped = min(limits.clamp(tempF), max(limits.minF, heat.neverExceedF))   // never-exceed (M8)
+        let appliedSeconds: Double
         try await session.setProfileTemperature(slot: slot, fahrenheit: capped)
         if timeUnit != nil {
-            try await session.setProfileTime(slot: slot, seconds: min(max(seconds, 10), 120))
+            appliedSeconds = min(max(seconds, 10), 120)
+            try await session.setProfileTime(slot: slot, seconds: appliedSeconds)
+        } else {
+            appliedSeconds = Double(activeProfile.seconds)
         }
-        return slot
+        return (slot, capped, appliedSeconds)
     }
 }

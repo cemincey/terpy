@@ -200,12 +200,21 @@ public struct RipScorer: Sendable {
             let pulling: Bool
             let started: Bool
             let ended: Bool
+            let beforeWindow = direct && open.map { s.time < $0 } ?? false
             if direct {
                 level = FaceoffStats.clamp01(s.drawLevel ?? 0)
-                pulling = s.drawPulling ?? (level >= 0.9)
-                started = pulling && !wasPulling
-                ended = !pulling && wasPulling
-                wasPulling = pulling
+                if beforeWindow {
+                    // Preheat / leftover sensor before the scored window is not a round pull.
+                    pulling = false
+                    started = false
+                    ended = false
+                    wasPulling = false
+                } else {
+                    pulling = s.drawPulling ?? (level >= 0.9)
+                    started = pulling && !wasPulling
+                    ended = !pulling && wasPulling
+                    wasPulling = pulling
+                }
             } else {
                 let out = normalizer.update(raw: s.drawRaw, time: s.time)
                 level = out.level
@@ -215,7 +224,7 @@ public struct RipScorer: Sendable {
             }
             levels.append(level)
             inPull.append(pulling || ended)
-            puffs.update(level: level)
+            if !beforeWindow { puffs.update(level: level) }
             dips.update(time: s.time, tempF: s.tempF)
 
             if started {

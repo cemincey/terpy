@@ -112,6 +112,9 @@ No existing adaptive path changed.
    line should appear on the Proxy.
 8. Pull a capsule while a rarity is partly owned: the item must be one you don't own yet. When the
    whole collection is complete it should say **Every item collected** and pay Terps.
+9. Start a Bot's Rules round: the card must show the current bot's temp and **Ready** must stay
+   blocked until that preset is loaded. Start a Your Rules round after a Bot's Rules match: the
+   profile must be restored (or you must tap **Keep it**) before **Ready** unlocks.
 
 ## 6. R11b — the bot games were the missing half
 
@@ -148,7 +151,48 @@ Verification for this slice: 705 XCTest (0 failures), parse clean on 286 files, 
 and IPA run `47518132797` is green. Artifact: `build-output/r11b/Terpy-2.4.2-unsigned.ipa`
 (2.4.2 / build 14, widget embedded). Hardware is still the real test.
 
-## 7. Next
+## 7. R11c — the three things the real round exposed
+
+The next on-device report was precise: a full rip was not counted, the first ten seconds of heating
+registered as a rip, and bot rounds ran at 570 °F whatever the bot or preferred temp was. Those are
+four separate defects.
+
+**Live pulls were subtracted from a counter that resets.** `FaceoffStore` remembered
+`heat.liveDrawCount` when the round opened and subtracted it for every tick. `CycleRecorder` resets
+that count on `cycleStarted`, so after any earlier cycle the first pulls of the new round were
+hidden (the recorder could log three while the screen showed none). The live `Pulls` now counts
+false → true transitions of `heat.isDrawing` and does not depend on the recorder's cycle count.
+
+**The preheat reading was live at Ready.** The Proxy holds its last preheat value and fades it. The
+direct detector started timing on the first high sample, so the fade became one long fake hit.
+`InhaleMeter` now arms only after one live sample below `armBelowLevel` (0.6). In direct Rip Score,
+samples before `windowOpen` are also excluded from pulls and puffs, so a pre-window artifact cannot
+score.
+
+**Short dips split a rip.** A drop below 0.86 closed the pull immediately, and the rest of the same
+rip became a second short hit. A dip shorter than `mergeGapS` (0.7 s) now stays one pull. The hit
+clock ends at the first low sample, so merging does not add time; the bar still falls.
+
+**The round heated a stale profile.** Bot's Rules wrote the preset only after a manual load, but
+`startCountdown` did not require it. `FaceoffStore` then scored against `loaded` (the previous
+bot's preset) while the device heated whatever profile was still active. Your Rules could also run
+on a profile a previous Bot's Rules match changed; the session log shows a Seth Rogen (balanced
+510 °F) round heating the Max Vapor profile at 575 °F. Now:
+
+- `needsPresetLoad` checks the active slot too.
+- `heatSetupBlocker` blocks `Ready` with a plain reason when the heat settings do not match the
+  round. Bot's Rules must load the current bot's preset; Your Rules must restore the saved profile
+  or the owner must tap **Keep it**.
+- The pre-round card has the Restore / Keep it choice, and switching to Your Rules restores the
+  profile automatically.
+- `loadFaceoffProfile` returns the clamped values and the card shows the real target, including a
+  never-exceed cap. A 575 °F request applied as 570 °F is labelled that way and scored against
+  570 °F.
+
+Verification: 708 XCTest (0 failures), parse clean on 286 files, both gates pass. IPA and hardware
+verification pending.
+
+## 8. Next
 
 - Play one real bot match on the Proxy and confirm pulls count once each, `Hit` rises, and no
   "too hard" line appears.

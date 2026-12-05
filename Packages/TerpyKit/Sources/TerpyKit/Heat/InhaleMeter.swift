@@ -35,6 +35,12 @@ public struct InhaleMeter: Sendable, Equatable {
         public var startLeadS: Double = 0.55
         /// ...and it lets go about this long after it really ends.
         public var endLagS: Double = 0.6
+        /// A dip below `endLevel` shorter than this is the same pull. Real pulls often wobble at
+        /// the sensor for a fraction of a second; splitting one rip into two made each look short.
+        public var mergeGapS: Double = 0.7
+        /// The meter only starts timing after one live sample below this. A value left over from
+        /// preheat (the Proxy holds its last reading, then fades) otherwise counted as a long hit.
+        public var armBelowLevel: Double = 0.6
         /// How fast the bar falls after a pull ends, in level per second.
         public var releasePerS: Double = 4
         /// A frozen reading is not an eternal pull. End it after this long.
@@ -64,6 +70,12 @@ public struct InhaleMeter: Sendable, Equatable {
     public private(set) var level: Double = 0
     private var startedAt: Double?
     private var lastTime: Double?
+    /// Set at the first sample below `armBelowLevel`, so a leftover preheat value cannot start a
+    /// pull. Cleared again while the sensor is not live.
+    private var armed = false
+    /// The sample where the reading first fell below `endLevel`. The pull is only closed once the
+    /// merge gap passes, so a short dip stays one hit.
+    private var pendingEndAt: Double?
 
     public init(config: Config = Config()) {
         self.config = config
@@ -76,6 +88,8 @@ public struct InhaleMeter: Sendable, Equatable {
         level = 0
         startedAt = nil
         lastTime = nil
+        armed = false
+        pendingEndAt = nil
     }
 
     /// Feed one reading. `live` is false when the Proxy says dynamic inhale is off (`/p/app/led/dia`
@@ -87,15 +101,48 @@ public struct InhaleMeter: Sendable, Equatable {
         }
         let dt = Swift.min(Swift.max(0, time - (lastTime ?? time)), 1)
         lastTime = time
-        let v = (live && raw.isFinite) ? Swift.min(Swift.max(raw, 0), 1) : 0
+        let isLive = live && raw.isFinite
+        let v = isLive ? Swift.min(Swift.max(raw, 0), 1) : 0
+        if !isLive {
+            // The reading is frozen or not meaningful yet. Do not let it arm the meter; the first
+            // live quiet sample after Ready does that.
+            armed = false
+        }
         var started = false
         var ended = false
         var counted = false
 
+        // Close a pull once its short dip has lasted longer than the merge gap. Closing at the
+        // dip's first low sample keeps the hit time from growing by the merge window.
+        if inPull, let endAt = pendingEndAt, time - endAt >= config.mergeGapS {
+            let corrected = Swift.max(0, endAt - (startedAt ?? endAt) + config.startLeadS - config.endLagS)
+            inPull = false
+            ended = true
+            lastPullS = corrected
+            if corrected >= config.minPullS {
+                puffs += 1
+                counted = true
+            }
+            startedAt = nil
+            pendingEndAt = nil
+            level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
+        }
+
         if inPull {
-            level = Swift.max(level, v)
-            let rawDuration = Swift.max(0, time - (startedAt ?? time))
-            if v < config.endLevel || rawDuration >= config.maxPullS {
+            // A reading that comes back inside the merge gap is the same pull: cancel the pending
+            // end and keep the original start time.
+            if let endAt = pendingEndAt, v >= config.endLevel, time - endAt < config.mergeGapS {
+                pendingEndAt = nil
+            }
+            if pendingEndAt == nil {
+                level = Swift.max(level, v)
+                if v < config.endLevel { pendingEndAt = time }
+            } else {
+                // The sensor has let go; let the bar fall while we wait out the merge gap.
+                level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
+            }
+            let rawDuration = (pendingEndAt ?? time) - (startedAt ?? time)
+            if rawDuration >= config.maxPullS {
                 let corrected = Swift.max(0, rawDuration + config.startLeadS - config.endLagS)
                 inPull = false
                 ended = true
@@ -105,15 +152,18 @@ public struct InhaleMeter: Sendable, Equatable {
                     counted = true
                 }
                 startedAt = nil
+                pendingEndAt = nil
                 level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
             }
-        } else if v >= config.startLevel {
+        } else if armed, v >= config.startLevel {
             inPull = true
             started = true
             startedAt = time
+            pendingEndAt = nil
             level = v
         } else {
-            // Idle wobble never rises here; the bar only decays.
+            // Idle wobble never rises here; the bar only decays. A quiet live sample arms timing.
+            if !armed, isLive, v < config.armBelowLevel { armed = true }
             level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
         }
 
@@ -121,9 +171,11 @@ public struct InhaleMeter: Sendable, Equatable {
                       counted: counted, seconds: seconds, span: 1)
     }
 
-    /// Seconds in the current pull, 0 when not pulling. Corrected by the sensor's start lag.
+    /// Seconds in the current pull, 0 when not pulling. Corrected by the sensor's start lag. While
+    /// a short dip is inside the merge gap the clock stops at that dip, not at the current sample.
     public var seconds: Double {
         guard inPull, let startedAt, let lastTime else { return 0 }
-        return Swift.max(0, lastTime - startedAt + config.startLeadS)
+        let end = pendingEndAt ?? lastTime
+        return Swift.max(0, end - startedAt + config.startLeadS)
     }
 }

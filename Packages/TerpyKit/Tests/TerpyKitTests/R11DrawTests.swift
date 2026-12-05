@@ -40,7 +40,7 @@ final class R11DrawTests: XCTestCase {
 
         // The sensor holds at 1.0 for ~0.9 s after the pull, then fades over ~5 s.
         var ended = false
-        for v in [1.0, 1.0, 1.0, 1.0, 1.0, 0.9, 0.8, 0.5, 0.3, 0.0] {
+        for v in [1.0, 1.0, 1.0, 1.0, 1.0, 0.9, 0.8, 0.5, 0.3, 0.0, 0.0, 0.0, 0.0] {
             let out = meter.update(raw: v, time: t)
             t += 0.18
             if out.pullEnded { ended = true; break }
@@ -57,15 +57,20 @@ final class R11DrawTests: XCTestCase {
         _ = meter.update(raw: 0, time: t); t += 0.18
         // One 0.18 s sample at 1.0 is a blip, not a hit.
         _ = meter.update(raw: 1.0, time: t); t += 0.18
-        let out = meter.update(raw: 0, time: t)
-        XCTAssertTrue(out.pullEnded)
-        XCTAssertFalse(out.counted)
+        var ended = false
+        for _ in 0..<6 {
+            let out = meter.update(raw: 0, time: t)
+            t += 0.18
+            if out.pullEnded { ended = true }
+        }
+        XCTAssertTrue(ended)
         XCTAssertEqual(meter.puffs, 0)
     }
 
     func testFrozenReadingDoesNotBecomeAnEternalPull() {
         var meter = InhaleMeter()
         var t = 0.0
+        _ = meter.update(raw: 0, time: t); t += 0.18
         _ = meter.update(raw: 1.0, time: t)
         XCTAssertTrue(meter.inPull)
         // Dynamic inhale turns off: the device freezes dif. End the pull, don't count it forever.
@@ -78,12 +83,52 @@ final class R11DrawTests: XCTestCase {
     func testReleaseDropsTheBarInsteadOfShowingTheFade() {
         var meter = InhaleMeter()
         var t = 0.0
+        _ = meter.update(raw: 0, time: t); t += 0.18
         _ = meter.update(raw: 1.0, time: t)
         for _ in 0..<6 { t += 0.18; _ = meter.update(raw: 1.0, time: t) }
         // End the pull, then the sensor's 5 s fade is not a 5 s draw.
         _ = meter.update(raw: 0.0, time: t + 0.18)
         let after = meter.update(raw: 0.4, time: t + 1.0)
         XCTAssertLessThan(after.level, 0.2)
+    }
+
+    func testPreheatLeftoverDoesNotBecomeAPull() {
+        var meter = InhaleMeter()
+        var t = 0.0
+        // Preheat: the reading is not live, even if the sensor happens to sit high.
+        for _ in 0..<40 {
+            _ = meter.update(raw: 1.0, time: t, live: false)
+            t += 0.18
+        }
+        // Ready starts with the sensor still holding the preheat value. It must not count.
+        for _ in 0..<12 {
+            let out = meter.update(raw: 1.0, time: t)
+            XCTAssertFalse(out.pullStarted)
+            t += 0.18
+        }
+        XCTAssertFalse(meter.inPull)
+        XCTAssertEqual(meter.puffs, 0)
+        // The first quiet live reading arms timing; the next real pull counts.
+        _ = meter.update(raw: 0.3, time: t); t += 0.18
+        for _ in 0..<8 { _ = meter.update(raw: 1.0, time: t); t += 0.18 }
+        for _ in 0..<10 { _ = meter.update(raw: 0.0, time: t); t += 0.18 }
+        XCTAssertEqual(meter.puffs, 1)
+    }
+
+    func testShortDipInsideAPullIsMerged() {
+        var meter = InhaleMeter()
+        var t = 0.0
+        _ = meter.update(raw: 0, time: t); t += 0.18
+        // Two seconds of a real pull.
+        for _ in 0..<11 { _ = meter.update(raw: 1.0, time: t); t += 0.18 }
+        // A 0.36 s sensor dip, then the same pull continues.
+        _ = meter.update(raw: 0.5, time: t); t += 0.18
+        _ = meter.update(raw: 0.5, time: t); t += 0.18
+        for _ in 0..<8 { _ = meter.update(raw: 1.0, time: t); t += 0.18 }
+        // Release and wait out the merge gap.
+        for _ in 0..<10 { _ = meter.update(raw: 0.0, time: t); t += 0.18 }
+        XCTAssertEqual(meter.puffs, 1, "a short dip must not split one rip into two")
+        XCTAssertGreaterThan(meter.lastPullS, 2.5)
     }
 
     // MARK: - CycleRecorder
@@ -176,6 +221,36 @@ final class R11DrawTests: XCTestCase {
         XCTAssertTrue(report.hardPulls.isEmpty, "a binary sensor must not flag every pull as too hard")
         XCTAssertEqual(report.drawPeaks, [], "the adaptive peak history is not used in direct mode")
         XCTAssertGreaterThan(report.breakdown.timing, 0)
+    }
+
+    func testFaceoffDirectPullsBeforeTheWindowAreIgnored() {
+        var samples: [FaceoffSample] = []
+        var t = 0.0
+        // A preheat artifact looks like a pull before the scored window opens at t = 4.
+        for _ in 0..<10 {
+            samples.append(FaceoffSample(time: t, tempF: 400, drawRaw: 1, state: .preheat,
+                                         drawLevel: 1, drawPulling: true))
+            t += 0.2
+        }
+        for _ in 0..<5 {
+            samples.append(FaceoffSample(time: t, tempF: 505, drawRaw: 0, state: .active,
+                                         drawLevel: 0, drawPulling: false))
+            t += 0.2
+        }
+        for _ in 0..<5 {
+            samples.append(FaceoffSample(time: t, tempF: 505, drawRaw: 1, state: .active,
+                                         drawLevel: 1, drawPulling: true))
+            t += 0.2
+        }
+        for _ in 0..<10 {
+            samples.append(FaceoffSample(time: t, tempF: 505, drawRaw: 0, state: .active,
+                                         drawLevel: 0, drawPulling: false))
+            t += 0.2
+        }
+        let report = RipScorer().score(samples, intent: FaceoffProfileIntent(targetTempF: 505),
+                                       windowOpen: 3.0)
+        XCTAssertEqual(report.pulls.count, 1, "only the pull after Ready is a round pull")
+        XCTAssertEqual(report.puffCount, 1)
     }
 
     func testFaceoffAdaptiveSamplesStillUseTheNormalizer() {

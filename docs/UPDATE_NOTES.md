@@ -1,5 +1,31 @@
 # Terpy — update notes
 
+## v2.4.3 (build 15) — full rips count, preheat is not a hit, and Bot's Rules heats its own temp
+
+v2.4.2 moved bot games onto the direct inhale detector. A real device test showed three remaining
+problems: the live game could show fewer pulls than the recorder, the leftover preheat reading
+could count as one long rip, and a bot match could heat the previous bot's profile (or the owner's
+Max Vapor profile) instead of the temp shown on the card.
+
+**Draws**
+- The live `Pulls` count now counts pull starts directly. It no longer subtracts a recorder count
+  that resets when a new heat cycle begins, which hid the first pulls of a round.
+- A reading left over from preheat is ignored until the sensor has been quiet once. That stops the
+  first seconds of heating from being scored as a rip.
+- A short sensor dip inside one rip is merged back into the same pull (0.7 s). One long hit no
+  longer becomes two short ones.
+- In a bot round, pulls before the scored window opens are not counted or scored.
+
+**Heat settings**
+- `Ready` is blocked when the heat settings do not match the round:
+  - Bot's Rules must load the current bot's preset on the active profile first.
+  - Your Rules must restore a profile a previous Bot's Rules match changed, or the owner taps
+    **Keep it**.
+- Selecting **Your Rules** restores that profile automatically when the app has its previous
+  values.
+- The round card shows the temperature the device actually holds. If a never-exceed cap turns a
+  575 °F bot preset into 570 °F, the card says so instead of promising 575 °F.
+
 ## v2.4.2 (build 14) — bot games read your pulls, and capsules stop repeating
 
 v2.4.1 fixed the Dab meter. Bot games were still broken: their round scoring and Rip Meter used a

@@ -18,3 +18,7 @@ Config/Secrets.xcconfig
 .DS_Store
 *.swp
 build-output/
+
+# Local agent worktrees and Windows folder metadata
+.claude/
+desktop.ini

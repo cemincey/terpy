@@ -70,9 +70,12 @@ final class FaceoffStore {
         }
     }
 
-    struct PresetLoad: Equatable {
+    struct PresetLoad: Codable, Equatable {
         var preset: Preset
         var slot: Int
+        /// What the device actually holds after the write (never-exceed and device limits applied).
+        var appliedTempF: Double
+        var appliedSeconds: Double
         var previousName: String
         var previousTempF: Double
         var previousSeconds: Double
@@ -148,8 +151,10 @@ final class FaceoffStore {
     /// The preset loaded on the device for this match (nil = the owner's own profile).
     private(set) var loaded: PresetLoad?
     /// One restore record per slot Bot's Rules changed, holding that slot's own values from before
-    /// its first load (N1 B1). Kept after the match so the lobby can offer "Restore your profile".
-    private(set) var restoreRecords: [Int: PresetLoad] = [:]
+    /// its first load (N1 B1). Persisted so a relaunch can still put the owner's profile back.
+    private(set) var restoreRecords: [Int: PresetLoad] = [:] {
+        didSet { archive.save(restoreRecords.values.sorted { $0.slot < $1.slot }, .restoreRecords) }
+    }
     /// The record to offer: the active slot's, else the lowest slot that has one.
     var restoreAvailable: PresetLoad? {
         restoreRecords[device.activeProfileID] ?? restoreRecords.keys.sorted().first.flatMap { restoreRecords[$0] }
@@ -182,9 +187,9 @@ final class FaceoffStore {
     @ObservationIgnored private var lastRaw = 0.0
     @ObservationIgnored private var lastDrawAt: Double?
     @ObservationIgnored private var disconnectedSince: Double?
-    /// R11: the heat recorder's puff count when the round opened, so a Proxy round can show
-    /// pulls from the same detector the Dab meter uses.
-    @ObservationIgnored private var puffsAtRoundStart = 0
+    /// R11b: the previous direct pull flag, so the live `Pulls` counts pull starts instead of
+    /// subtracting a recorder count that resets when a new heat cycle begins.
+    @ObservationIgnored private var wasDirectPulling = false
 
     static let disconnectGraceSeconds = 15.0
     static let sampleInterval = Duration.milliseconds(200)
@@ -202,6 +207,7 @@ final class FaceoffStore {
         history = archive.load([FaceoffMatchSummary].self, .history) ?? []
         personalBests = archive.load(PersonalBests.self, .personalBests) ?? PersonalBests()
         countedRoundScores = archive.load([Double].self, .countedScores) ?? []
+        restoreRecords = Self.restoreDictionary(archive.load([PresetLoad].self, .restoreRecords))
         var prefs = archive.load(FaceoffPrefs.self, .prefs) ?? FaceoffPrefs()
         if model.screenshotMode { prefs.disclaimerSeen = true }
         storedPrefs = prefs
@@ -218,9 +224,16 @@ final class FaceoffStore {
         history = archive.load([FaceoffMatchSummary].self, .history) ?? []
         personalBests = archive.load(PersonalBests.self, .personalBests) ?? PersonalBests()
         countedRoundScores = archive.load([Double].self, .countedScores) ?? []
+        restoreRecords = Self.restoreDictionary(archive.load([PresetLoad].self, .restoreRecords))
     }
 
     // MARK: Resources
+
+    private static func restoreDictionary(_ records: [PresetLoad]?) -> [Int: PresetLoad] {
+        var out: [Int: PresetLoad] = [:]
+        for r in records ?? [] { out[r.slot] = r }
+        return out
+    }
 
     /// `App/Resources/Faceoff/Personas.json` (grows without code changes, §7.8.6); falls back to
     /// the embedded roster if the file is missing or invalid.
@@ -307,6 +320,9 @@ final class FaceoffStore {
     func begin(mode: FaceoffMode, botID: String? = nil) {
         cancelLoops()
         presetError = nil
+        // A new match has not loaded a bot preset yet. The physical slot may still hold an old
+        // one; `needsPresetLoad` + `heatSetupBlocker` make the owner resolve that before Round 1.
+        loaded = nil
         wagerNotice = nil
         let hour = Calendar.current.component(.hour, from: Date())
         let config: FaceoffMatchConfig
@@ -361,6 +377,11 @@ final class FaceoffStore {
         guard canChangeRules, var config = match?.config, config.rules != rules else { return }
         config.rules = rules
         makeMatch(config)
+        // Choosing Your Rules means the owner wants their own profile back. If a previous
+        // Bot's Rules round is still on this slot, restore it now instead of heating the bot's temp.
+        if rules == .yourRules, restoreRecords[device.activeProfileID] != nil {
+            restoreProfile()
+        }
     }
 
     /// The bot's preset for the coming round, mapped to M5's presets (Bot's Rules).
@@ -370,11 +391,31 @@ final class FaceoffStore {
         return FaceoffPresetMap.preset(for: id)
     }
 
-    /// Bot's Rules is chosen but this round's preset isn't on the device yet.
+    /// Bot's Rules is chosen but this round's preset isn't on the active profile yet.
     var needsPresetLoad: Bool {
         guard rules == .botsRules, let p = roundPreset else { return false }
         guard let loaded else { return true }
-        return loaded.preset.targetF != p.targetF || loaded.preset.durationS != p.durationS
+        return loaded.slot != device.activeProfileID
+            || loaded.preset.targetF != p.targetF
+            || loaded.preset.durationS != p.durationS
+    }
+
+    /// Why the round cannot start yet because the heat settings would be wrong. nil = start.
+    /// The round always heats the active device profile, so Bot's Rules must load its preset and
+    /// Your Rules must not run on a profile a previous Bot's Rules match changed.
+    var heatSetupBlocker: String? {
+        switch rules {
+        case .botsRules:
+            guard let p = roundPreset else { return nil }
+            if needsPresetLoad {
+                return "Load \(p.name) on profile \(device.activeProfileID + 1) first. This round heats that profile, not the last bot's."
+            }
+        case .yourRules:
+            if let r = restoreRecords[device.activeProfileID] {
+                return "Profile \(r.slot + 1) still has Bot's Rules settings. Restore \(r.previousName) or choose Keep it before starting."
+            }
+        }
+        return nil
     }
 
     /// Called only from the confirmation dialog's "Load" button (the owner confirmed).
@@ -391,12 +432,19 @@ final class FaceoffStore {
         Task {
             defer { presetBusy = false }
             do {
-                let slot = try await device.loadFaceoffProfile(tempF: preset.targetF, seconds: preset.durationS)
-                let record = slot == slotNow ? previous
-                    : (restoreRecords[slot].map { ($0.previousName, $0.previousTempF, $0.previousSeconds) } ?? previous)
-                loaded = PresetLoad(preset: preset, slot: slot, previousName: record.0,
+                let applied = try await device.loadFaceoffProfile(tempF: preset.targetF, seconds: preset.durationS)
+                // Refresh the slots so the card shows what the device really holds (a never-exceed
+                // cap or the device's own limit can turn 575 into 570).
+                await device.reloadSlots()
+                let chip = device.profiles.first { $0.id == applied.slot }
+                let record = applied.slot == slotNow ? previous
+                    : (restoreRecords[applied.slot].map { ($0.previousName, $0.previousTempF, $0.previousSeconds) } ?? previous)
+                loaded = PresetLoad(preset: preset, slot: applied.slot,
+                                    appliedTempF: Double(chip?.tempF ?? Int(applied.tempF.rounded())),
+                                    appliedSeconds: Double(chip?.seconds ?? Int(applied.seconds.rounded())),
+                                    previousName: record.0,
                                     previousTempF: record.1, previousSeconds: record.2)
-                restoreRecords[slot] = loaded
+                restoreRecords[applied.slot] = loaded
             } catch {
                 presetError = (error as? TerpyError)?.userMessage ?? error.localizedDescription
             }
@@ -416,6 +464,7 @@ final class FaceoffStore {
             defer { presetBusy = false }
             do {
                 _ = try await device.loadFaceoffProfile(tempF: r.previousTempF, seconds: r.previousSeconds)
+                await device.reloadSlots()
                 restoreRecords[r.slot] = nil
                 if loaded?.slot == r.slot { loaded = nil }
                 presetError = nil
@@ -434,6 +483,10 @@ final class FaceoffStore {
     /// Pre-round "Ready": 3-2-1 with haptics, then the live screen (the owner then starts heat).
     func startCountdown() {
         guard match != nil, stage == .preRound else { return }
+        if let blocker = heatSetupBlocker {
+            presetError = blocker
+            return
+        }
         countdownTask?.cancel()
         stage = .countdown(3)
         FeedbackCenter.send(.firmTouch)
@@ -461,8 +514,11 @@ final class FaceoffStore {
     }
 
     private var roundIntent: FaceoffProfileIntent {
-        if rules == .botsRules, let loaded {
-            return FaceoffProfileIntent(targetTempF: loaded.preset.targetF)
+        if rules == .botsRules, let p = roundPreset {
+            // Score against what the device really holds. The bot's requested temp is the fallback
+            // before the load (start is blocked then), but never the stale previous round's preset.
+            let applied: Double? = (loaded?.slot == device.activeProfileID) ? loaded?.appliedTempF : nil
+            return FaceoffProfileIntent(targetTempF: applied ?? p.targetF)
         }
         return FaceoffProfileIntent(targetTempF: Double(device.activeProfile.tempF))
     }
@@ -476,7 +532,7 @@ final class FaceoffStore {
         live = LiveState(targetF: intent.targetTempF)
         liveStart = Date()
         lastDrawAt = nil   // round clock restarts at 0
-        puffsAtRoundStart = device.heat.liveDrawCount
+        wasDirectPulling = device.heat.isDrawing
         disconnectedSince = nil
         demoHolding = false
         stage = .live
@@ -547,8 +603,10 @@ final class FaceoffStore {
         self.engine = engine
 
         if direct {
+            let drawing = device.heat.isDrawing
+            if drawing, !wasDirectPulling, engine.phase == .live { live.pulls += 1 }
+            wasDirectPulling = drawing
             live.level = device.heat.drawLevel
-            live.pulls = Swift.max(0, device.heat.liveDrawCount - puffsAtRoundStart)
             live.hitSeconds = device.heat.drawSeconds
         } else {
             let out = normalizer.update(raw: raw, time: t)

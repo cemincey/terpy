@@ -59,6 +59,8 @@ final class FaceoffArchive {
         case personalBests
         /// Real counted round scores (the over/under line).
         case countedScores
+        /// Bot's Rules restore records, so a relaunch can still put a profile back.
+        case restoreRecords
     }
 
     private let context: ModelContext?
