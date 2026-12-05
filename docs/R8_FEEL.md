@@ -50,6 +50,8 @@ Puffco app stops being the default.
 - TerpyKit: 683 XCTest, 1 skipped, 0 failures.
 - `swiftc -parse` clean on all 159 app/extension files.
 - `check-spacing.ps1` and `check-haptics.ps1` exit 0.
+- IPA run `47465485302` green; `build-output/r8/Terpy-2.2.0-unsigned.ipa` (8.1 MB,
+  2.2.0 build 10, widget extension embedded, URL scheme, Live Activities, key present).
 - Not rendered, not on hardware: the new Home stack, session card, look chips and the
   recap's Tune sheet have not been seen on a phone. The heat-up estimate and advice
   thresholds are tuned on synthetic data.

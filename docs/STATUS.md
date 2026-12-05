@@ -22,7 +22,7 @@ The 20-item UX review, built as one release. Full status table: `docs/R8_FEEL.md
 ### Verification record
 - **Tested (Windows, TerpyKit):** 683 XCTest, 1 skipped, 0 failures (new `R8AdviceTests`, 14 cases).
 - **Syntax:** `swiftc -parse` clean on all 159 app/extension files; `check-spacing.ps1` and `check-haptics.ps1` exit 0.
-- **Compiled:** IPA run pending.
+- **Compiled:** IPA run `47465485302` green on `macos-15-intel`; `build-output/r8/Terpy-2.2.0-unsigned.ipa` (8.1 MB; `com.terpy.app` 2.2.0 (10), iOS 26.0 min, widget extension 2.2.0 (10) embedded, `terpy` URL scheme, Live Activities enabled, unlock key present).
 - **NOT verified:** nothing rendered or run. The new Home stack, session card, look chips, Tune sheet and advice text have never been on a phone. Advice thresholds and the heat-up estimate are tuned on synthetic data. Contention copy is a guess, not a measured failure mode.
 
 ### Deferred (with reasons)
