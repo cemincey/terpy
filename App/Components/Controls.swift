@@ -102,9 +102,9 @@ struct TButtonStyle: ButtonStyle {
             .onChange(of: configuration.isPressed) { _, pressed in
                 guard pressed else { return }
                 switch kind {
-                case .destructive: Haptics.impact(.rigid)
-                case .chip: Haptics.selection()
-                case .primary, .secondary: Haptics.tick(theme)
+                case .destructive: FeedbackCenter.send(.firmTouch, theme: theme)
+                case .chip: FeedbackCenter.send(.touchDown, theme: theme)
+                case .primary, .secondary: FeedbackCenter.send(.dialStep, theme: theme)
                 }
             }
     }
@@ -126,7 +126,7 @@ struct TButtonStyle: ButtonStyle {
             .opacity(isEnabled ? 1 : 0.45)
             .animation(theme.spring, value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, pressed in
-                if pressed { Haptics.tick(theme) }
+                if pressed { FeedbackCenter.send(.dialStep, theme: theme) }
             }
     }
 
@@ -143,7 +143,7 @@ struct TTapStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(dim, value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, pressed in
-                if pressed { Haptics.selection() }
+                if pressed { FeedbackCenter.send(.touchDown, theme: theme) }
             }
     }
 }
@@ -159,7 +159,7 @@ struct TToggleStyle: ToggleStyle {
         let on = configuration.isOn
         return Button {
             configuration.isOn.toggle()
-            Haptics.selection()
+            FeedbackCenter.send(.touchDown, theme: theme)
         } label: {
             HStack(spacing: Space.m) {
                 configuration.label
@@ -373,7 +373,7 @@ struct TSlider: View {
                         let next = snap(raw)
                         if next != value {
                             value = next
-                            Haptics.selection()
+                            FeedbackCenter.send(.dialStep, theme: theme)
                         }
                     }
                 )
@@ -436,7 +436,7 @@ struct TSegmented<Option: Hashable>: View {
                 let selected = option == selection
                 Button {
                     withAnimation(theme.spring) { selection = option }
-                    Haptics.selection()
+                    FeedbackCenter.send(.touchDown, theme: theme)
                 } label: {
                     Text(label(option))
                         .font(theme.type.callout.weight(selected ? .bold : .medium))

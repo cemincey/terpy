@@ -323,7 +323,7 @@ struct RampMySection: View {
             note = RampNote(place: .mine, text: "Couldn't create a ramp from this slot's values.", tone: .error)
             return
         }
-        Haptics.notify(.success)
+        FeedbackCenter.send(.confirmed)
         onEdit(saved.id)
     }
 }
@@ -403,16 +403,16 @@ struct RampSlotsSection: View {
     private func reset(_ ramps: RampStore) {
         if ramps.resetMemory() {
             note = RampNote(place: .slots, text: "Ramp learning reset. Ramps probe this device again from the next cycle.", tone: .success)
-            Haptics.notify(.success)
+            FeedbackCenter.send(.confirmed)
         } else {
             note = RampNote(place: .slots, text: "No device is known yet, so there is nothing to reset. Connect or use Demo first.", tone: .warning)
         }
     }
 }
 
-// MARK: - One-line hint (Home and Heat)
+// MARK: - One-line hint (Dab)
 
-/// "Ramp armed: <name> ›" / "Ramp running: <name> ›": the one line Home and Heat keep, linking to the Ramp tab.
+/// "Ramp armed: <name> ›" / "Ramp running: <name> ›": the one line Dab keeps, linking to Tune.
 /// Shows nothing when no ramp is armed or running.
 struct RampHintLine: View {
     @Environment(\.theme) private var theme
@@ -442,7 +442,7 @@ struct RampHintLine: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
             .buttonStyle(TTapStyle())
-            .accessibilityHint("Opens the Ramp tab")
+            .accessibilityHint("Opens Tune")
             .accessibilityIdentifier("ramp.hint")
         }
     }

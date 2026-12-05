@@ -243,7 +243,7 @@ final class CareStore {
     }
 
     private func apply(_ cues: [WarmQtipCue]) {
-        if cues.contains(.haptic) { Haptics.notify(.success) }
+        if cues.contains(.haptic) { FeedbackCenter.send(.confirmed) }
         // Keep the instructions on screen; replace the transient cues.
         let keep = qtipCues.filter { if case .instructions = $0 { return true } else { return false } }
         qtipCues = keep + cues.filter { $0 != .haptic }

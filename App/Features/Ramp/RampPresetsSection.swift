@@ -79,10 +79,10 @@ struct RampPresetsSection: View {
             note = RampNote(place: .presets,
                             text: "Couldn't arm that ramp. Check the device is connected and no cycle is running.",
                             tone: .error)
-            Haptics.notify(.error)
+            FeedbackCenter.send(.error)
             return
         }
-        Haptics.notify(.success)
+        FeedbackCenter.send(.confirmed)
         var text = "Armed \(preset.name) on slot \(slot + 1) (\(saved.name)). It runs on the next cycle you start."
         if before == nil {
             text += " Terpy added a library profile for this slot."

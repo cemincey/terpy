@@ -3,9 +3,9 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The R9 shell: four visible tabs (Dab · Live · Tune · Play; Settings is a gear in each tab's
-/// header), one NavigationStack per tab and a themed tab bar. Lights stays a route (deep links and
-/// the Tune hub) but no longer takes a tab of its own.
+/// The R10 shell: three visible tabs (Dab · Tune · Play; Settings is a gear in each tab's header),
+/// one NavigationStack per tab and a themed tab bar. Live and Lights stay routes (deep links and
+/// the screenshot harness) but no longer take a tab of their own; Dab carries the live instrument.
 struct ShellView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme

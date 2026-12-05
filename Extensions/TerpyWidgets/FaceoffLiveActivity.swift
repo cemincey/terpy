@@ -134,23 +134,23 @@ private struct PlateFaceoffLockScreenView: View {
                 Spacer(minLength: 0)
                 Text("Round \(state.round) / \(state.bestOf)")
             }
-            .font(WidgetInstrumentStyle.mono(.caption)).foregroundStyle(style.secondary)
+            .font(style.font(.caption)).foregroundStyle(style.secondary)
             HStack(spacing: Space.s) {
                 Text("You \(state.playerScore)")
                 Text("—").accessibilityHidden(true)
                 WidgetPlateSwatch(hex: attributes.botColorHex, style: style)
                 Text("\(state.botScore) \(attributes.botName)").lineLimit(1)
             }
-            .font(WidgetInstrumentStyle.mono(.headline, weight: .semibold))
-            Text(state.status).font(WidgetInstrumentStyle.mono(.caption)).lineLimit(1)
-            Text("“\(state.botLine)”").font(WidgetInstrumentStyle.mono(.caption2))
+            .font(style.font(.headline, weight: .semibold))
+            Text(state.status).font(style.font(.caption)).lineLimit(1)
+            Text("“\(state.botLine)”").font(style.font(.caption2))
                 .foregroundStyle(style.secondary).lineLimit(1)
             // No reliable heating phase is in the faceoff payload. Keep Stop available throughout.
             WidgetPlateStopButton(style: style)
         }
         .foregroundStyle(style.ink)
         .padding(Space.m)
-        .overlay { WidgetPlateFrame().stroke(style.ink.opacity(0.48), lineWidth: 1).padding(Space.xs) }
+        .overlay { WidgetPlateFrame(showsMarks: style.showsMarks, showsRules: style.showsRules).stroke(style.ink.opacity(0.48), lineWidth: 1).padding(Space.xs) }
     }
 }
 
@@ -160,35 +160,35 @@ private func plateFaceoffIsland(_ context: ActivityViewContext<FaceoffActivityAt
     let style = WidgetInstrumentStyle(palette: palette).island
     return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-            Text("You \(s.playerScore)").font(WidgetInstrumentStyle.mono(.headline, weight: .semibold))
+            Text("You \(s.playerScore)").font(style.font(.headline, weight: .semibold))
                 .foregroundStyle(style.ink)
         }
         DynamicIslandExpandedRegion(.trailing) {
             HStack(spacing: Space.xs) {
                 WidgetPlateSwatch(hex: context.attributes.botColorHex, style: style)
                 Text("\(context.attributes.botName) \(s.botScore)")
-                    .font(WidgetInstrumentStyle.mono(.caption, weight: .semibold)).lineLimit(1)
+                    .font(style.font(.caption, weight: .semibold)).lineLimit(1)
             }
             .foregroundStyle(style.ink)
         }
         DynamicIslandExpandedRegion(.center) {
-            Text("Round \(s.round) / \(s.bestOf)").font(WidgetInstrumentStyle.mono(.caption))
+            Text("Round \(s.round) / \(s.bestOf)").font(style.font(.caption))
                 .foregroundStyle(style.ink)
         }
         DynamicIslandExpandedRegion(.bottom) {
             VStack(spacing: Space.s) {
-                Text(s.status).font(WidgetInstrumentStyle.mono(.caption)).foregroundStyle(style.ink).lineLimit(1)
+                Text(s.status).font(style.font(.caption)).foregroundStyle(style.ink).lineLimit(1)
                 WidgetPlateStopButton(style: style)
             }
         }
     } compactLeading: {
-        Text("\(s.playerScore)").font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+        Text("\(s.playerScore)").font(style.font(.caption, weight: .semibold))
             .foregroundStyle(style.ink).accessibilityLabel("You \(s.playerScore)")
     } compactTrailing: {
-        Text("\(s.botScore)").font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+        Text("\(s.botScore)").font(style.font(.caption, weight: .semibold))
             .foregroundStyle(style.ink).accessibilityLabel("\(context.attributes.botName) \(s.botScore)")
     } minimal: {
-        Text("\(s.playerScore)–\(s.botScore)").font(WidgetInstrumentStyle.mono(.caption2, weight: .semibold))
+        Text("\(s.playerScore)–\(s.botScore)").font(style.font(.caption2, weight: .semibold))
             .foregroundStyle(style.ink)
             .accessibilityLabel("You \(s.playerScore), \(context.attributes.botName) \(s.botScore)")
     }

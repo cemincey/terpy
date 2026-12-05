@@ -181,7 +181,7 @@ struct RampCurveEditor: View {
         kf.timeS = snapT(kf.timeS + (later ? RampCurve.snapTimeS : -RampCurve.snapTimeS))
         guard kf != curve.keyframes[i] else { return }
         curve.keyframes[i] = kf
-        Haptics.selection()
+        FeedbackCenter.send(.dialStep, theme: theme)
     }
 
     private func curvePath(in size: CGSize) -> Path {
@@ -213,7 +213,7 @@ struct RampCurveEditor: View {
         let old = curve.keyframes[i]
         guard new != old else { return }
         curve.keyframes[i] = new
-        Haptics.selection()
+        FeedbackCenter.send(.dialStep, theme: theme)
     }
 
     private func add(at loc: CGPoint, in size: CGSize) {
@@ -221,7 +221,7 @@ struct RampCurveEditor: View {
         let k = value(at: loc, in: size)
         curve.keyframes.append(k)
         selected = curve.keyframes.count - 1
-        Haptics.selection()
+        FeedbackCenter.send(.dialStep, theme: theme)
     }
 
     private func addAfterSelection() {

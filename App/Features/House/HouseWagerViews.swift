@@ -57,7 +57,7 @@ struct HouseWagerCard: View {
         do {
             try economy.placeWager(matchID: store.matchID, stake: draft.stake, quote: quote, prop: request,
                                    context: RewardsHub.coordinator(for: model).wagerContext(for: match))
-            Haptics.selection()
+            FeedbackCenter.send(.touchDown)
             HouseFeedback.announce("Wager placed. Stake \(draft.stake) Terps.")
             return nil
         } catch {

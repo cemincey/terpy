@@ -141,7 +141,7 @@ struct ThemeVariantPicker: View {
         let p = theme.palette
         return Button {
             model.setThemeVariant(v.id)
-            Haptics.selection()
+            FeedbackCenter.send(.touchDown, theme: theme)
         } label: {
             HStack(spacing: Space.m) {
                 ZStack {

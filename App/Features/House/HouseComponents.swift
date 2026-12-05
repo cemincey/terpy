@@ -45,7 +45,7 @@ enum HouseFeedback {
     /// A scratch-off cell uncovered.
     static func scratch() {
         SoundService.shared.play(.scratch)
-        Haptics.selection()
+        FeedbackCenter.send(.touchDown)
     }
 
     /// Speak a result for VoiceOver (slot lines, capsule rarity, wheel, scratch card).

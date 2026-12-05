@@ -156,7 +156,7 @@ struct PreheatConfirmOverlay: View {
             VStack(spacing: Space.s) {
                 TButton("Start heat", systemImage: "flame.fill", kind: .primary, fullWidth: true) {
                     services.confirmPreheat()
-                    services.model.selectedTab = .heat   // watch the cycle where it runs
+                    services.model.selectedTab = .home   // the live instrument is on Dab
                 }
                 .disabled(reason != nil)
                 .accessibilityIdentifier("preheat.confirm")

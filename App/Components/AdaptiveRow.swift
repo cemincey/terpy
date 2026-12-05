@@ -43,7 +43,7 @@ struct TStepper<V: Comparable & AdditiveArithmetic>: View {
         let clamped = Swift.min(Swift.max(next, range.lowerBound), range.upperBound)
         guard clamped != value else { return }
         value = clamped
-        Haptics.selection()
+        FeedbackCenter.send(.dialStep, theme: theme)
     }
 
     var body: some View {

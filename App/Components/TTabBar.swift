@@ -15,9 +15,9 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// R9 shell: four tabs. Lights lives inside Tune now; the case stays so old links and the
-    /// screenshot harness still resolve, it just is not drawn in the bar.
-    static var visibleCases: [AppTab] { allCases.filter { $0 != .lights } }
+    /// R10 shell: three tabs. Live and Lights live inside Dab and Tune now; their cases stay so
+    /// old links and the screenshot harness still resolve, they just are not drawn in the bar.
+    static var visibleCases: [AppTab] { [.home, .ramp, .faceoff] }
 
     var symbol: String {
         switch self {
@@ -53,7 +53,7 @@ struct TTabBar: View {
         .padding(Space.xs)
         .themedSurface(theme.surface == .sticker ? .control : .capsule, stickerShadow: theme.palette.accent2)
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isTabBar)   // VoiceOver announces "tab, n of 5"
+        .accessibilityAddTraits(.isTabBar)   // VoiceOver announces "tab, n of 3"
         .padding(.horizontal, Space.m)
         .padding(.bottom, Space.xs)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // tab bar stays compact, like the system one

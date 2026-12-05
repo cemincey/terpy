@@ -33,11 +33,14 @@ enum HapticsLevel: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum OnboardingStep: String, CaseIterable, Sendable {
-    case welcome, theme, bluetooth, scan, connect
+    case welcome, claim, firstDab
+    // Legacy steps: not in the R10 path any more, but deep links and the screenshot harness still
+    // resolve them (the views remain in OnboardingView).
+    case theme, bluetooth, scan, connect
 
-    /// R9: the flow no longer asks for a look before the first dab. The step stays for the
-    /// screenshot harness and old links, but it is not part of the path.
-    static var allCases: [OnboardingStep] { [.welcome, .bluetooth, .scan, .connect] }
+    /// R10: welcome → claim → first dab. The theme question moved to Home in R9; Bluetooth and
+    /// scan merged into one claim screen, and the scripted demo is the last step.
+    static var allCases: [OnboardingStep] { [.welcome, .claim, .firstDab] }
 }
 
 /// App-wide UI state: theme, appearance, Demo mode, onboarding and tab selection.
@@ -63,6 +66,9 @@ final class AppModel {
     /// R9: true once the owner has chosen a look (or skipped the one-time invitation). The theme
     /// question moved to after the first cycle; new installs start on the default theme.
     private(set) var themePicked: Bool
+    /// R10: set when the owner takes a Demo path through onboarding, so the scripted first-dab
+    /// walkthrough ends in Demo mode. Never persisted; a fresh launch re-reads the device source.
+    private(set) var onboardingUsesDemo = false
     private(set) var units: TempUnit
     private(set) var haptics: HapticsLevel
     /// Settings → Sound effects (N3 §4.3). Default on; mirrored into `SoundService.enabled`.
@@ -149,6 +155,8 @@ final class AppModel {
                 case "themes": .theme
                 case "bluetooth": .bluetooth
                 case "scan": .scan
+                case "claim": .claim
+                case "firstDab": .firstDab
                 default: .welcome
                 }
             }
@@ -249,25 +257,47 @@ final class AppModel {
         if demo { setDemoMode(true) } else { setDemoMode(false) }
     }
 
+    /// R10: take the Demo path through onboarding. The first-dab walkthrough never heats anything,
+    /// but finishing it should land in the device source the owner chose.
+    func useDemoForOnboarding() {
+        onboardingUsesDemo = true
+        onboardingStep = .firstDab
+    }
+
+    /// A real device is claimed and connected: the scripted walkthrough comes next.
+    func continueAfterClaim() {
+        onboardingUsesDemo = false
+        onboardingStep = .firstDab
+    }
+
+    /// End of the scripted first dab. Applies the source chosen earlier; no device was touched.
+    func finishFirstDab() {
+        finishOnboarding(demo: onboardingUsesDemo)
+    }
+
     /// Onboarding: the owner tapped a scanned device. Claims it (the only way a device becomes
     /// connectable) and starts connect → unlock → device info → first-connect backup.
     func claimAndConnect(_ found: DiscoveredDevice) {
         connections.stopScan()
         let claimed = connections.claim(found)
         if demoMode { demoMode = false; save(false, Key.demo) }
+        onboardingUsesDemo = false
         device.useDevice(claimed.id)
-        onboardingStep = .connect
+        // R10: the claim screen carries the connection state, name and first-dab invite inline.
+        onboardingStep = .claim
     }
 
-    /// Settings → Device → Claim a device: back into onboarding at the Bluetooth step.
+    /// Settings → Device → Claim a device: back into onboarding at the claim step.
     func startClaiming() {
-        onboardingStep = .bluetooth
+        onboardingStep = .claim
+        onboardingUsesDemo = false
         showSettings = false
         hasOnboarded = false
     }
 
     func restartOnboarding() {
         onboardingStep = .welcome
+        onboardingUsesDemo = false
         showSettings = false
         hasOnboarded = false
         save(false, Key.onboarded)

@@ -222,10 +222,10 @@ struct RampImportSheet: View {
         let v = store.save(p)
         guard v.isValid, let s = store.profile(id: p.id), s.ramp != nil else {
             problem = "Couldn't save that ramp, so nothing was imported."
-            Haptics.notify(.error)
+            FeedbackCenter.send(.error)
             return
         }
-        Haptics.notify(.success)
+        FeedbackCenter.send(.confirmed)
         onSaved(s.name)
         dismiss()
     }

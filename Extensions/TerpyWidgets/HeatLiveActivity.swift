@@ -240,9 +240,9 @@ private struct PlateHeatLockScreenView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text(state.phaseLabel).font(WidgetInstrumentStyle.mono(.headline, weight: .semibold))
+                Text(state.phaseLabel).font(style.font(.headline, weight: .semibold))
                 Spacer(minLength: 0)
-                Text(state.headline).font(WidgetInstrumentStyle.mono(.title2, weight: .semibold))
+                Text(state.headline).font(style.font(.title2, weight: .semibold))
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityLabel(state.spokenHeadline)
             }
@@ -256,23 +256,23 @@ private struct PlateHeatLockScreenView: View {
                         .frame(maxWidth: 60) // space-ok: countdown width, not a tap target
                 }
             }
-            .font(WidgetInstrumentStyle.mono(.caption))
+            .font(style.font(.caption))
             .foregroundStyle(style.secondary)
             if state.isRunning {
                 WidgetPlateMeter(progress: state.progress, style: style, cells: 16)
                     .accessibilityLabel("Cycle progress")
                 Text("Target \(WidgetTemp.full(state.targetF, celsius: state.celsius))")
-                    .font(WidgetInstrumentStyle.mono(.caption2)).foregroundStyle(style.secondary)
+                    .font(style.font(.caption2)).foregroundStyle(style.secondary)
             }
             if stale || !state.connected {
                 Text(state.connected ? "Waiting for an update…" : state.statusText)
-                    .font(WidgetInstrumentStyle.mono(.caption)).foregroundStyle(style.secondary)
+                    .font(style.font(.caption)).foregroundStyle(style.secondary)
             }
             WidgetPlateHeatButtons(state: state, style: style)
         }
         .foregroundStyle(style.ink)
         .padding(Space.m)
-        .overlay { WidgetPlateFrame().stroke(style.ink.opacity(0.48), lineWidth: 1).padding(Space.xs) }
+        .overlay { WidgetPlateFrame(showsMarks: style.showsMarks, showsRules: style.showsRules).stroke(style.ink.opacity(0.48), lineWidth: 1).padding(Space.xs) }
     }
 }
 
@@ -282,17 +282,17 @@ private func plateHeatIsland(_ context: ActivityViewContext<TerpyActivityAttribu
     let style = WidgetInstrumentStyle(palette: palette).island
     return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-            Text(s.phaseLabel).font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+            Text(s.phaseLabel).font(style.font(.caption, weight: .semibold))
                 .foregroundStyle(style.ink)
         }
         DynamicIslandExpandedRegion(.trailing) {
-            Text(s.headline).font(WidgetInstrumentStyle.mono(.headline, weight: .semibold))
+            Text(s.headline).font(style.font(.headline, weight: .semibold))
                 .foregroundStyle(style.ink).accessibilityLabel(s.spokenHeadline)
         }
         DynamicIslandExpandedRegion(.center) {
             HStack(spacing: Space.xs) {
                 WidgetPlateSwatch(hex: s.profileColorHex, style: style)
-                Text(s.profileName).font(WidgetInstrumentStyle.mono(.caption)).lineLimit(1)
+                Text(s.profileName).font(style.font(.caption)).lineLimit(1)
                     .foregroundStyle(style.ink)
             }
         }
@@ -307,10 +307,10 @@ private func plateHeatIsland(_ context: ActivityViewContext<TerpyActivityAttribu
         WidgetPlateMeter(progress: s.progress, style: style, cells: 4).frame(width: 24)
             .accessibilityLabel("Cycle progress")
     } compactTrailing: {
-        Text(s.headline).font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+        Text(s.headline).font(style.font(.caption, weight: .semibold))
             .foregroundStyle(style.ink).accessibilityLabel(s.spokenHeadline)
     } minimal: {
-        Text(s.headline).font(WidgetInstrumentStyle.mono(.caption2, weight: .semibold))
+        Text(s.headline).font(style.font(.caption2, weight: .semibold))
             .foregroundStyle(style.ink).accessibilityLabel(s.spokenHeadline)
     }
     .keylineTint(style.ink)

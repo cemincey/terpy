@@ -1,5 +1,41 @@
 # Terpy — update notes
 
+## v2.4.0 (build 12) — One surface
+
+R9 changed how the app looks; this release changes how it flows, so there is one place to dab,
+one short first run, and one feedback path that cannot drift.
+
+**Three tabs instead of four**
+- **Dab · Tune · Play**. The old Live screen is folded into **Dab**: scroll past the action for
+  **Timers & reload** and **Recent cycles**. Nothing in the visible app links to Live any more.
+- **Tune** still holds Profiles · Ramps · Lights.
+
+**A shorter first run**
+- Onboarding is **Welcome → Claim → First dab**.
+- **Claim** combines the Bluetooth explanation, permission, scanning, connection, device facts and
+  naming on one screen.
+- **First dab** is a 15-second local demo of hold → preheat → Ready → draw → recap. It heats
+  nothing and touches no device. Finishing it only applies the source you chose.
+- The theme question is still one-time, after the first saved cycle.
+
+**Feel**
+- Hold-to-dab now ticks four times through one feedback table before it commits.
+- Dial steps, sliders, destructive presses and local saves all use the same vocabulary.
+- The haptics check now fails on any direct haptic call outside the feedback layer, so it cannot
+  quietly drift again.
+
+**Widgets and Live Activity**
+- Signal, Foundry and Vellum now style the widget and Live Activity as well as the app: mono with
+  registration marks, condensed without marks, and serif with a ruled page. Vellum's widget now
+  uses the instrument layout instead of the old gradient.
+
+**Not in this build:** the old Live screen is kept as a hidden route for one release; widget and
+Live Activity layouts are unchanged beyond face, marks and rules. See `docs/R10_ONE_SURFACE.md`.
+
+**Not verified yet:** build and screenshots are recorded in `docs/STATUS.md`. Nothing has run on
+hardware; the first-dab demo has not been watched, and the three tabs have not been used for a real
+cycle.
+
 ## v2.3.0 (build 11) — Instrument
 
 An aesthetic rehaul: the app now has a hierarchy, one feedback vocabulary, a shorter path to a

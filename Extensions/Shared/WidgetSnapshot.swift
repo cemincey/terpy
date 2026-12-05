@@ -62,6 +62,11 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         lastRipScore: 87, rankName: "Gold II", rating: 1420, todayCycles: 3)
 }
 
+/// Which face a plate widget draws with. A capability written by the app, never a theme id.
+enum WidgetFace: String, Codable, Equatable, Hashable, Sendable {
+    case mono, condensed, serif, system
+}
+
 /// Theme colours the widgets and Live Activities draw with, as 0xRRGGBB. The app writes the
 /// chosen theme's resolved values into the snapshot, including light palettes; the extension can't compile App/Theme.
 struct WidgetPalette: Codable, Equatable, Hashable, Sendable {
@@ -75,6 +80,12 @@ struct WidgetPalette: Codable, Equatable, Hashable, Sendable {
     var alarm: UInt32? = nil
     /// The resolved sub-palette, including Albedo (not a drawing switch).
     var variantID: String? = nil
+    /// Plate typeface. Nil = the historical IBM Plex Mono.
+    var face: WidgetFace? = nil
+    /// Registration marks in the corners of a plate. Nil = on (the pre-R10 plate).
+    var marks: Bool? = nil
+    /// Ruled-paper rules (a bottom rule and a left margin). Nil = off.
+    var rules: Bool? = nil
 
     var usesPlate: Bool { plateStyle == true }
 

@@ -1,6 +1,57 @@
 # Terpy — Status
 
-_Updated 2026-12-04 (R9)._
+_Updated 2026-12-04 (R10)._
+
+## R10 — "One surface" (v2.4.0, build 12) · not yet on the phone
+
+R9 gave the app a visual system. R10 finishes the shape it exposed. Full record:
+`docs/R10_ONE_SURFACE.md`.
+
+### What should now work
+- **Three tabs: Dab · Tune · Play.** The old Live screen is folded into **Dab**; scroll past the
+  action for **Timers & reload** and **Recent cycles**. Lights stays inside **Tune**.
+- **One screen for a dab.** Dab has the dial, action, briefing, graph, draw meter, session, recap,
+  theme invite, presets, looks, profiles, care, timers and recent cycles. Live and Lights remain
+  hidden routes for deep links and the screenshot harness.
+- **A real first run: Welcome → Claim → First dab.** Claim combines the Bluetooth explainer,
+  permission, scan, connection state, name and device facts. First dab is a local 15-second
+  walkthrough (hold → preheat → Ready → draw → recap) that never touches the device or heat API.
+- **The theme question still waits:** onboarding does not ask; a one-time Home card appears after
+  the first saved cycle.
+- **One feedback path, enforced.** `.dialStep`, `.firmTouch` and `.confirmed` join the planner.
+  Every direct `Haptics` call outside the service, `FeedbackCenter` and the theme moment layer is
+  gone, and `check-haptics.ps1` now fails on raw service calls too. Hold-to-dab sends four detents
+  through the planner.
+- **Widget parity.** Widget palettes carry capabilities, not theme ids: face (mono / condensed /
+  serif / system), registration marks, and ruled-paper rules. Signal is mono+marks, Foundry is
+  condensed without marks, Vellum is serif with a rule and now uses the plate layout.
+- **Settings by task:** Device · Theme · Dab · Demo · Play · App · Data · Advanced · About.
+
+### Verification record
+- **Tested (Windows, TerpyKit):** 693 XCTest, 1 skipped, 0 failures (10 `R9FeedbackTests`, including
+  the new quiet-confirmation test for the R10 events).
+- **Syntax:** `swiftc -parse` clean on 162 app/extension files.
+- **Gates:** `check-spacing.ps1` and the stricter `check-haptics.ps1` pass.
+- **Compiled:** pending.
+- **Rendered:** pending; `claim` and `firstDab` were added to the screenshot harness.
+
+### Not done (deliberate)
+- **`HeatView` is not deleted.** It is a hidden route for one release; delete it after Dab has run
+  on hardware.
+- **Widget layout** is still the R4 information architecture; only the face, marks and rules are
+  theme-driven. A real redesign should follow the R11 data work.
+- **Live Activity** gets the same face/rules parity, not a new layout.
+- **Alternate icons** remain deferred (primary T).
+
+### Next
+- Owner: sideload v2.4.0. Check the three tabs, the folded Dab detail, hold-to-dab detents, and a
+  fresh-install run (Welcome → Claim → First dab; no heat in the demo). Then the three new themes'
+  widgets.
+- R11 is the data release: settle Q21 and the draw sensor with a captured cycle, tune thresholds
+  and Rip grades from real cycles, add a one-file cycle report, harden reconnect/contention, and
+  round-trip backup/restore.
+
+---
 
 ## R9 — "Instrument" (v2.3.0, build 11) · not yet on the phone
 

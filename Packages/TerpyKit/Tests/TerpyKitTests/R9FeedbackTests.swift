@@ -6,7 +6,8 @@ import XCTest
 final class R9FeedbackTests: XCTestCase {
     func testEveryEventHasAPlan() {
         let events: [FeedbackEvent] = [
-            .touchDown, .holdProgress(0.3), .startSent, .startConfirmed, .ready, .stop,
+            .touchDown, .dialStep, .firmTouch, .holdProgress(0.3), .confirmed,
+            .startSent, .startConfirmed, .ready, .stop,
             .emergencyStop, .boost, .refused, .linkLost, .cycleSaved, .matchRoundStart,
             .matchWin, .matchLoss, .error,
         ]
@@ -64,6 +65,15 @@ final class R9FeedbackTests: XCTestCase {
         // Out-of-range values are clamped, never crash.
         XCTAssertEqual(FeedbackPlanner.plan(for: .holdProgress(-3)).haptic, .tick)
         XCTAssertEqual(FeedbackPlanner.plan(for: .holdProgress(9)).haptic, .firm)
+    }
+
+    func testQuietLocalConfirmationsStayQuiet() {
+        let confirmed = FeedbackPlanner.plan(for: .confirmed)
+        XCTAssertEqual(confirmed.haptic, .softTick)
+        XCTAssertNil(confirmed.sound, "a local save should not chime")
+        XCTAssertNil(confirmed.tone, "a local save should not raise a banner")
+        XCTAssertEqual(FeedbackPlanner.plan(for: .dialStep).haptic, .tick)
+        XCTAssertEqual(FeedbackPlanner.plan(for: .firmTouch).haptic, .firm)
     }
 
     func testMatchResultsUseDifferentCues() {

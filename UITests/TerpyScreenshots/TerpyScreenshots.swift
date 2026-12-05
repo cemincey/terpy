@@ -3,7 +3,8 @@ import XCTest
 /// R4's one capture run: Alchemy in Citrinitas and Albedo, palette/CRT witnesses, largest text,
 /// and five legacy Home captures. No test starts heat; Demo is frozen by the launch harness.
 final class TerpyScreenshots: XCTestCase {
-    static let screens = ["welcome", "themes", "bluetooth", "scan", "home", "heat", "ramp", "lights", "faceoff", "settings"]
+    static let screens = ["welcome", "themes", "bluetooth", "scan", "claim", "firstDab",
+                          "home", "heat", "ramp", "lights", "faceoff", "settings"]
     override func setUp() { super.setUp(); continueAfterFailure = true }
 
     @MainActor func testA_AlchemySurfaces() {

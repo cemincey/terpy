@@ -12,6 +12,9 @@ struct WidgetInstrumentStyle {
     // Full ink metadata stays readable in every sub-palette without variant-name special cases.
     var secondary: Color { ink }
     var alarm: Color { Color(terpyHex: palette.alarm ?? palette.text) }
+    var face: WidgetFace { palette.face ?? .mono }
+    var showsMarks: Bool { palette.marks ?? true }
+    var showsRules: Bool { palette.rules ?? false }
     var alarmLabel: Color {
         let fill = palette.alarm ?? palette.text
         return WidgetStyle.contrast(fill, palette.background) >= 4.5
@@ -19,6 +22,22 @@ struct WidgetInstrumentStyle {
     }
 
     @MainActor private static var fontsRegistered = false
+
+    /// The plate face for this palette. Signal stays monospaced, Foundry is condensed, Vellum is
+    /// serif; Alchemy and the legacy plate themes keep the IBM Plex Mono face they shipped with.
+    @MainActor
+    func font(_ size: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
+        switch face {
+        case .mono:
+            return WidgetInstrumentStyle.mono(size, weight: weight)
+        case .condensed:
+            return Font.system(size, design: .default).weight(weight).width(.condensed)
+        case .serif:
+            return Font.system(size, design: .serif).weight(weight)
+        case .system:
+            return Font.system(size, design: .default).weight(weight)
+        }
+    }
 
     @MainActor static func mono(_ size: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
         if !fontsRegistered {
@@ -62,18 +81,30 @@ struct WidgetInstrumentStyle {
 
 /// Registration marks stay inside the system's widget clipping bounds. All geometry is square.
 struct WidgetPlateFrame: Shape {
+    /// R10 capabilities: Foundry has no registration marks; Vellum draws a bottom rule and margin.
+    var showsMarks = true
+    var showsRules = false
+
     func path(in rect: CGRect) -> Path {
         var p = Path()
         p.addRect(rect.insetBy(dx: 3, dy: 3))
         let length: CGFloat = 7
-        for x in [rect.minX, rect.maxX] {
-            for y in [rect.minY, rect.maxY] {
-                let dx: CGFloat = x == rect.minX ? length : -length
-                let dy: CGFloat = y == rect.minY ? length : -length
-                p.move(to: CGPoint(x: x, y: y + dy))
-                p.addLine(to: CGPoint(x: x, y: y))
-                p.addLine(to: CGPoint(x: x + dx, y: y))
+        if showsMarks {
+            for x in [rect.minX, rect.maxX] {
+                for y in [rect.minY, rect.maxY] {
+                    let dx: CGFloat = x == rect.minX ? length : -length
+                    let dy: CGFloat = y == rect.minY ? length : -length
+                    p.move(to: CGPoint(x: x, y: y + dy))
+                    p.addLine(to: CGPoint(x: x, y: y))
+                    p.addLine(to: CGPoint(x: x + dx, y: y))
+                }
             }
+        }
+        if showsRules {
+            p.move(to: CGPoint(x: rect.minX + 3, y: rect.maxY - 9))
+            p.addLine(to: CGPoint(x: rect.maxX - 3, y: rect.maxY - 9))
+            p.move(to: CGPoint(x: rect.minX + 9, y: rect.minY + 3))
+            p.addLine(to: CGPoint(x: rect.minX + 9, y: rect.maxY - 9))
         }
         return p
     }
@@ -135,7 +166,7 @@ struct WidgetPlateStopButton: View {
     var body: some View {
         Button(intent: StopHeatIntent()) {
             Text("△ Stop")
-                .font(WidgetInstrumentStyle.mono(.headline, weight: .bold))
+                .font(style.font(.headline, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 44) // space-ok: minimum tap target
         }
         .buttonStyle(WidgetPlateButtonStyle(style: style, destructive: true))
@@ -155,7 +186,7 @@ struct WidgetPlateHeatButtons: View {
                 if state.phase == "ready" || state.phase == "active" {
                     Button(intent: BoostHeatIntent()) {
                         Text(state.boosts > 0 ? "Boost ×\(state.boosts)" : "Boost")
-                            .font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+                            .font(style.font(.caption, weight: .semibold))
                             .padding(.horizontal, Space.s)
                             .frame(minHeight: 44) // space-ok: minimum tap target
                     }
@@ -164,7 +195,7 @@ struct WidgetPlateHeatButtons: View {
                 }
             }
         } else if state.phase == "cooldown" {
-            Text("Heater off · cooling down").font(WidgetInstrumentStyle.mono(.caption))
+            Text("Heater off · cooling down").font(style.font(.caption))
         }
     }
 }

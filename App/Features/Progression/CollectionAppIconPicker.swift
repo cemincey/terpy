@@ -131,7 +131,7 @@ struct CollectionAppIconPicker: View {
             changing = false
             messageIsError = problem != nil
             message = problem ?? "Icon changed to \(name)."
-            if problem == nil { Haptics.notify(.success) }
+            if problem == nil { FeedbackCenter.send(.confirmed) }
         }
     }
 }

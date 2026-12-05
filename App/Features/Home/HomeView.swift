@@ -1,7 +1,8 @@
 import SwiftUI
 import TerpyKit
 
-/// Home dashboard (§7.2): status rail, hero heat dial, primary action, quick presets, Today card.
+/// Home dashboard: status rail, hero heat dial, primary action, the live instrument, the session,
+/// the recorded cycles and (behind one tap) timers. R10 folded the old Live tab in here.
 struct HomeView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
@@ -101,6 +102,9 @@ struct HomeView: View {
 
             // One line when a ramp is armed or running; it opens the Ramp tab (v2 R2).
             RampHintLine()
+
+            // R10: the whole Live surface, below the dab itself.
+            DabDetailSection()
 
             // N1 U4: Care gets a Home entry, shown only when something is due.
             if let due = M8Hub.care(model).dueSummary {
@@ -648,5 +652,92 @@ struct ThemeInviteCard: View {
                 .environment(\.screenMode, .ritual)
             }
         }
+    }
+}
+
+// MARK: - R10: the folded Live surface
+
+/// Everything that used to require the Live tab: device-button acknowledgement, a dropped link,
+/// a timing disagreement, the demo controls, reload/session timers and the recorded cycles. It sits
+/// below the dab controls so the owner never has to change tabs to understand a cycle.
+struct DabDetailSection: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    @State private var showTimers = false
+
+    var body: some View {
+        let p = theme.palette
+        let dev = model.device
+        let heat = dev.heat
+        let celsius = model.units == .celsius
+        let deviceButton = heat.cycle?.source == .deviceButton
+
+        if dev.linkLostWhileHeating || dev.deviceRemainingDifference != nil || deviceButton || heat.pendingIntent != nil {
+            TCard(compact: true) {
+                if heat.pendingIntent != nil {
+                    HStack(spacing: Space.s) {
+                        TLoader(small: true)
+                        Text("Sending to the device…").font(theme.type.callout).foregroundStyle(p.textPrimary)
+                    }
+                }
+                if deviceButton {
+                    TBadge("Device button", systemImage: "hand.point.up.left.fill", tone: .neutral)
+                }
+                if dev.linkLostWhileHeating {
+                    Label("Link lost, device may still be heating", systemImage: "antenna.radiowaves.left.and.right.slash")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let d = dev.deviceRemainingDifference {
+                    Text("Device says \(d)s left. \(TimingDisagreement.explanation)")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+
+        if dev.isDemo && !model.screenshotMode && model.deviceAvailable {
+            TCard {
+                Text("Demo device").font(theme.type.headline).foregroundStyle(p.textPrimary)
+                Text("Try the virtual Proxy's own controls: a device-button cycle is recorded like any other.")
+                    .font(theme.type.callout).foregroundStyle(p.textSecondary)
+                AdaptiveRow {
+                    TButton("Device button", systemImage: "hand.point.up.left.fill", fullWidth: true) { dev.demoPressDeviceButton() }
+                    TButton("Take a draw", systemImage: "wind", fullWidth: true) { dev.demoTakeDraw() }
+                        .disabled(!dev.phase.isRunning)
+                }
+            }
+        }
+
+        DisclosureGroup(isExpanded: $showTimers) {
+            HeatTimersCard()
+                .padding(.top, Space.xs)
+        } label: {
+            HStack(spacing: Space.s) {
+                Image(systemName: "timer").foregroundStyle(p.accentText).accessibilityHidden(true)
+                Text("Timers & reload").font(theme.type.callout.weight(.semibold)).foregroundStyle(p.textPrimary)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .tint(p.accentText)
+        .accessibilityIdentifier("home.timers")
+
+        TSectionLabel(text: "Recent cycles")
+        TCard {
+            let recent = Array(dev.sessions.recent.prefix(6))
+            if recent.isEmpty {
+                Text("Every cycle lands here, whether it starts in Terpy or on the device. Cycles under 20 s or 450 °F are logged but not counted.")
+                    .font(theme.type.callout).foregroundStyle(p.textSecondary)
+            } else {
+                ForEach(recent) { c in CycleRow(cycle: c, useCelsius: celsius) }
+            }
+            if let err = dev.sessions.lastError { TNote(err, tone: .warning) }
+        }
+        .environment(\.screenMode, dev.sessions.recent.isEmpty ? .ritual : .laboratory)
     }
 }

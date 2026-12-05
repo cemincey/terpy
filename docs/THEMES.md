@@ -254,7 +254,7 @@ Factory: `Theme.signal` (`App/Theme/R9Themes.swift`); uses the plate engine with
 | motion | `SteppedMotion.fast` (8 frames); cuts, dither dissolve (`reveal: .dissolve`) |
 | haptic / weight | snappy / regular |
 | signature | the dial is a dithered field; preheat fills in Bayer order, Ready holds a solid ring, the draw meter is a 1-bit bar |
-| widget | bg `#050505`, text `#F5F5F5`, accent `#F5F5F5`, accent2 `#7A7A7A`, plate style, alarm `#FF5A4E` |
+| widget | bg `#050505`, text `#F5F5F5`, accent `#F5F5F5`, accent2 `#7A7A7A`, plate style, IBM Plex Mono face, registration marks, alarm `#FF5A4E` |
 | icon | primary Terpy T (deferred: no alternate icon art) |
 
 Contrast (ink on surface): **17.7 / 8.1 / 17.7 / 6.3** (ink · secondary · accentText · danger).
@@ -282,7 +282,7 @@ condensed labels, printed form numbers. No decoration.
 | motion | 0.2 s, damping 1 (mechanical, no bounce); wipes and slides |
 | haptic / weight | physical / bold |
 | signature | every screen reads like a printed form: header rule, section rules, stamped labels. The dial is an instrument face with ticks; the session card is a batch record |
-| widget | bg `#1A1A18`, text `#EDE8DC`, accent `#FF8A63`, accent2 `#C9B458`, plate style, alarm `#EC7668` |
+| widget | bg `#1A1A18`, text `#EDE8DC`, accent `#FF8A63`, accent2 `#C9B458`, plate style, condensed face, no registration marks, alarm `#EC7668` |
 | icon | primary Terpy T (deferred) |
 
 Contrast: **12.4 / 6.5 / 6.6 / 5.3**. Danger was lightened from `#D9483B` (3.6) to `#EC7668` to
@@ -310,7 +310,7 @@ glass. Light is the default; dark is the same page at night.
 | motion | 0.4 s page-like fade; no bounce |
 | haptic / weight | soft / light |
 | signature | the page: ruling, a red margin, a stamped recap mark, an ink-gauge dial with a margin ring |
-| widget | bg `#17150F`, text `#EDE6D6`, accent `#E8796E`, accent2 `#8FA58F`, alarm `#E06A5C` |
+| widget | bg `#17150F`, text `#EDE6D6`, accent `#E8796E`, accent2 `#8FA58F`, plate style, serif face, ruled page (bottom rule + margin), alarm `#E06A5C` |
 | icon | primary Terpy T (deferred) |
 
 Contrast — light: **16.2 / 7.0 / 8.3 / 6.9**; dark: **13.4 / 7.1 / 5.9 / 5.1**.

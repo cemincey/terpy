@@ -78,10 +78,19 @@ struct HoldToStartButton: View {
             .task(id: holding) {
                 // Presentation only. The original LongPressGesture remains the sole start gate.
                 // Cancelling/releasing cancels this task; elapsed time never invokes onStart.
-                guard theme.surface == .plate, holding, enabled, !theme.reduceMotion else { return }
+                // R10: the four hold detents are now the planner's, so the commit feels the same
+                // as every other confirmation in the app.
+                guard holding, enabled else { return }
                 let began = Date()
+                var lastStep = 0
                 while !Task.isCancelled && holding {
-                    fill = CGFloat(min(Date().timeIntervalSince(began) / HeatControlRules.holdToStartS, 1))
+                    let p = min(max(Date().timeIntervalSince(began) / HeatControlRules.holdToStartS, 0), 1)
+                    if theme.surface == .plate, !theme.reduceMotion { fill = CGFloat(p) }
+                    let step = Int((p * Double(FeedbackPlanner.holdDetents)).rounded(.up))
+                    if step > lastStep {
+                        lastStep = step
+                        FeedbackCenter.send(.holdProgress(p), theme: theme)
+                    }
                     do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
                 }
             }

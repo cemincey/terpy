@@ -42,7 +42,7 @@ struct TDial: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)   // fixed-size graphic; VoiceOver reads the full value
         .contentShape(Circle())
         .onLongPressGesture(minimumDuration: 0.45) {
-            Haptics.tick(theme)
+            FeedbackCenter.send(.dialStep, theme: theme)
             onLongPress?()
         }
         .accessibilityElement(children: .ignore)

@@ -80,7 +80,7 @@ struct RampEditorScreen: View {
         let v = store.save(p)
         guard v.isValid, let saved = store.profile(id: profileID), let ramp = saved.ramp else {
             note = RampNote(place: .status, text: "That curve can't be saved. It needs at least two points inside your device limits.", tone: .error)
-            Haptics.notify(.error)
+            FeedbackCenter.send(.error)
             return
         }
         ProfilesHub.ramps(for: model).clearArmedRecord(forProfile: profileID)
@@ -89,7 +89,7 @@ struct RampEditorScreen: View {
         note = RampNote(place: .status,
                         text: clamps == 0 ? "Saved." : "Saved. \(clamps) value\(clamps == 1 ? " was" : "s were") adjusted to fit your device limits.",
                         tone: clamps == 0 ? .success : .warning)
-        Haptics.notify(.success)
+        FeedbackCenter.send(.confirmed)
     }
 
     private func remove() {

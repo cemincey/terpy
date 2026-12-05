@@ -288,8 +288,8 @@ private struct PlateStatusView: View {
             switch family {
             case .accessoryCircular:
                 VStack(spacing: Space.xs) {
-                    Text(snap.isDemo ? "DEMO" : "BATTERY").font(WidgetInstrumentStyle.mono(.caption2))
-                    Text(battery).font(WidgetInstrumentStyle.mono(.headline, weight: .semibold))
+                    Text(snap.isDemo ? "DEMO" : "BATTERY").font(style.font(.caption2))
+                    Text(battery).font(style.font(.headline, weight: .semibold))
                     meter
                 }
                 .padding(Space.xs)
@@ -298,19 +298,19 @@ private struct PlateStatusView: View {
                 .accessibilityLabel((snap.isDemo ? "Demo. " : "") + WidgetSpoken.battery(snap.batteryPct, charging: snap.charging))
             case .accessoryRectangular:
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(snap.isDemo ? "TERPY · DEMO" : "TERPY").font(WidgetInstrumentStyle.mono(.caption2, weight: .semibold))
-                    Text("Battery \(battery)").font(WidgetInstrumentStyle.mono(.headline))
-                    Text(snap.statusLine(at: now)).font(WidgetInstrumentStyle.mono(.caption2)).lineLimit(1)
+                    Text(snap.isDemo ? "TERPY · DEMO" : "TERPY").font(style.font(.caption2, weight: .semibold))
+                    Text("Battery \(battery)").font(style.font(.headline))
+                    Text(snap.statusLine(at: now)).font(style.font(.caption2)).lineLimit(1)
                     meter
                 }
             case .systemMedium where heating:
                 HStack(spacing: Space.m) {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         Text(snap.isDemo ? "\(snap.deviceName) · DEMO" : snap.deviceName)
-                            .font(WidgetInstrumentStyle.mono(.caption, weight: .semibold)).lineLimit(1)
-                        Text(snap.statusLine(at: now)).font(WidgetInstrumentStyle.mono(.caption2))
+                            .font(style.font(.caption, weight: .semibold)).lineLimit(1)
+                        Text(snap.statusLine(at: now)).font(style.font(.caption2))
                             .foregroundStyle(style.secondary).lineLimit(1)
-                        Text("Battery \(battery)").font(WidgetInstrumentStyle.mono(.caption))
+                        Text("Battery \(battery)").font(style.font(.caption))
                         meter
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -318,19 +318,19 @@ private struct PlateStatusView: View {
                 }
                 .padding(Space.s)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay { WidgetPlateFrame().stroke(style.ink.opacity(0.48), lineWidth: 1) }
+                .overlay { WidgetPlateFrame(showsMarks: style.showsMarks, showsRules: style.showsRules).stroke(style.ink.opacity(0.48), lineWidth: 1) }
             case .systemSmall where heating:
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(snap.isDemo ? "\(snap.deviceName) · DEMO" : snap.deviceName)
-                        .font(WidgetInstrumentStyle.mono(.caption, weight: .semibold)).lineLimit(1)
-                    Text(snap.statusLine(at: now)).font(WidgetInstrumentStyle.mono(.caption2))
+                        .font(style.font(.caption, weight: .semibold)).lineLimit(1)
+                    Text(snap.statusLine(at: now)).font(style.font(.caption2))
                         .foregroundStyle(style.secondary).lineLimit(1)
                     meter
                     WidgetPlateStopButton(style: style)
                 }
                 .padding(Space.s)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay { WidgetPlateFrame().stroke(style.ink.opacity(0.48), lineWidth: 1) }
+                .overlay { WidgetPlateFrame(showsMarks: style.showsMarks, showsRules: style.showsRules).stroke(style.ink.opacity(0.48), lineWidth: 1) }
             default:
                 VStack(alignment: .leading, spacing: Space.xs) {
                     HStack {
@@ -338,27 +338,27 @@ private struct PlateStatusView: View {
                         Spacer(minLength: 0)
                         if snap.isDemo { Text("DEMO").accessibilityLabel("Demo data") }
                     }
-                    .font(WidgetInstrumentStyle.mono(.caption, weight: .semibold))
+                    .font(style.font(.caption, weight: .semibold))
                     if family == .systemMedium {
                         HStack(alignment: .top, spacing: Space.m) {
                             session
                             Spacer(minLength: 0)
                             VStack(alignment: .trailing, spacing: Space.xs) {
-                                Text(battery).font(WidgetInstrumentStyle.mono(.title2, weight: .semibold))
-                                Text(snap.charging ? "Charging" : "Battery").font(WidgetInstrumentStyle.mono(.caption2))
+                                Text(battery).font(style.font(.title2, weight: .semibold))
+                                Text(snap.charging ? "Charging" : "Battery").font(style.font(.caption2))
                                 Text(snap.lastRipScore.map { "Rip \($0)" } ?? "No score")
-                                    .font(WidgetInstrumentStyle.mono(.caption))
+                                    .font(style.font(.caption))
                             }
                         }
                     } else {
                         Text(battery)
-                            .font(WidgetInstrumentStyle.mono(.largeTitle, weight: .semibold))
+                            .font(style.font(.largeTitle, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Text(snap.charging ? "Battery · charging" : "Battery").font(WidgetInstrumentStyle.mono(.caption2))
+                        Text(snap.charging ? "Battery · charging" : "Battery").font(style.font(.caption2))
                     }
                     meter
                     Text(snap.statusLine(at: now))
-                        .font(WidgetInstrumentStyle.mono(.caption2))
+                        .font(style.font(.caption2))
                         .foregroundStyle(style.secondary).lineLimit(1)
                     if heating {
                         // Never start heat. Even a stale snapshot keeps an explicit safe Stop affordance.
@@ -367,7 +367,7 @@ private struct PlateStatusView: View {
                 }
                 .padding(Space.s)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .overlay { WidgetPlateFrame().stroke(style.ink.opacity(0.48), lineWidth: 1) }
+                .overlay { WidgetPlateFrame(showsMarks: style.showsMarks, showsRules: style.showsRules).stroke(style.ink.opacity(0.48), lineWidth: 1) }
             }
         }
         .foregroundStyle(style.ink)
@@ -380,16 +380,16 @@ private struct PlateStatusView: View {
 
     private var session: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text("LAST SESSION").font(WidgetInstrumentStyle.mono(.caption2)).foregroundStyle(style.secondary)
+            Text("LAST SESSION").font(style.font(.caption2)).foregroundStyle(style.secondary)
             if let s = snap.lastSession {
                 HStack(spacing: Space.xs) {
                     WidgetPlateSwatch(hex: s.colorHex, style: style)
-                    Text(s.profileName).font(WidgetInstrumentStyle.mono(.subheadline, weight: .semibold)).lineLimit(1)
+                    Text(s.profileName).font(style.font(.subheadline, weight: .semibold)).lineLimit(1)
                 }
                 Text("\(WidgetTemp.full(s.peakF, celsius: snap.celsius)) · \(WidgetFormat.duration(s.durationS))")
-                    .font(WidgetInstrumentStyle.mono(.caption)).lineLimit(1)
+                    .font(style.font(.caption)).lineLimit(1)
             } else {
-                Text("No sessions yet").font(WidgetInstrumentStyle.mono(.caption))
+                Text("No sessions yet").font(style.font(.caption))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

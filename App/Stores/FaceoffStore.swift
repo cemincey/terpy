@@ -431,17 +431,17 @@ final class FaceoffStore {
         guard match != nil, stage == .preRound else { return }
         countdownTask?.cancel()
         stage = .countdown(3)
-        impact(.heavy)
+        FeedbackCenter.send(.firmTouch)
         countdownTask = Task { [weak self] in
             for n in [2, 1] {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !Task.isCancelled else { return }
                 self.stage = .countdown(n)
-                self.impact(.heavy)
+                FeedbackCenter.send(.firmTouch)
             }
             try? await Task.sleep(for: .seconds(1))
             guard let self, !Task.isCancelled else { return }
-            self.notify(.success)
+            FeedbackCenter.send(.matchRoundStart)
             self.startLive()
         }
     }
@@ -535,7 +535,7 @@ final class FaceoffStore {
         if out.pullEnded { live.pulls += 1 }
         if state.isInCycle, hardWatch.update(level: out.level, time: t) {
             live.hardPullWarnings += 1
-            notify(.warning)   // MinceWare's "ease off" haptic
+            FeedbackCenter.send(.refused)   // MinceWare's "ease off" haptic; no banner without heat
         }
         for e in events {
             switch e {
@@ -544,7 +544,7 @@ final class FaceoffStore {
                 live.windowOpenedAt = at
                 live.windowOpenedDate = Date()
                 live.cappedWindow = capped
-                impact(.medium)
+                FeedbackCenter.send(.touchDown)
             default: break
             }
         }
@@ -609,7 +609,7 @@ final class FaceoffStore {
         }
         revealPending = true
         roundScored(record, roundStartedAt: liveStart, heatRan: live.heatStartedAt != nil)
-        notify(record.winner == .player ? .success : .warning)
+        FeedbackCenter.send(record.winner == .player ? .matchWin : .matchLoss)
         stage = .roundResult
     }
 
@@ -681,7 +681,7 @@ final class FaceoffStore {
         RewardsHub.coordinator(for: model).matchFinished(match, matchID: matchID, endedAt: Date(), ratingBefore: before,
                                                          rankBefore: rankBefore, rankAfter: rating.rank,
                                                          roundTargetsF: roundTargetsF)
-        if outcome == .win { notify(.success) }
+        if outcome == .win { FeedbackCenter.send(.matchWin) }
         activityMatchEnded(outcome)
         stage = .matchResult
     }
@@ -762,7 +762,7 @@ final class FaceoffStore {
                 } else if reads == 0, t > 8 {
                     self.calibrationError = "Terpy can't read the draw sensor. Check the connection and try again."
                     self.calibration = nil
-                    self.notify(.error)
+                    FeedbackCenter.send(.error)
                     return
                 }
                 self.calibration = cal
@@ -771,13 +771,13 @@ final class FaceoffStore {
                     self.archive.save(r.peaks, .peaks)
                     self.prefs.calibratedAt = Date()
                     self.calibrationResult = r
-                    self.notify(.success)
+                    FeedbackCenter.send(.confirmed)
                     return
                 }
                 if cal.stage == .failed {
                     self.demoHolding = false
                     self.demoAutoPullTask?.cancel()
-                    self.notify(.error)
+                    FeedbackCenter.send(.error)
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(100))
@@ -842,20 +842,6 @@ final class FaceoffStore {
         guard !events.isEmpty else { return }
         matchBestEvents += events
         matchBests = PersonalBests.collapse(matchBestEvents)
-    }
-
-    // MARK: Haptics
-
-    private var hapticsOn: Bool { model.haptics != .off && !model.screenshotMode }
-
-    private func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        guard hapticsOn else { return }
-        Haptics.impact(style)
-    }
-
-    private func notify(_ type: UINotificationFeedbackGenerator.FeedbackType) {
-        guard hapticsOn else { return }
-        Haptics.notify(type)
     }
 
     static func dayKey(_ date: Date = Date()) -> String {

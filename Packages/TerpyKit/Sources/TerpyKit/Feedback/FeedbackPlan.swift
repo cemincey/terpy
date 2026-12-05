@@ -8,8 +8,14 @@ import Foundation
 public enum FeedbackEvent: Sendable, Equatable {
     /// A control was touched (selection tick).
     case touchDown
+    /// A moment in a themed control: a dial step, a slider detent, a primary press.
+    case dialStep
+    /// A destructive control was touched (firm tap).
+    case firmTouch
     /// Hold-to-start progress, 0…1. Four detents; 1 is the commit.
     case holdProgress(Double)
+    /// A local edit was saved or an action completed. No banner, no cue.
+    case confirmed
     /// The Start request left the app (optimistic preheat).
     case startSent
     /// The device accepted the start.
@@ -90,6 +96,15 @@ public enum FeedbackPlanner {
         switch event {
         case .touchDown:
             return FeedbackPlan(haptic: .selection)
+
+        case .dialStep:
+            return FeedbackPlan(haptic: .tick)
+
+        case .firmTouch:
+            return FeedbackPlan(haptic: .firm)
+
+        case .confirmed:
+            return FeedbackPlan(haptic: .softTick)
 
         case .holdProgress(let p):
             // A tick on each detent, and a firmer one at the commit. The caller is responsible for

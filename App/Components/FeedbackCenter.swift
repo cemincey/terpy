@@ -15,11 +15,11 @@ enum FeedbackCenter {
     /// a more specific reason (a refused start, a failed stop). `heat` supplies the one toast host
     /// and the owner's haptics/app-active gate; pass nil for a haptic-only moment.
     static func send(_ event: FeedbackEvent, title: String? = nil, detail: String? = nil,
-                     heat: HeatStore? = nil) {
+                     heat: HeatStore? = nil, theme: Theme? = nil) {
         let plan = FeedbackPlanner.plan(for: event)
         let foreground = UIApplication.shared.applicationState == .active
         if foreground, heat?.feedbackAllowed ?? true {
-            play(plan.haptic)
+            play(plan.haptic, theme: theme)
             if let cue = plan.sound { SoundService.shared.play(cue) }
         }
         if let tone = plan.tone, let heat {
@@ -35,14 +35,15 @@ enum FeedbackCenter {
         }
     }
 
-    private static func play(_ haptic: FeedbackHaptic) {
+    private static func play(_ haptic: FeedbackHaptic, theme: Theme?) {
         switch haptic {
         case .none:
             break
         case .selection:
             Haptics.selection()
         case .tick:
-            Haptics.impact(.light)
+            // Keep the theme's haptic weight on a dial/detent when the caller has a theme.
+            if let theme { Haptics.tick(theme) } else { Haptics.impact(.light) }
         case .firm:
             Haptics.impact(.rigid)
         case .doubleSoft:
