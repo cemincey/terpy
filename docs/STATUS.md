@@ -28,9 +28,9 @@ An aesthetic rehaul, a shorter flow, one feedback vocabulary and three new theme
 - **Tested (Windows, TerpyKit):** 692 XCTest, 1 skipped, 0 failures (new `R9FeedbackTests`, 9 cases).
 - **Syntax:** `swiftc -parse` clean on 162 app/extension files; spacing and haptics gates pass.
 - **Compiled:** IPA run `47470021615` green on `macos-15-intel`; `build-output/r9/Terpy-2.3.0-unsigned.ipa` (8.1 MB; `com.terpy.app` 2.3.0 (11), iOS 26.0 min, widget extension 2.3.0 (11) embedded, Live Activities enabled).
-- **NOT verified:** nothing rendered or run. The three new themes, the ruled surface, the three
-  backdrops, the Tune hub, the theme invite and the settings order have never been seen. Contrast
-  is computed from hex values. The dark-only themes have not been checked in light appearance.
+- **Rendered:** screenshot run `47471671330` green; 53 images in `build-output/r9/shots/…/screenshots/`, including Signal/Foundry on Home, Settings, Tune and Lights, Vellum light on those four plus Vellum dark Home. Every screen marker resolved and no test crashed.
+- **Image check:** pixel analysis confirms each capture uses its theme's background, card surface and hairline (e.g. Signal 48 % ground / 37 % plate / 4 % ink; Vellum 45 % page / 42 % card / 1 % rule / 3 % red). The images were not eyeballed: this session cannot display them. Open the folder to judge spacing, type and density.
+- **NOT verified:** compiled and rendered in CI, not run on hardware. Signal, Foundry and Vellum were captured on Home, Settings, Tune and Lights (Vellum in both appearances); the images were checked for palette/surface presence, not eyeballed. Contrast is computed from hex values. Haptics, sound, the Ready transition and Stop placement are unverified.
 
 ### Not done (deliberate)
 - **Home/Heat merged into one screen.** Live remains for timers, presets and history; Home now

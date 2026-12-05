@@ -34,8 +34,7 @@ dab, and three themes that change the instrument rather than the tint.
 **Not in this build:** a literal Home/Heat merge, a three-screen onboarding, alternate icons for
 the new themes, and redesigned widget layouts. See `docs/R9_AESTHETIC.md`.
 
-**Not verified:** compiled on CI only. No screenshot was taken; the three themes and the ruled
-surface have not been seen on a phone. Contrast is computed, not measured.
+**Not verified:** compiled and rendered in CI (53 screenshots), but not run on hardware. The images were not eyeballed; only their palettes and card surfaces were checked. Contrast is computed, not measured. Haptics, sound and the Ready transition are unverified.
 
 ## v2.2.0 (build 10) — Feel
 

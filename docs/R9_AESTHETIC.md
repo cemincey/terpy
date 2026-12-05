@@ -102,5 +102,9 @@ Read against the R8 build:
 - `check-spacing.ps1` and `check-haptics.ps1` exit 0.
 - IPA build: run `47470021615` green; `build-output/r9/Terpy-2.3.0-unsigned.ipa` (2.3.0 build 11,
   widget extension embedded).
-- **Not rendered, not on hardware.** A screenshot pass is scheduled after the IPA; until its
-  images are inspected, treat the three themes, the ruled surface and the Tune hub as unseen.
+- Screenshot run `47471671330` green: 53 images, all markers present, including the three new
+  themes on Home/Settings/Tune/Lights and Vellum in both appearances. Pixel analysis confirms the
+  intended ground/card/rule/ink proportions; **the images were not eyeballed** (this session cannot
+  display images). Judge type, spacing and density from `build-output/r9/shots/`.
+- **Not on hardware.** Haptics, sound, the Ready transition, Stop placement and the real device
+  link are still unverified.

@@ -257,4 +257,4 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Haptics default stays Subtle.** The brief recommended Full; changing an existing owner's default is a surprise, so Full stays one tap away.
 - **Alternate icons deferred** for the three themes (no icon art; primary T used, which the brief allows). Widget palettes match the themes; widget layouts were not redesigned.
 - **Not done:** literal Home/Heat merge and a three-screen onboarding. Reasons in `docs/R9_AESTHETIC.md` §4.
-- **Verification:** 692 XCTest, 1 skipped, 0 failures; parse clean on 162 files; spacing and haptics gates pass; contrast computed (Signal 17.7/8.1/17.7/6.3, Foundry 12.4/6.5/6.6/5.3, Vellum light 16.2/7.0/8.3/6.9, dark 13.4/7.1/5.9/5.1). No screenshot run; IPA run recorded in STATUS.
+- **Verification:** 692 XCTest, 1 skipped, 0 failures; parse clean on 162 files; spacing and haptics gates pass; contrast computed (Signal 17.7/8.1/17.7/6.3, Foundry 12.4/6.5/6.6/5.3, Vellum light 16.2/7.0/8.3/6.9, dark 13.4/7.1/5.9/5.1). Screenshot run 47471671330 green (53 images); images checked by palette presence, not eyeballed. IPA run 47470021615 green.
