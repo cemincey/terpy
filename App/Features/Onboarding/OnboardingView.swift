@@ -237,9 +237,16 @@ private struct ClaimStep: View {
     private var bt: ConnectionManager { model.connections }
     private var dev: DeviceStore { model.device }
 
+    /// A claim is in progress or done: show the connection card even while the link is still
+    /// connecting (its `detail` is nil then), never the scan list again.
+    private var hasClaimedDevice: Bool {
+        if case .device = dev.source { return true }
+        return false
+    }
+
     var body: some View {
         let p = theme.palette
-        let claimed = dev.link.isConnected || dev.link.detail != nil
+        let claimed = hasClaimedDevice || dev.link.isConnected || dev.link.detail != nil
         StepLayout(id: "claim") {
             TScreenHeader(title: claimed ? (dev.link.isConnected ? "Connected" : "Connecting") : "Your Puffco, claimed by you",
                           subtitle: claimed ? "Only Terpy uses this name; nothing is written to the device."
@@ -287,7 +294,7 @@ private struct ClaimStep: View {
                     dev.forgetDevice()
                     bt.startScan()
                 }
-            } else if !model.screenshotMode {
+            } else if !hasClaimedDevice, !model.screenshotMode {
                 TButton("Scan for my Puffco", systemImage: "dot.radiowaves.left.and.right", kind: .primary, fullWidth: true) {
                     bt.startScan()
                 }
@@ -300,7 +307,7 @@ private struct ClaimStep: View {
             .accessibilityIdentifier("onboarding.claimDemo")
         }
         .onAppear {
-            if !model.screenshotMode { bt.startScan() }
+            if !model.screenshotMode, !hasClaimedDevice, dev.link.detail == nil { bt.startScan() }
             if dev.link.isConnected, name.isEmpty { name = dev.deviceName }
         }
         .onDisappear { bt.stopScan() }
