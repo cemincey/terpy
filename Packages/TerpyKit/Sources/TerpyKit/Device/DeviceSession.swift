@@ -496,6 +496,15 @@ public actor DeviceSession {
         return d?.value
     }
 
+    /// `/p/app/led/dia` (Proxy dynamic-inhale alpha). The inhale reading (`led/dif`) is only live
+    /// while this is greater than zero; otherwise the device freezes `dif` on its last value.
+    /// Read-only. nil when the device doesn't answer or the bytes are not a float32.
+    public func readDrawAlpha() async -> Double? {
+        guard let b = try? await readShort(Paths.drawAlpha, maxLength: 4),
+              let f = LE.f32(b), f.isFinite else { return nil }
+        return Double(f)
+    }
+
     /// Vote the time unit from the 4 slot times (Â§6.8) and cache it.
     @discardableResult
     public func learnTimeUnit(isProxy: Bool = false) async throws -> TimeUnit? {
@@ -526,12 +535,13 @@ public actor DeviceSession {
 
     /// One read-loop tick (Â§6.9): state, temp, target (optional), draw, elapsed, total.
     /// Feeds the state machine and performs any emergency stop it asks for.
-    public func poll(includeTarget: Bool = true, includeBattery: Bool = false) async throws -> (TelemetrySample, [HeatEvent]) {
+    public func poll(includeTarget: Bool = true, includeBattery: Bool = false,
+                     includeDraw: Bool = true) async throws -> (TelemetrySample, [HeatEvent]) {
         var s = TelemetrySample(time: clock.now)
         s.state = try await readState()
         s.tempC = try? await readChamberTempC()
         if includeTarget { s.targetC = try? await readTargetC() }
-        s.draw = try? await readDraw()
+        if includeDraw { s.draw = try? await readDraw() }
         s.elapsedS = try? await readTimeS(Paths.elapsed)
         s.totalS = try? await readTimeS(Paths.total)
         if includeBattery, let (p, c) = try? await readBattery() { s.batteryPct = p; s.charging = c }

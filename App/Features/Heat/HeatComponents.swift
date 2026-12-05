@@ -324,13 +324,20 @@ struct DrawMeter: View {
     @Environment(\.theme) private var theme
     var level: Double
     var puffs: Int
-    /// N1 §2.1: no draw value for > 2 s during a cycle.
+    /// Live hit time while a pull is in progress.
+    var seconds: Double = 0
+    /// N1 2.1: no draw value for > 2 s during a cycle.
     var noReading = false
     /// R6 F2: values arrive but never move during the cycle.
     var flat = false
+    /// R11: the Proxy's dynamic inhale is off, so the reading is frozen.
+    var paused = false
 
     var body: some View {
-        if noReading { NoDrawReading(label: "Draw") }
+        if paused {
+            NoDrawReading(label: "Draw", title: "Draw sensor paused",
+                          detail: "React to inhale is off. Turn it on in Tune \u{2192} Lights \u{2192} Motion.")
+        } else if noReading { NoDrawReading(label: "Draw") }
         else if flat {
             NoDrawReading(label: "Draw", title: "Draw sensor looks flat",
                           detail: "The value isn't changing. Pull firmly, or see Sensor check.")
@@ -340,13 +347,14 @@ struct DrawMeter: View {
     private var meter: some View {
         let p = theme.palette
         let l = min(max(level, 0), 1)
-        let pulling = l >= PullThresholds.markLevel
+        let pulling = l >= PullThresholds.markLevel || seconds > 0
+        let label = seconds > 0 ? String(format: "Hit %.1f s", seconds) : (pulling ? "Drawing" : "Draw")
         return HStack(spacing: Space.m) {
             Image(systemName: pulling ? "wind" : "wind.circle")
                 .foregroundStyle(pulling ? p.accentText : p.textSecondary)
             TMeter(fraction: l, height: 10, fill: p.accent2, minFill: 8)
                 .animation(theme.motion.ease(0.2), value: l)
-            Text(pulling ? "Drawing" : "Draw")
+            Text(label)
                 .font(theme.type.caption.weight(.semibold))
                 .foregroundStyle(p.textSecondary)
                 .lineLimit(1)
@@ -358,7 +366,7 @@ struct DrawMeter: View {
                 .accessibilityLabel("\(puffs) puffs")
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Draw \(Int(l * 100)) percent, \(puffs) puffs this cycle")
+        .accessibilityLabel("Draw \(Int(l * 100)) percent, \(seconds > 0 ? String(format: "hit %.1f seconds, ", seconds) : "")\(puffs) puffs this cycle")
     }
 }
 

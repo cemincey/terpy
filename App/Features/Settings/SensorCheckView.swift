@@ -54,6 +54,27 @@ struct SensorCheckView: View {
                 }
             }
 
+            TSectionLabel(text: "Heat meter (what Dab shows)")
+            TCard {
+                if let snap {
+                    row("Detector", snap.mode == .direct01 ? "Proxy 0-1 (direct)" : "Adaptive")
+                    if snap.mode == .direct01 {
+                        row("React to inhale", snap.alpha.map { $0 > 0 ? "on" : "off" } ?? "unknown")
+                        if snap.paused {
+                            TNote("React to inhale is off, so the reading is frozen. Turn it on in Tune \u{2192} Lights \u{2192} Motion.",
+                                  tone: .info)
+                        }
+                    }
+                    row("Level", "\(Int((snap.meterLevel * 100).rounded())) %")
+                    row("Hit", snap.drawing ? String(format: "%.1f s", snap.meterSeconds) : "\u{2014}")
+                    row("Puffs", "\(snap.puffs)")
+                } else {
+                    Text("Connect a device to see which detector the meter is using.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                }
+            }
+
             TSectionLabel(text: "Cycle capture (last \(DrawSignalMonitor.capacity) reads)")
             TCard {
                 if let snap, snap.cycleSamples > 0 {
@@ -61,7 +82,7 @@ struct SensorCheckView: View {
                     if let r = snap.cycleRange {
                         row("Min / max", String(format: "%.4f / %.4f", r.min, r.max))
                     }
-                    row("Signal", snap.cycleFlat ? "flat: not responding" : "moves")
+                    row("Signal", snap.mode == .direct01 ? "direct 0-1" : (snap.cycleFlat ? "flat: not responding" : "moves"))
                     Text(snap.cycleCSV)
                         .font(theme.type.caption)
                         .foregroundStyle(theme.palette.textSecondary)

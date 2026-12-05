@@ -20,11 +20,22 @@ extension DeviceStore {
         var cycleRange: (min: Double, max: Double)?
         var cycleFlat: Bool
         var cycleCSV: String
+        /// R11: which detector the heat path uses, and what the device says about dynamic inhale.
+        var mode: DrawSensorMode
+        var alpha: Double?
+        var paused: Bool
+        var meterLevel: Double
+        var meterSeconds: Double
+        var drawing: Bool
+        var puffs: Int
         static func == (a: SensorSnapshot, b: SensorSnapshot) -> Bool {
             a.reading == b.reading && a.readCount == b.readCount && a.readFailures == b.readFailures
                 && a.format == b.format && a.watchBytes == b.watchBytes && a.watchAt == b.watchAt
                 && a.watchCount == b.watchCount && a.watching == b.watching
                 && a.cycleSamples == b.cycleSamples && a.cycleFlat == b.cycleFlat
+                && a.mode == b.mode && a.alpha == b.alpha && a.paused == b.paused
+                && a.meterLevel == b.meterLevel && a.meterSeconds == b.meterSeconds
+                && a.drawing == b.drawing && a.puffs == b.puffs
         }
     }
 
@@ -32,6 +43,7 @@ extension DeviceStore {
     func sensorSnapshot() async -> SensorSnapshot? {
         guard let session else { return nil }
         let formats = await session.formats
+        let alpha = drawSensorMode == .direct01 ? await session.readDrawAlpha() : nil
         return SensorSnapshot(reading: await session.lastDrawReading,
                               readCount: await session.drawReadCount,
                               readFailures: await session.drawReadFailures,
@@ -39,7 +51,10 @@ extension DeviceStore {
                               watchBytes: drawWatchLast?.bytes, watchAt: drawWatchLast?.at,
                               watchCount: drawWatchCount, watching: drawWatchHandle != nil,
                               cycleSamples: drawMonitor.samples.count, cycleRange: drawMonitor.range,
-                              cycleFlat: drawMonitor.health == .flat, cycleCSV: drawMonitor.csv)
+                              cycleFlat: drawMonitor.health == .flat, cycleCSV: drawMonitor.csv,
+                              mode: drawSensorMode, alpha: alpha, paused: drawSensorPaused,
+                              meterLevel: heat.drawLevel, meterSeconds: heat.drawSeconds,
+                              drawing: heat.isDrawing, puffs: heat.liveDrawCount)
     }
 
     /// Session clock "now", to age a `DrawReading`.

@@ -50,6 +50,14 @@ final class DeviceStore {
     /// Published for Faceoffs (M10) so a live round needs no extra BLE reads. Not observed (5 Hz churn).
     @ObservationIgnored private(set) var latestDrawRaw: Double?
     @ObservationIgnored private(set) var latestDrawAt: Date?
+    /// Fast draw sampler (R11): owns `led/dif` while a cycle runs. Direct 0-1 on the Proxy.
+    @ObservationIgnored private var drawSamplerTask: Task<Void, Never>?
+    @ObservationIgnored private var drawSamplerID = UUID()
+    private(set) var drawSensorMode: DrawSensorMode = .adaptive
+    /// The Proxy reports dynamic inhale off: `led/dif` is frozen, not a draw.
+    private(set) var drawSensorPaused = false
+    @ObservationIgnored private var drawAlphaLive = true
+    @ObservationIgnored private var lastDrawAlphaAt = Date.distantPast
     /// True while a cycle runs and the draw sensor has given no value for more than 2 s (N1 §2.1):
     /// both meters show "No draw reading" instead of an empty bar. Changes rarely, so it's observed.
     private(set) var drawReadingMissing = false
@@ -334,7 +342,14 @@ final class DeviceStore {
     func scenePhaseChanged(active: Bool) {
         foreground = active
         heat.setAppActive(active)
-        if active { sessions.reload() }   // the day may have changed while away
+        if active {
+            sessions.reload()   // the day may have changed while away
+            if dashboard.phase.isRunning, let session {
+                syncDrawSampler(session: session, gen: generation)
+            }
+        } else {
+            stopDrawSampler()
+        }
         guard case .device(let id) = source else { return }
         if Self.backgroundStateWatch, link.isConnected { setStateWatch(armed: !active) }
         if active {
@@ -432,6 +447,7 @@ final class DeviceStore {
             link = .readingDevice
             let info = await session.readDeviceInfo()
             self.info = info
+            setDrawSensorMode(info.isProxy ? .direct01 : .adaptive)
             let enc = await session.prepareEncodings(info: info)
             timeUnit = enc.unit
             timeUnitLearned = enc.learned
@@ -473,8 +489,11 @@ final class DeviceStore {
         defer { tickInFlight = false }
         let heating = dashboard.phase.isRunning
         let vitals = Date().timeIntervalSince(lastVitals) >= (heating ? 30 : 15)
+        let fastDraw = drawSamplerTask != nil
         do {
-            let (sample, events) = try await session.poll(includeTarget: tickIndex % 4 == 0, includeBattery: vitals)
+            let (sample, events) = try await session.poll(includeTarget: tickIndex % 4 == 0,
+                                                          includeBattery: vitals,
+                                                          includeDraw: !fastDraw)
             guard gen == generation else { return false }
             if vitals { lastVitals = Date() }
             let hp = await session.machine.phase
@@ -487,17 +506,20 @@ final class DeviceStore {
                 lastCycleStartAt = Date()
             }
             if let raw = sample.draw {
-                latestDrawRaw = raw; latestDrawAt = Date()
-                if dashboard.phase.isRunning { drawMonitor.record(raw: raw, time: sample.time) }
+                noteRawDraw(raw, time: sample.time)
             }
-            let flat = dashboard.phase.isRunning && drawMonitor.health == .flat
+            // Direct 0-1 keeps its own hit state; a pinned pull is not a "flat" sensor.
+            let flat = dashboard.phase.isRunning && drawSensorMode == .adaptive
+                && drawMonitor.health == .flat
             if flat != drawHealthFlat { drawHealthFlat = flat }
-            let missing = dashboard.phase.isRunning && Date().timeIntervalSince(latestDrawAt ?? .distantPast) > 2
+            let missing = dashboard.phase.isRunning && !drawSensorPaused
+                && Date().timeIntervalSince(latestDrawAt ?? .distantPast) > 2
             if missing != drawReadingMissing { drawReadingMissing = missing }
             heat.ingest(sample, events: events, dashboard: dashboard,
                         context: CycleContext(profile: profileSnapshot, now: Date(),
                                               batteryPct: dashboard.batteryPct, isDemo: isDemo),
                         sessionNow: session.now)
+            syncDrawSampler(session: session, gen: gen)
             if events.contains(where: { if case .cycleEnded = $0 { return true } else { return false } }) {
                 await refreshProfiles(session)
             }
@@ -518,6 +540,99 @@ final class DeviceStore {
         }
         tickIndex += 1
         return true
+    }
+
+    // MARK: - Fast draw sampler (R11)
+
+    /// `led/dif` is the only signal the meter needs, and it changes fast while a pull is happening.
+    /// Own it from one task at ~5.5 Hz while a cycle runs, and let the main poll skip its draw
+    /// read so the total request rate stays close to before.
+    private func syncDrawSampler(session: DeviceSession, gen: Int) {
+        guard dashboard.phase.isRunning, foreground else { stopDrawSampler(); return }
+        guard drawSamplerTask == nil else { return }
+        let id = UUID()
+        drawSamplerID = id
+        drawSamplerTask = Task { [weak self] in
+            guard let self else { return }
+            await self.runDrawSampler(session: session, gen: gen, id: id)
+        }
+    }
+
+    private func stopDrawSampler() {
+        drawSamplerID = UUID()
+        drawSamplerTask?.cancel()
+        drawSamplerTask = nil
+    }
+
+    private func runDrawSampler(session: DeviceSession, gen: Int, id: UUID) async {
+        defer {
+            if drawSamplerID == id { drawSamplerTask = nil }
+        }
+        while !Task.isCancelled, drawSamplerID == id, gen == generation,
+              link.isConnected, dashboard.phase.isRunning {
+            let live = await refreshDrawAlpha(session: session)
+            let paused = drawSensorMode == .direct01 && !live
+            if paused != drawSensorPaused {
+                drawSensorPaused = paused
+                heat.setDrawSensorPaused(paused)
+            }
+            if paused {
+                _ = heat.noteDraw(raw: 0, time: session.now, live: false)
+                if drawReadingMissing { drawReadingMissing = false }
+            } else if let raw = try? await session.readDraw() {
+                noteFastDraw(raw, time: session.now, live: drawLiveNow)
+            }
+            try? await Task.sleep(for: .milliseconds(180))
+        }
+        if drawSensorPaused {
+            drawSensorPaused = false
+            heat.setDrawSensorPaused(false)
+        }
+    }
+
+    /// The Proxy's inhale reading is only meaningful at Ready/Active. Preheat is ignored so a
+    /// heater artifact cannot count as a pull.
+    private var drawLiveNow: Bool {
+        switch dashboard.heatPhase {
+        case .ready, .active, .fading: true
+        default: false
+        }
+    }
+
+    /// `led/dif` is only live while `/p/app/led/dia` is above zero. Check it once a second.
+    private func refreshDrawAlpha(session: DeviceSession) async -> Bool {
+        guard drawSensorMode == .direct01 else { return true }
+        let now = Date()
+        guard now.timeIntervalSince(lastDrawAlphaAt) >= 1 else { return drawAlphaLive }
+        lastDrawAlphaAt = now
+        if let alpha = await session.readDrawAlpha() { drawAlphaLive = alpha > 0 }
+        return drawAlphaLive
+    }
+
+    /// One raw draw value from the fast sampler. Updates the shared raw value (Faceoff reads it)
+    /// and the meter, but never sends anything to the device.
+    private func noteFastDraw(_ raw: Double, time: Double, live: Bool) {
+        noteRawDraw(raw, time: time)
+        if drawSensorPaused {
+            drawSensorPaused = false
+            heat.setDrawSensorPaused(false)
+        }
+        _ = heat.noteDraw(raw: raw, time: time, live: live)
+    }
+
+    private func noteRawDraw(_ raw: Double, time: Double) {
+        latestDrawRaw = raw
+        latestDrawAt = Date()
+        if dashboard.phase.isRunning { drawMonitor.record(raw: raw, time: time) }
+        if drawReadingMissing { drawReadingMissing = false }
+    }
+
+    private func setDrawSensorMode(_ mode: DrawSensorMode) {
+        drawSensorMode = mode
+        heat.setDrawSensorMode(mode)
+        drawSensorPaused = false
+        drawAlphaLive = true
+        lastDrawAlphaAt = .distantPast
     }
 
     /// R7: feed the per-second timing capture from a tick that was already read. Read-only.
@@ -543,6 +658,14 @@ final class DeviceStore {
                 if update.path == Paths.drawSensor {
                     self.drawWatchLast = (update.value, Date())
                     self.drawWatchCount += 1
+                    // The fast sampler owns the meter while a cycle runs. If a WATCH is armed
+                    // (Sensor check, or a background cycle), feed it too; never both.
+                    if let raw = await session.noteDrawBytes(update.value) {
+                        self.noteRawDraw(raw, time: session.now)
+                        if self.drawSamplerTask == nil, self.dashboard.phase.isRunning {
+                            _ = self.heat.noteDraw(raw: raw, time: session.now, live: self.drawLiveNow)
+                        }
+                    }
                     continue
                 }
                 if !self.foreground { _ = await self.pollTick(session, gen: gen, transport: transport) }
@@ -708,6 +831,11 @@ final class DeviceStore {
         stateWatchHandle = nil
         drawWatchHandle = nil
         drawWatchLast = nil
+        stopDrawSampler()
+        drawSensorMode = .adaptive
+        drawSensorPaused = false
+        drawAlphaLive = true
+        lastDrawAlphaAt = .distantPast
         stopInFlight = false
         pendingSelect = nil
         selectsPending = 0

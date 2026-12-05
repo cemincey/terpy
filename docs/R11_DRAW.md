@@ -1,0 +1,117 @@
+# R11 — the draw meter
+
+_Started 2026-12-05. Owner report: "everything works, only the draw meter is non-functional. It
+does not measure draws at all or accurately. The best one is Emberline's."_
+
+## 1. What was wrong
+
+The Heat path fed `/p/app/led/dif` into `DrawNormalizer` (MinceWare's transformed `$r`). That
+normalizer assumes a **proportional, slowly moving raw signal**: it tracks a baseline, adapts a
+span from pull peaks, and starts a pull when lift exceeds a fraction of the span.
+
+Emberline's labeled Proxy capture shows `led/dif` is not that signal:
+
+- a pull jumps the reading to **1.0 within ~0.4 s**;
+- it sits pinned at 1.0 while the pull continues;
+- it holds near 1.0 for roughly **0.9 s after the pull**;
+- then it fades over about **5 s** (0.8, 0.5, 0.3…);
+- idle wobble reaches **~0.4**;
+- the reading is only live while `/p/app/led/dia` is **above zero**; otherwise the device freezes
+  it on its last value.
+
+The old path made that worse in four ways:
+
+| # | Problem | Effect |
+|---|---------|--------|
+| 1 | Draw was read inside the full serial poll (~1.5–3 Hz), not watched | The rise/fall of a short pull fell between samples |
+| 2 | Idle wobble (up to 0.4) exceeded the `.live` start threshold (0.03–0.12) | Fake pulls, fake peaks, a baseline stuck by `freezeBaselineInPull` |
+| 3 | A pinned 1.0 was normalized through an adaptive span | The bar pegged or moved for the wrong reason; a real pull could be absorbed |
+| 4 | `dia` was never checked | A frozen reading looked like a permanent draw or a dead sensor |
+
+`DrawSignalMonitor` also called a pinned 1.0 "flat" after 5 s, which is exactly what a long pull
+looks like on this sensor.
+
+## 2. What changed
+
+### 2.1 A direct 0–1 detector (`InhaleMeter`, TerpyKit)
+
+New pure value type in `Packages/TerpyKit/Sources/TerpyKit/Heat/InhaleMeter.swift`:
+
+- pull starts at **0.90**, ends at **0.86** (hysteresis);
+- idle values never rise the bar; the bar only decays outside a pull;
+- the sensor's **0.55 s start lead** and **0.60 s release lag** are corrected for the hit time;
+- a pull counts as one puff only after **0.45 s** of corrected duration;
+- a frozen reading ends at `maxPullS` instead of becoming an eternal pull;
+- `live: false` (`dia <= 0`) ends a pull without treating the frozen value as a draw.
+
+`DrawSensorMode` selects it: `.direct01` for the Proxy, `.adaptive` for everything else.
+
+### 2.2 Fast draw sampling in `DeviceStore`
+
+- A dedicated task reads `led/dif` every **180 ms** (**~5.5 Hz**) while a cycle is running.
+- The full poll passes `includeDraw: false` while that task is active, so total BLE requests stay
+  close to before.
+- The task is foreground-only. Background cycles keep the existing poll/watch path.
+- Readings are only counted at **Ready / Active / Fading**; preheat is ignored so a heater
+  artifact cannot count as a pull.
+- `latestDrawRaw` is still updated for Faceoff, and `DrawSignalMonitor` still records raw samples
+  for Sensor check and the diagnostics export.
+
+### 2.3 `dia` gate and a clear message
+
+`DeviceSession.readDrawAlpha()` reads `/p/app/led/dia` as float32 once a second. If it is 0, the
+meter shows **"Draw sensor paused — React to inhale is off. Turn it on in Tune → Lights → Motion."**
+The app never writes `dia`; enabling it is the owner's action in the existing Lights editor.
+
+### 2.4 One UI vocabulary
+
+`DrawMeter` now shows the live hit time (`Hit 3.2 s`) while pulling, then the puff count. A short
+blip is not a puff. The hidden Live screen and Dab use the same component. `drawSensorPaused`
+replaces the meter only when the sensor is genuinely frozen.
+
+### 2.5 Recorder and history
+
+`CycleRecorder` owns both detectors. In direct mode it keeps a per-cycle puff count, restores it
+across a parked reconnect, and writes the current draw level into the 1 Hz graph points even on
+polls that carried no draw read of their own. `RecordedCycle.drawCount` uses the active counter.
+No existing adaptive path changed.
+
+## 3. What was deliberately not changed
+
+- **Faceoff / Rip Score** still use `DrawNormalizer` and raw samples. They were not reported broken
+  and their scoring thresholds are tuned to the adaptive shape. R11's next slice can move the
+  live-round bridge to `InhaleMeter` once a real cycle has been captured.
+- **Peak Pro** keeps `.adaptive`; its sensor behavior is not the Proxy's.
+- **No new device writes.** The only new traffic is read-only: `led/dif` and `led/dia`.
+- **No heat path change.** The fast sampler cannot start, stop or boost; `DeviceStore.startHeat()`
+  remains the only `UserHeatRequest` builder.
+
+## 4. Verification
+
+- TerpyKit: **701 XCTest, 1 skipped, 0 failures**, including 8 new `R11DrawTests`:
+  idle wobble, a real pin, a short blip, a frozen reading, release decay, recorder pull count,
+  fast-draw ingestion and the adaptive default.
+- `swiftc -parse` clean on 286 files.
+- `check-spacing.ps1`, `check-haptics.ps1` pass.
+- IPA: pending (one run budgeted for v2.4.1).
+- Hardware: **not verified**. The first real cycle is the test that matters.
+
+## 5. What to check on the phone
+
+1. Start a cycle and let it reach Ready.
+2. Take a short pull, a normal pull and a long pull.
+3. The bar should rise only while pulling; the label should show `Hit x.x s`; the count should
+   increase on release.
+4. After the pull, the bar should drop within a fraction of a second, not hang for five seconds.
+5. If the meter says **Draw sensor paused**, open Tune → Lights → Motion and turn on **React to
+   inhale**, then repeat.
+6. Settings → Advanced → Diagnostics → Sensor check should show **Proxy 0-1 (direct)**, the live
+   hit time and the puff count.
+
+## 6. Next
+
+- Capture one real cycle's raw `led/dif` / `dia` samples (Sensor check CSV) and tune the 0.90 /
+  0.86 thresholds and the 0.55 / 0.60 lag constants if the hit times feel short or long.
+- Move the Faceoff live bridge to `InhaleMeter` and re-tune Rip Score for the direct signal.
+- Add a "draw sensor paused" one-tap route to Lights → Motion (deep link), so the fix is two taps.
+- Remove the hidden Live route after one release.

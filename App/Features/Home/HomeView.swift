@@ -606,8 +606,9 @@ struct LiveTelemetryCard: View {
                           targetF: heat.liveTargetF ?? dev.targetF,
                           useCelsius: model.units == .celsius,
                           color: dev.activeProfile.color)
-                DrawMeter(level: heat.drawLevel, puffs: heat.liveDrawCount,
-                          noReading: dev.drawReadingMissing, flat: dev.drawHealthFlat)
+                DrawMeter(level: heat.drawLevel, puffs: heat.liveDrawCount, seconds: heat.drawSeconds,
+                          noReading: dev.drawReadingMissing, flat: dev.drawHealthFlat,
+                          paused: heat.drawSensorPaused)
             }
             .accessibilityIdentifier("home.liveTelemetry")
         }

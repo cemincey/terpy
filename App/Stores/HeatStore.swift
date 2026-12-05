@@ -45,6 +45,12 @@ final class HeatStore {
     private(set) var liveTargetF: Double?
     /// Normalized draw 0…1 right now.
     private(set) var drawLevel: Double = 0
+    /// Live hit time while a pull is in progress (0 when not pulling).
+    private(set) var drawSeconds: Double = 0
+    /// True while the draw sensor says a pull is happening.
+    private(set) var isDrawing = false
+    /// True when the Proxy says dynamic inhale is off, so `led/dif` is frozen.
+    private(set) var drawSensorPaused = false
     private(set) var liveDrawCount = 0
     private(set) var elapsedS: Double?
     /// R7: the link dropped mid-cycle. The cycle stays on screen (the device may still be heating).
@@ -166,6 +172,37 @@ final class HeatStore {
         recorder.linkStarted()
         optimistic = OptimisticHeat()
         pendingIntent = nil
+        drawSensorPaused = false
+        drawSeconds = 0
+        isDrawing = false
+    }
+
+    /// Pick the draw detector for this device. Direct 0-1 for the Proxy, adaptive otherwise.
+    func setDrawSensorMode(_ mode: DrawSensorMode) {
+        recorder.setDrawSensorMode(mode)
+        drawLevel = 0
+        drawSeconds = 0
+        isDrawing = false
+        liveDrawCount = 0
+    }
+
+    /// Feed a draw reading from the fast sampler. Returns the display level.
+    @discardableResult
+    func noteDraw(raw: Double, time: Double, live: Bool = true) -> Double {
+        let level = recorder.ingestDraw(raw: raw, time: time, live: live)
+        if drawLevel != level { drawLevel = level }
+        let secs = recorder.drawSeconds
+        if drawSeconds != secs { drawSeconds = secs }
+        let drawing = recorder.isDrawing
+        if isDrawing != drawing { isDrawing = drawing }
+        let count = recorder.liveDrawCount
+        if liveDrawCount != count { liveDrawCount = count }
+        return level
+    }
+
+    /// The Proxy reports dynamic inhale off: the sensor is frozen, not broken.
+    func setDrawSensorPaused(_ paused: Bool) {
+        if drawSensorPaused != paused { drawSensorPaused = paused }
     }
 
     /// The link went away. A cycle in progress is parked: a reconnect that finds the device still
@@ -196,6 +233,9 @@ final class HeatStore {
             elapsedS = nil
         }
         drawLevel = 0
+        drawSeconds = 0
+        isDrawing = false
+        drawSensorPaused = false
         startBlockReason = "Not connected."
         boostBlockReason = "Boost works only while heating."
     }
@@ -206,6 +246,10 @@ final class HeatStore {
         linkLostDuringCycle = false
         cycle = nil
         elapsedS = nil
+        drawLevel = 0
+        drawSeconds = 0
+        isDrawing = false
+        drawSensorPaused = false
         for r in recorder.abandonAll() { finish(r) }
     }
 
@@ -279,6 +323,8 @@ final class HeatStore {
 
         // 5. Live values.
         drawLevel = recorder.lastDrawLevel
+        drawSeconds = recorder.drawSeconds
+        isDrawing = recorder.isDrawing
         if recorder.isRecording {
             livePoints = recorder.livePoints
             liveDrawCount = recorder.liveDrawCount

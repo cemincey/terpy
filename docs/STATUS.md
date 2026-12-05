@@ -1,8 +1,30 @@
 # Terpy — Status
 
-_Updated 2026-12-04 (R10)._
+_Updated 2026-12-05 (R11 draw fix)._
 
-## R10 — "One surface" (v2.4.0, build 12) · not yet on the phone
+## R11 — Draw meter fix (v2.4.1, build 13) · CI pending
+
+The owner reported the draw meter did not measure draws. Full record: `docs/R11_DRAW.md`.
+
+### What should now work
+- The Proxy's `led/dif` is sampled about 5.5 times a second while a cycle runs, not once per slow
+  full poll. The full poll skips its draw read during that time, so traffic stays about level.
+- Proxy heat meter uses a direct 0–1 pull detector (start 0.90, end 0.86). Idle wobble never
+  rises the bar; a real pin does.
+- The meter shows the live hit time (`Hit 3.2 s`) during a pull and counts one puff when a pull
+  ends. A sub-0.45 s blip is not a puff.
+- If React to inhale is off (`/p/app/led/dia` is 0), the reading is frozen; the meter says so and
+  points at Tune → Lights → Motion.
+- Peak Pro, Demo, Faceoff and Rip Score keep the adaptive normalizer.
+
+### Verification record
+- **Tested (Windows, TerpyKit):** 701 XCTest, 1 skipped, 0 failures (8 new `R11DrawTests`).
+- **Syntax:** `swiftc -parse` clean on 286 app/extension/package files.
+- **Gates:** `check-spacing.ps1` and `check-haptics.ps1` pass.
+- **Compiled:** pending (one IPA run budgeted).
+- **Hardware:** not verified; the first real cycle still needs the owner's eyes.
+
+## R10 — "One surface" (v2.4.0, build 12) · shipped
 
 R9 gave the app a visual system. R10 finishes the shape it exposed. Full record:
 `docs/R10_ONE_SURFACE.md`.

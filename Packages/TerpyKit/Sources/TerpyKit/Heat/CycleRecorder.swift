@@ -176,13 +176,22 @@ public struct CycleRecorder: Sendable {
     /// The record of a cycle whose link dropped, waiting for a reconnect (N1 B6).
     private var parked: InProgress?
     private var parkedPuffs = PuffCounter()
+    private var parkedInhale = InhaleMeter()
+    private var parkedDirectPuffs = 0
     /// True when the last `ingest` resumed a parked record instead of starting a new one.
     public private(set) var resumedLastTick = false
     private var terpyStartAt: Double?
     private var sawNonHeating = false
     private var normalizer = DrawNormalizer(config: .live)
     private var puffs = PuffCounter(countAt: PullThresholds.markLevel, rearmAt: PullThresholds.rearmLevel)
+    private var inhale = InhaleMeter()
+    private var directPuffs = 0
+    private var lastDrawSampleAt: Double?
+    /// Which detector the heat path uses. Set by the app once device info is known.
+    public var drawSensorMode: DrawSensorMode = .adaptive
     public private(set) var lastDrawLevel: Double = 0
+    public private(set) var drawSeconds: Double = 0
+    public private(set) var isDrawing = false
 
     public init(config: Config = Config()) { self.config = config }
 
@@ -190,9 +199,44 @@ public struct CycleRecorder: Sendable {
     /// Live series of the running cycle (for the Heat screen graph).
     public var livePoints: [CyclePoint] { current?.points ?? [] }
     public var liveBoostCount: Int { current?.boosts.count ?? 0 }
-    public var liveDrawCount: Int { puffs.count }
+    public var liveDrawCount: Int { drawSensorMode == .direct01 ? directPuffs : puffs.count }
     public var liveSource: RecordedCycle.Source? { current?.source }
     public func elapsed(at t: Double) -> Double? { current.map { Swift.max(0, t - $0.startT) } }
+
+    /// Switch detectors. Resets the live draw display, not the recorded cycle.
+    public mutating func setDrawSensorMode(_ mode: DrawSensorMode) {
+        guard mode != drawSensorMode else { return }
+        drawSensorMode = mode
+        drawSeconds = 0
+        isDrawing = false
+        lastDrawLevel = 0
+        inhale.reset()
+        directPuffs = 0
+    }
+
+    /// Feed one draw reading, independent of a full telemetry tick. The fast draw sampler uses
+    /// this so the meter gets 5-6 samples a second instead of one per poll.
+    @discardableResult
+    public mutating func ingestDraw(raw: Double, time: Double, live: Bool = true) -> Double {
+        let level: Double
+        switch drawSensorMode {
+        case .adaptive:
+            let out = normalizer.update(raw: raw, time: time)
+            level = out.level
+            isDrawing = out.inPull
+            drawSeconds = 0
+            if current != nil { puffs.update(level: out.level) }
+        case .direct01:
+            let out = inhale.update(raw: raw, time: time, live: live)
+            level = out.level
+            isDrawing = out.inPull
+            drawSeconds = out.seconds
+            if current != nil, out.counted { directPuffs += 1 }
+        }
+        lastDrawLevel = level
+        if live { lastDrawSampleAt = time }
+        return level
+    }
 
     /// The app sent Start (a direct user action) at `t`.
     public mutating func noteTerpyStart(at t: Double) { terpyStartAt = t }
@@ -212,6 +256,11 @@ public struct CycleRecorder: Sendable {
     public mutating func linkStarted() {
         sawNonHeating = false
         terpyStartAt = nil
+        inhale.reset()
+        directPuffs = 0
+        lastDrawSampleAt = nil
+        drawSeconds = 0
+        isDrawing = false
     }
 
     /// A parked record is waiting for a reconnect.
@@ -238,6 +287,8 @@ public struct CycleRecorder: Sendable {
             case .cycleStarted(let at) where resumeStart == at && parked != nil:
                 current = parked
                 puffs = parkedPuffs
+                inhale = parkedInhale
+                directPuffs = parkedDirectPuffs
                 parked = nil
                 terpyStartAt = nil
                 resumedLastTick = true
@@ -249,6 +300,12 @@ public struct CycleRecorder: Sendable {
                 else { source = .unknown }
                 terpyStartAt = nil
                 puffs = PuffCounter(countAt: PullThresholds.markLevel, rearmAt: PullThresholds.rearmLevel)
+                inhale.reset()
+                directPuffs = 0
+                lastDrawSampleAt = nil
+                lastDrawLevel = 0
+                drawSeconds = 0
+                isDrawing = false
                 current = InProgress(startT: at, startedAt: context.now.addingTimeInterval(at - s.time),
                                      source: source, profile: context.profile, batteryStart: context.batteryPct, isDemo: context.isDemo,
                                      lastT: s.time, lastBattery: context.batteryPct)
@@ -266,10 +323,14 @@ public struct CycleRecorder: Sendable {
 
         var level: Double?
         if let raw = s.draw {
-            let out = normalizer.update(raw: raw, time: s.time)
-            level = out.level
-            lastDrawLevel = out.level
-            if current != nil { puffs.update(level: out.level) }
+            level = ingestDraw(raw: raw, time: s.time)
+        }
+        // Direct mode samples faster than the poll; keep the graph's draw band current even on
+        // ticks that carried no draw read of their own.
+        var pointDraw = level
+        if pointDraw == nil, drawSensorMode == .direct01,
+           let at = lastDrawSampleAt, s.time - at <= 1.0 {
+            pointDraw = lastDrawLevel
         }
 
         if var c = current {
@@ -284,7 +345,7 @@ public struct CycleRecorder: Sendable {
                     // Thin by half (keep every other point) so long cycles still fit.
                     c.points = c.points.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
                 }
-                c.points.append(CyclePoint(t: rel, tempC: s.tempC, draw: level))
+                c.points.append(CyclePoint(t: rel, tempC: s.tempC, draw: pointDraw))
                 c.lastPointT = rel
             }
             current = c
@@ -305,6 +366,8 @@ public struct CycleRecorder: Sendable {
         if parked != nil { _ = closeParked() }
         parked = c
         parkedPuffs = puffs
+        parkedInhale = inhale
+        parkedDirectPuffs = directPuffs
         current = nil
     }
 
@@ -313,12 +376,18 @@ public struct CycleRecorder: Sendable {
         guard let p = parked else { return nil }
         let live = current
         let livePuffs = puffs
+        let liveInhale = inhale
+        let liveDirectPuffs = directPuffs
         current = p
         puffs = parkedPuffs
+        inhale = parkedInhale
+        directPuffs = parkedDirectPuffs
         parked = nil
         let r = finish(endT: p.lastT, reason: .linkLost)
         current = live
         puffs = livePuffs
+        inhale = liveInhale
+        directPuffs = liveDirectPuffs
         return r
     }
 
@@ -344,7 +413,7 @@ public struct CycleRecorder: Sendable {
             targetTempF: c.maxTargetC.map(Temperature.cToF) ?? c.profile.tempF,
             peakTempF: peak.isFinite ? Temperature.cToF(peak) : 0,
             averageTempF: c.readyN > 0 ? Temperature.cToF(c.readySum / Double(c.readyN)) : nil,
-            boostOffsetsS: c.boosts, drawCount: puffs.count,
+            boostOffsetsS: c.boosts, drawCount: liveDrawCount,
             batteryStartPct: c.batteryStart, batteryEndPct: c.lastBattery, isDemo: c.isDemo,
             telemetry: TelemetryBlob.encodeData(c.points),
             stopSource: (c.stopSent || c.emergency != nil) ? c.stopSource : nil)

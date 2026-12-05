@@ -1,5 +1,31 @@
 # Terpy — update notes
 
+## v2.4.1 (build 13) — the draw meter actually measures draws
+
+The Proxy's inhale sensor is not a proportional airflow value. A labeled capture shows it jumps
+to 1.0 within about half a second of a pull, stays pegged while you pull, holds briefly, then
+fades over about five seconds. The old heat-path normalizer treated that as an arbitrary raw
+signal sampled once or twice a second, so idle wobble could look like a pull, a real pull could
+be absorbed into the baseline, and the bar did not track a hit.
+
+**What changed**
+- The heat path now samples `led/dif` about 5.5 times a second while a cycle runs, instead of
+  riding the slower full poll. The poll skips its own draw read during that time, so the total
+  Bluetooth request rate is about the same.
+- On a Proxy the meter uses a direct 0–1 detector: a pull starts at 0.90 and ends at 0.86, with
+  the sensor's ~0.55 s start lag and ~0.6 s release lag corrected. Idle wobble never rises the
+  bar.
+- The meter now shows the live hit time (`Hit 3.2 s`) while you pull, then the puff count. A
+  short blip is not a puff.
+- If the Proxy reports React to inhale off (`/p/app/led/dia` is 0), the reading is frozen. The
+  meter says so and points at Tune → Lights → Motion instead of showing a dead bar.
+- Older Peaks, Demo, Faceoff and Rip Score keep the adaptive normalizer.
+- Sensor check now shows which detector is in use, the live hit time and the puff count, so a
+  missed pull leaves evidence.
+
+**Not verified on hardware yet.** The detector is pinned by unit tests and the build is checked
+in CI; the first real cycle still needs the owner's eyes.
+
 ## v2.4.0 (build 12) — One surface
 
 R9 changed how the app looks; this release changes how it flows, so there is one place to dab,
