@@ -2,7 +2,7 @@
 
 _Updated 2026-12-05 (R11 draw fix)._
 
-## R11 — Draw meter fix (v2.4.1, build 13) · CI pending
+## R11 — Draw meter fix (v2.4.1, build 13) · built, waiting for a real cycle
 
 The owner reported the draw meter did not measure draws. Full record: `docs/R11_DRAW.md`.
 
@@ -21,7 +21,8 @@ The owner reported the draw meter did not measure draws. Full record: `docs/R11_
 - **Tested (Windows, TerpyKit):** 701 XCTest, 1 skipped, 0 failures (8 new `R11DrawTests`).
 - **Syntax:** `swiftc -parse` clean on 286 app/extension/package files.
 - **Gates:** `check-spacing.ps1` and `check-haptics.ps1` pass.
-- **Compiled:** pending (one IPA run budgeted).
+- **Compiled:** IPA run `47484012787` green (2.4.1, build 13). Archive, widget embed and ad-hoc signing all passed; no compile errors.
+- **Deliverable:** `build-output/r11/Terpy-2.4.1-unsigned.ipa` (8.0 MB). Verified: Info.plist reports 2.4.1 / 13, the embedded `TerpyWidgets.appex` matches, and the app binary contains `InhaleMeter` / `readDrawAlpha`.
 - **Hardware:** not verified; the first real cycle still needs the owner's eyes.
 
 ## R10 — "One surface" (v2.4.0, build 12) · shipped

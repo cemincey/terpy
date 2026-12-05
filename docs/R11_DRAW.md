@@ -93,7 +93,8 @@ No existing adaptive path changed.
   fast-draw ingestion and the adaptive default.
 - `swiftc -parse` clean on 286 files.
 - `check-spacing.ps1`, `check-haptics.ps1` pass.
-- IPA: pending (one run budgeted for v2.4.1).
+- IPA: run `47484012787` green (2.4.1, build 13). `build-output/r11/Terpy-2.4.1-unsigned.ipa`
+  (8.0 MB); Info.plist 2.4.1 / 13, widget embedded at the same version, new symbols in the binary.
 - Hardware: **not verified**. The first real cycle is the test that matters.
 
 ## 5. What to check on the phone
