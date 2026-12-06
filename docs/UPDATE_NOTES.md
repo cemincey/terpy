@@ -1,3 +1,9 @@
+## v3.0 V0 (docs) - baseline and contract
+- Terpy 3.0 V0 planning baseline/contract only (no app/UI code, no CI).
+- Recorded baseline: v2.4.4 (build 16), 712 XCTest/1 skipped/0 failures, 286 Swift files parse clean, spacing+haptics gates green, 9 themes unchanged.
+- Added docs/V3_DESIGN.md (V3 token/geometry/motion/accessibility/routing contract). docs/V3_PLAN.md and TERPY_V3_PROMPT.md were already committed.
+- No screenshot run in V0; baseline screen capture is folded into V1 screenshot run (build-output/v3-v1/screenshots/).
+
 # Terpy — update notes
 
 ## v2.4.4 (build 16) — soft pulls count, heat-up is never a rip

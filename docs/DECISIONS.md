@@ -298,8 +298,15 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 ## 2026-12-05 - R11d soft pulls and a heat-up gate
 - **A fixed 0.90 start was the "only hard pulls" bug.** One Proxy capture pegged at 1.0, so the detector assumed every pull would. On the owner's device a normal pull sits well below that. `InhaleMeter` now learns the cycle's quiet floor (falls fast, rises slowly) and starts at the higher of 0.50 and floor + 0.10. A soft 0.55 pull on a low-rest device and a 0.75 pull on a device resting at 0.6 both count.
 - **The 30 s hit was the stuck guard, not a real pull.** A value held high after Ready had no floor to rise above; it started a pull and `maxPullS` closed it at 30 s. The first live sample now becomes the floor rather than a start. A sustained high reading cannot pull against itself.
-- **Heat-up is no longer live.** `drawLiveNow` requires the chamber to be within 15 °C of target, or a cycle joined at temperature. A Proxy can report `active` while it is still climbing, so the phase name alone was not proof.
+- **Heat-up is no longer live.** `drawLiveNow` requires the chamber to be within 15 ï¿½C of target, or a cycle joined at temperature. A Proxy can report `active` while it is still climbing, so the phase name alone was not proof.
 - **Shorter sips count.** Minimum pull 0.35 s; merge gap, lag correction and the 30 s guard are unchanged.
 - **Read-only.** No new heat path, no auto-start, no queued heat. `DeviceStore.startHeat()` remains the only `UserHeatRequest` builder.
 - **Diagnosis path if it still misses.** Sensor check already records a raw cycle capture; the owner can send the min/max and CSV with the export, which will show the actual resting and pull levels on this device.
 - **Verification:** 712 XCTest, 1 skipped, 0 failures (new soft-pull, high-rest, sustained-high and high-at-Ready tests); `swiftc -parse` clean on 286 files; spacing and haptics gates pass. IPA pending.
+
+## 2026-12-05 - V3 V0 baseline and design contract (docs only)
+- **Slice:** V3 V0 only. No V1 code started in this session. No CI triggered.
+- **Baseline recorded:** v2.4.4 (build 16), 712 XCTest/1 skipped/0 failures, 286 Swift files parse clean, spacing+haptics gates green, 9 themes unchanged, visible tabs Dab/Tune/Play (home,ramp,faceoff) with hidden heat/lights routes.
+- **Comparison baseline capture:** do not spend a separate V0 screenshot run. Fold current real-screen baseline into V1 screenshot run; artifact name uild-output/v3-v1/screenshots/ (existing screen names as baseline) plus the V1 primitives preview in the same run.
+- **Contract:** docs/V3_DESIGN.md defines the V3 token/geometry/motion/accessibility/routing rules. New V3 spacing/type/motion values must be added there (and to theme/Space tokens when applicable); feature-view exceptions require // space-ok: / // ui-ok:.
+- **Guardrails reaffirmed:** no new heat/BLE/protocol path, no auto-start, no theme removal, no 	heme.id branches in feature views, system fonts only, procedural dither only.

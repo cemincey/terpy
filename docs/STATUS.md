@@ -1,6 +1,16 @@
 # Terpy — Status
 
-_Updated 2026-12-05 (R11d: soft pulls + heat-up gate)._
+_Updated 2026-12-05 (V3 V0 baseline/contract)._
+
+## V3 V0 — Baseline and contract (docs only) · 2026-12-05
+
+- **Slice:** V0 (baseline/contract only). No V1 code started. No CI triggered.
+- **Baseline (from repo state / last recorded green build):** Terpy v2.4.4 (build 16), iOS 26.0 min, widget embedded, unsigned IPA via CI. `712` XCTest, `1` skipped, `0` failures (Windows `swift test`; known OneDrive-symlink exit code 1 is not a test failure). `286` Swift files parse clean; `check-spacing.ps1` and `check-haptics.ps1` green.
+- **Themes (9, unchanged):** glassware, softClay, tagged, sage, grandaddyPurp, alchemy, signal, foundry, vellum.
+- **Visible tabs today:** Dab · Tune · Play (`AppTab.visibleCases = [.home, .ramp, .faceoff]`). Hidden routes: `heat`, `lights`. V3 target visible tabs: Dab · Studio · Play · Vault (`[.home, .studio, .faceoff, .vault]`), with `heat/ramp/lights` kept as hidden routes.
+- **Real-screen baseline (comparison):** current screenshot-harness screens `welcome, themes, bluetooth, scan, claim, firstDab, home, heat, ramp, lights, faceoff, settings` plus the existing `contrast`/palette captures. **No V0 screenshot run.** The baseline capture is folded into V1's screenshot run; artifact name: `build-output/v3-v1/screenshots/` (baseline = existing screen names above) plus `primitives` preview in the same run. Do not spend a separate V0 run.
+- **Contract:** `docs/V3_DESIGN.md` added (spacing/type/geometry/color/motion/haptics/accessibility/routing tokens and rules). `docs/V3_PLAN.md` and `TERPY_V3_PROMPT.md` were already committed.
+- **Verification:** docs only. Tests/gates not re-run this session; baseline values recorded from STATUS/repo state.
 
 ## R11d — Soft pulls count, heat-up is never a rip (v2.4.4, build 16) · built, waiting for a real Proxy cycle
 
