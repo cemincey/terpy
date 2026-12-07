@@ -328,6 +328,7 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Live is the instrument:** smaller dial + largest timer, full-bleed graph, unchanged `DrawMeter`, contextual briefing/session lines, and a pinned Stop/Boost dock. The dock sets `inlineHeatActionsVisible` so the shell `CycleStrip` does not duplicate Stop; it clears on disappear so other tabs keep the strip.
 - **Journal stub:** `JournalStubView` (`screen.journal`) is the V2 destination for last-session/recent cycles. V6 replaces it with the real Vault Journal.
 - **Context:** pending write, device-button start, link lost and timing disagreement are one `DabContextStrip` above the action. Failed stops stay in the shell `ActionErrorBanner`.
+- **Screenshots:** `freezeForScreenshots(prep:)` plus the `-dab prep|live` launch argument let the harness capture both Dab states without changing any screen marker; default remains Live so existing `heat` captures keep their frozen cycle.
 - **Link/timing notes:** stable explanation moved to Settings -> Device ("Link & timing"), while Dab keeps only contextual warnings.
 - **No heat/BLE/protocol changes:** Stop, Boost, cooldown, emergency and clamp confirmation stay on the existing `DeviceStore`/`HeatStore` paths. No auto-start.
 - **Version:** 2.5.1 (build 18), app + widget.
