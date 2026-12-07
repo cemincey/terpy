@@ -131,6 +131,14 @@ struct ProfileEditorView: View {
                 }
             }
 
+            // Show the device-fit before the save, not only after it. Same validation path as
+            // ProfileStore.save, but nothing is written.
+            let preview = clampPreview(store)
+            if dirty && !preview.isEmpty {
+                TNote("This save will be adjusted to fit your device: " + preview.joined(separator: "; ") + ".",
+                      tone: .warning)
+            }
+
             // Results sit directly above the Save button that produced them.
             if let errorText {
                 TNote(errorText, tone: .error) { self.errorText = nil }
@@ -184,6 +192,20 @@ struct ProfileEditorView: View {
 
     /// The "values were adjusted" result stays up until the owner edits again or taps Done.
     private var showsClampResult: Bool { savedWithClamps && !dirty && !clampNotes.isEmpty }
+
+    /// The clamps the save will apply, computed with the same rules as `ProfileStore.save`.
+    private func clampPreview(_ store: ProfileStore) -> [String] {
+        var p = draft
+        p.tags = ProfileLibraryOps.cleanTags(tagsText.split(separator: ",").map(String.init))
+            + draft.tags.filter { $0.hasPrefix("preset:") }
+        p.ramp = store.profile(id: p.id)?.ramp ?? draft.ramp
+        if let r = p.ramp {
+            let rv = r.snapped().validated(limits: store.limits)
+            p.ramp = rv.isValid && rv.curve.keyframes.count >= 2 ? rv.curve : nil
+        }
+        let v = ProfileValidator.validate(p, limits: store.limits)
+        return v.adjustments.map { "\($0.field.rawValue.capitalized) \($0.requested) → \($0.applied)" }
+    }
 
     private func save(_ store: ProfileStore) -> Bool {
         var p = draft

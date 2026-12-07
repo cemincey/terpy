@@ -354,7 +354,7 @@ struct DabQuickProfiles: View {
             }
             TButton("Open profile library", systemImage: "books.vertical", fullWidth: true) {
                 onClose()
-                model.selectedTab = .ramp
+                model.selectedTab = .studio
             }
         }
     }

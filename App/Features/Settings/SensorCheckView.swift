@@ -61,7 +61,7 @@ struct SensorCheckView: View {
                     if snap.mode == .direct01 {
                         row("React to inhale", snap.alpha.map { $0 > 0 ? "on" : "off" } ?? "unknown")
                         if snap.paused {
-                            TNote("React to inhale is off, so the reading is frozen. Turn it on in Tune \u{2192} Lights \u{2192} Motion.",
+                            TNote("React to inhale is off, so the reading is frozen. Turn it on in Studio \u{2192} Light \u{2192} Motion.",
                                   tone: .info)
                         }
                     }

@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The R10 shell: three visible tabs (Dab · Tune · Play; Settings is a gear in each tab's header),
+/// The shell: three visible tabs (Dab · Studio · Play; Settings is a gear in each tab's header),
 /// one NavigationStack per tab and a themed tab bar. Live and Lights stay routes (deep links and
 /// the screenshot harness) but no longer take a tab of their own; Dab carries the live instrument.
 struct ShellView: View {
@@ -24,12 +24,12 @@ struct ShellView: View {
             switch model.selectedTab {
             case .home: NavigationStack { HomeView().settingsDestination() }.id(token(.home))
             case .heat: NavigationStack { HeatView().settingsDestination() }.id(token(.heat))
-            case .ramp:
+            case .ramp, .studio:
                 NavigationStack {
-                    // A terpy://ramp import preview needs the Ramp screen itself; otherwise Tune is the hub.
+                    // A terpy://ramp import preview needs the Ramp screen itself; otherwise Studio is the hub.
                     if model.pendingRampImport != nil { RampView().settingsDestination() }
-                    else { TuneView().settingsDestination() }
-                }.id(token(.ramp))
+                    else { StudioView().settingsDestination() }
+                }.id(token(model.selectedTab))
             case .lights: NavigationStack { LightsView().settingsDestination() }.id(token(.lights))
             case .faceoff: NavigationStack { FaceoffView().settingsDestination() }.id(token(.faceoff))
             }

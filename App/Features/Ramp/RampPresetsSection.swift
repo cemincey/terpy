@@ -24,7 +24,7 @@ struct RampPresetsSection: View {
 
         TSectionLabel(text: "Presets")
         TCard {
-            Text("Arms on the active slot: slot \(slot + 1), \(dev.activeProfile.name), \(ProfileFormat.temp(Double(dev.activeProfile.tempF), celsius: celsius)). Switch slots on the Heat tab. A ramp moves the target during the next cycle you start; Terpy never starts heat.")
+            Text("Arms on the active slot: slot \(slot + 1), \(dev.activeProfile.name), \(ProfileFormat.temp(Double(dev.activeProfile.tempF), celsius: celsius)). Switch slots in Dab. A ramp moves the target during the next cycle you start; Terpy never starts heat.")
                 .font(theme.type.callout)
                 .foregroundStyle(p.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

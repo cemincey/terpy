@@ -22,12 +22,8 @@ struct ProfilesView: View {
         let celsius = model.units == .celsius
         let list = store.filtered
         TScreen(id: "profiles", title: "Profiles", subtitle: "\(store.profiles.count) in your library", showsNavBar: true, mode: .laboratory) {
-            AdaptiveRow {
-                NavigationLink { PresetsView() } label: { hubTile("Presets", "sparkles.rectangle.stack") }
-                NavigationLink { DeviceSlotsView() } label: { hubTile("Device slots", "square.grid.2x2") }
-                NavigationLink { SlotSetsView() } label: { hubTile("Slot sets", "square.stack.3d.up") }
-            }
-            .buttonStyle(TTapStyle())
+            ProfileSlotRack()
+            PresetShelf()
 
             HStack(spacing: Space.s) {
                 Image(systemName: "magnifyingglass").foregroundStyle(p.textSecondary)
@@ -92,7 +88,7 @@ struct ProfilesView: View {
 
             ForEach(list) { profile in
                 NavigationLink { ProfileEditorView(profile: profile, isNew: false) } label: {
-                    ProfileRowView(profile: profile, celsius: celsius)
+                    ProfileRowView(profile: profile, celsius: celsius, slot: boundSlot(profile.id, store: store))
                 }
                 .buttonStyle(TTapStyle())
                 .draggable(profile.id)
@@ -166,15 +162,173 @@ struct ProfilesView: View {
         .tSheet(isPresented: $reordering, title: "Reorder") { ProfileReorderList() }
     }
 
-    private func hubTile(_ title: String, _ icon: String) -> some View {
-        VStack(spacing: theme.space.captionGap) {
-            Image(systemName: icon).font(theme.type.headline.weight(theme.symbolWeight)).foregroundStyle(theme.palette.accentText)
-            Text(title).font(theme.type.caption.weight(.semibold)).foregroundStyle(theme.palette.textPrimary)
-                .multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8)
+    private func boundSlot(_ id: String, store: ProfileStore) -> Int? {
+        (0..<store.limits.slotCount).first { store.boundProfile(slot: $0)?.id == id }
+    }
+}
+
+/// The device's four slots as a rack: colour, name, values, and the active slot marked.
+private struct ProfileSlotRack: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    @State private var pickFor: Int?
+    @State private var dropTarget: Int?
+
+    var body: some View {
+        let store = ProfilesHub.store(for: model)
+        let flow = ProfilesHub.flow(for: model)
+        let dev = model.device
+        let celsius = model.units == .celsius
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                SectionLabel(text: "Device slots")
+                Spacer(minLength: 0)
+                NavigationLink { DeviceSlotsView() } label: {
+                    Text("Manage").font(theme.type.caption.weight(.semibold))
+                        .foregroundStyle(theme.palette.accentText)
+                        .frame(minHeight: 44)
+                }
+                NavigationLink { SlotSetsView() } label: {
+                    Text("Sets").font(theme.type.caption.weight(.semibold))
+                        .foregroundStyle(theme.palette.accentText)
+                        .frame(minHeight: 44)
+                }
+            }
+            HStack(spacing: Space.s) {
+                ForEach(dev.profiles) { chip in
+                    Button { if !store.profiles.isEmpty { pickFor = chip.id } } label: {
+                        slotCard(chip, active: chip.id == dev.activeProfileID, celsius: celsius)
+                    }
+                    .buttonStyle(TTapStyle())
+                    .accessibilityHint(store.profiles.isEmpty ? "Add a profile first" : "Opens a profile picker to write this slot")
+                    .overlay {
+                        if dropTarget == chip.id {
+                            RoundedRectangle(cornerRadius: theme.shape.cardRadius, style: .continuous)
+                                .stroke(theme.palette.accent, lineWidth: 3)
+                        }
+                    }
+                    .dropDestination(for: String.self) { ids, _ in
+                        guard let id = ids.first, let prof = store.profile(id: id) else { return false }
+                        Task { await flow.begin(profile: prof, slot: chip.id) }
+                        return true
+                    } isTargeted: { on in
+                        dropTarget = on ? chip.id : (dropTarget == chip.id ? nil : dropTarget)
+                    }
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
-        .frame(maxWidth: .infinity, minHeight: 72)
-        .padding(.vertical, Space.s)
+        .confirmationDialog("Write which profile to slot \((pickFor ?? 0) + 1)?",
+                            isPresented: Binding(get: { pickFor != nil }, set: { if !$0 { pickFor = nil } }),
+                            titleVisibility: .visible) {
+            ForEach(store.profiles.prefix(12)) { prof in
+                Button(prof.name) {
+                    if let slot = pickFor { Task { await flow.begin(profile: prof, slot: slot) } }
+                    pickFor = nil
+                }
+            }
+        } message: {
+            Text("You'll see every change before anything is written. Dragging a library cartridge onto a slot does the same.")
+        }
+    }
+
+    private func slotCard(_ chip: ProfileChip, active: Bool, celsius: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.xs) {
+                Text("\(chip.id + 1)")
+                    .font(theme.type.caption.weight(.semibold))
+                    .foregroundStyle(theme.palette.textSecondary)
+                Spacer(minLength: 0)
+                if active {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.accentText)
+                        .accessibilityHidden(true)
+                }
+            }
+            Capsule().fill(chip.color).frame(height: 3)
+            Text(chip.name)
+                .font(theme.type.caption.weight(.semibold))
+                .foregroundStyle(theme.palette.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+            Text(ProfileFormat.temp(Double(chip.tempF), celsius: celsius))
+                .font(theme.type.caption)
+                .foregroundStyle(theme.palette.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .padding(Space.s)
+        .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+        .themedSurface(.control, state: active ? .selected : .raised)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Slot \(chip.id + 1)\(active ? ", active" : ""), \(chip.name), \(ProfileFormat.temp(Double(chip.tempF), celsius: celsius)), \(chip.seconds) seconds")
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
+/// Built-in presets as a shelf, not a segmented control. Tapping opens the full preset page where
+/// adding and slot writes stay explicit.
+private struct PresetShelf: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let store = ProfilesHub.store(for: model)
+        let celsius = model.units == .celsius
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                SectionLabel(text: "Presets")
+                Spacer(minLength: 0)
+                NavigationLink { PresetsView() } label: {
+                    Text("All").font(theme.type.caption.weight(.semibold))
+                        .foregroundStyle(theme.palette.accentText)
+                        .frame(minHeight: 44)
+                }
+            }
+            ScrollView(.horizontal) {
+                HStack(spacing: Space.s) {
+                    ForEach(store.builtInPresets) { preset in
+                        NavigationLink { PresetsView() } label: {
+                            PresetShelfCard(preset: preset, store: store, celsius: celsius)
+                        }
+                        .buttonStyle(TTapStyle())
+                    }
+                }
+                .padding(.vertical, Space.xs)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+}
+
+private struct PresetShelfCard: View {
+    @Environment(\.theme) private var theme
+    var preset: Preset
+    var store: ProfileStore
+    var celsius: Bool
+
+    var body: some View {
+        let v = store.presetProfile(preset)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(preset.name)
+                .font(theme.type.headline)
+                .foregroundStyle(theme.palette.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Text(ProfileFormat.summary(v.profile, celsius: celsius))
+                .font(theme.type.caption)
+                .foregroundStyle(theme.palette.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if v.wasClamped {
+                TBadge("Clamped", systemImage: "arrow.down.right.and.arrow.up.left", tone: .warning)
+            }
+        }
+        .padding(Space.m)
+        .frame(width: 156, alignment: .leading)
         .themedSurface(.control)
+        .accessibilityElement(children: .combine)
     }
 }
 

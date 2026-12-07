@@ -336,7 +336,7 @@ struct DrawMeter: View {
     var body: some View {
         if paused {
             NoDrawReading(label: "Draw", title: "Draw sensor paused",
-                          detail: "React to inhale is off. Turn it on in Tune \u{2192} Lights \u{2192} Motion.")
+                          detail: "React to inhale is off. Turn it on in Studio \u{2192} Light \u{2192} Motion.")
         } else if noReading { NoDrawReading(label: "Draw") }
         else if flat {
             NoDrawReading(label: "Draw", title: "Draw sensor looks flat",

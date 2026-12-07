@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable, Sendable {
-    case home, heat, ramp, lights, faceoff
+    case home, heat, ramp, lights, faceoff, studio
 
     var id: String { rawValue }
 
@@ -9,21 +9,24 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .home: "Dab"
         case .heat: "Live"
-        case .ramp: "Tune"
+        case .ramp, .studio: "Studio"
         case .lights: "Lights"
         case .faceoff: "Play"
         }
     }
 
-    /// R10 shell: three tabs. Live and Lights live inside Dab and Tune now; their cases stay so
-    /// old links and the screenshot harness still resolve, they just are not drawn in the bar.
-    static var visibleCases: [AppTab] { [.home, .ramp, .faceoff] }
+    /// V3 shell: three tabs. Studio replaces the old Tune hub. Live, Lights and the legacy `ramp`
+    /// route stay decodable so old links and the screenshot harness still resolve.
+    static var visibleCases: [AppTab] { [.home, .studio, .faceoff] }
+
+    /// The visible tab that owns this route. `ramp` is the pre-V3 raw value for Studio.
+    var tabBarEquivalent: AppTab { self == .ramp ? .studio : self }
 
     var symbol: String {
         switch self {
         case .home: "house.fill"
         case .heat: "flame.fill"
-        case .ramp: "chart.line.uptrend.xyaxis"
+        case .ramp, .studio: "slider.horizontal.3"
         case .lights: "lightbulb.max.fill"
         case .faceoff: "trophy.fill"
         }
@@ -61,7 +64,8 @@ struct TTabBar: View {
 
     private func item(_ tab: AppTab) -> some View {
         let p = theme.palette
-        let selected = tab == selection
+        // A legacy `ramp` selection (deep link or -screen ramp) lights the Studio tab.
+        let selected = tab == selection.tabBarEquivalent
         return Button {
             // The press style already ticks on touch-down. Re-tapping the active tab pops it to root.
             guard tab != selection else { onReselect?(tab); return }

@@ -53,6 +53,18 @@ final class TerpyScreenshots: XCTestCase {
               extra: ["-dab", "live"], suffix: "-live")
     }
 
+    /// V3: the Studio rack in the slice's required themes, plus one legacy theme and largest text.
+    @MainActor func testJ_Studio() {
+        for theme in ["signal", "foundry", "alchemy"] {
+            shoot(theme: theme, appearance: "dark", screen: "studio")
+        }
+        shoot(theme: "vellum", appearance: "light", screen: "studio")
+        shoot(theme: "glassware", appearance: "dark", screen: "studio")
+        shoot(theme: "signal", appearance: "dark", screen: "studio",
+              extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
+              suffix: "-axxxl")
+    }
+
     /// R9: the three new themes on the surfaces that carry their signature. Vellum is the only one
     /// with a light variant, so it is captured both ways.
     @MainActor func testF_NewThemes() {

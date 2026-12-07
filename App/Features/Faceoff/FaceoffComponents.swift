@@ -140,7 +140,7 @@ struct RipMeter: View {
     var body: some View {
         if paused {
             NoDrawReading(label: label, title: "Draw sensor paused",
-                          detail: "React to inhale is off. Turn it on in Tune -> Lights -> Motion.")
+                          detail: "React to inhale is off. Turn it on in Studio -> Light -> Motion.")
         } else if noReading {
             NoDrawReading(label: label)
         } else {

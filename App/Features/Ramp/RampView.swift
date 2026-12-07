@@ -117,7 +117,15 @@ struct RampStatusSection: View {
                     .font(theme.type.headline)
                     .foregroundStyle(theme.palette.textPrimary)
                 Spacer(minLength: Space.s)
-                if ramps.active != nil { TBadge("Running", systemImage: "waveform.path.ecg", tone: .accent) }
+                if ramps.active != nil {
+                    TBadge("Running", systemImage: "waveform.path.ecg", tone: .accent)
+                } else if ramps.nextRamp != nil {
+                    TBadge("Armed", systemImage: "target", tone: .accent)
+                } else if ramps.rampProfile(slot: dev.activeProfileID) != nil {
+                    TBadge("Off", systemImage: "pause.circle", tone: .neutral)
+                } else {
+                    TBadge("None", systemImage: "minus.circle", tone: .neutral)
+                }
             }
             TToggle("Run ramps on cycles", isOn: $bindable.enabled)
             statusBody(ramps)
@@ -198,15 +206,31 @@ struct RampCurveSection: View {
         let pid: String? = ramps.active?.profileID ?? held?.id
         if let curve, let pid {
             let live = ramps.active != nil && (dev.phase == .active || dev.phase == .ready)
+            let celsius = model.units == .celsius
+            let presetName = ramps.armedPreset(slot: slot).flatMap { BuiltInRampPresets.preset(id: $0.presetID)?.name }
+            let shape = presetName ?? held?.name ?? "Custom ramp"
+            let running = ramps.active != nil
+            let armed = running || ramps.nextRamp != nil
             TSectionLabel(text: "Curve")
             Button { onEdit(pid) } label: {
-                TCard {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                        Text(shape)
+                            .font(theme.type.headline)
+                            .foregroundStyle(theme.palette.textPrimary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        TBadge(running ? "Running" : (armed ? "Armed" : "Ramps off"),
+                               systemImage: running ? "waveform.path.ecg" : (armed ? "target" : "pause.circle"),
+                               tone: armed ? .accent : .neutral)
+                    }
                     RampCurveChart(curve: curve,
                                    baseF: held?.tempF ?? Double(dev.activeProfile.tempF),
-                                   celsius: model.units == .celsius,
-                                   markerS: live ? RampProgress.position(of: curve, timeRemaining: dev.timeRemaining) : nil)
+                                   celsius: celsius,
+                                   markerS: live ? RampProgress.position(of: curve, timeRemaining: dev.timeRemaining) : nil,
+                                   height: 220)
                     HStack(spacing: Space.s) {
-                        Text("Dashed line: this slot's own temperature. Tap to edit the curve.")
+                        Text("\(curve.interpolation.label.capitalized) · \(curve.keyframes.count) points · dashed line is this slot's own temperature. Tap to edit.")
                             .font(theme.type.caption)
                             .foregroundStyle(theme.palette.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -412,7 +436,7 @@ struct RampSlotsSection: View {
 
 // MARK: - One-line hint (Dab)
 
-/// "Ramp armed: <name> ›" / "Ramp running: <name> ›": the one line Dab keeps, linking to Tune.
+/// "Ramp armed: <name> ›" / "Ramp running: <name> ›": the one line Dab keeps, linking to Studio.
 /// Shows nothing when no ramp is armed or running.
 struct RampHintLine: View {
     @Environment(\.theme) private var theme
@@ -424,7 +448,7 @@ struct RampHintLine: View {
                             else if let n = ramps.nextRamp { "Ramp armed: \(n.name)" }
                             else { nil }
         if let text {
-            Button { model.selectedTab = .ramp } label: {
+            Button { model.selectedTab = .studio } label: {
                 HStack(spacing: Space.s) {
                     Image(systemName: "chart.line.uptrend.xyaxis")
                         .foregroundStyle(theme.palette.accentText)
@@ -442,7 +466,7 @@ struct RampHintLine: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
             .buttonStyle(TTapStyle())
-            .accessibilityHint("Opens Tune")
+            .accessibilityHint("Opens Studio")
             .accessibilityIdentifier("ramp.hint")
         }
     }

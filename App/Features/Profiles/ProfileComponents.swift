@@ -58,16 +58,30 @@ struct EnhancedBadge: View {
     }
 }
 
-/// One library profile in a list.
+/// One library profile as a cartridge: temperature colour band, name, values, and the device slot
+/// that currently follows it (nil = not written to a slot).
 struct ProfileRowView: View {
     @Environment(\.theme) private var theme
     var profile: Profile
     var celsius: Bool
     var selected = false
+    var slot: Int? = nil
+
+    /// Temperature is the profile's meaning, so its colour comes from the theme's heat scale.
+    private var tempColor: Color {
+        let stops = theme.palette.heatStops
+        guard !stops.isEmpty else { return theme.palette.accent }
+        let fraction = Swift.min(Swift.max((profile.tempF - 350) / 300, 0), 0.999)
+        return stops[Int(fraction * Double(stops.count))]
+    }
 
     var body: some View {
         let p = theme.palette
         HStack(alignment: .center, spacing: Space.m) {
+            RoundedRectangle(cornerRadius: theme.shape.hairline, style: .continuous)
+                .fill(tempColor)
+                .frame(width: 4, height: 56)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(spacing: Space.xs) {
                     Text(profile.name)
@@ -83,20 +97,24 @@ struct ProfileRowView: View {
                     .font(theme.type.numeralsSmall)
                     .foregroundStyle(p.textSecondary)
                 let tags = profile.tags.filter { !$0.hasPrefix("preset:") }
-                if profile.isTerpyEnhanced || !tags.isEmpty {
+                if profile.isTerpyEnhanced || !tags.isEmpty || slot != nil {
                     HStack(spacing: Space.xs) {
+                        if let slot { TBadge("Slot \(slot + 1)", systemImage: "square.grid.2x2", tone: .accent) }
                         if profile.isTerpyEnhanced { EnhancedBadge() }
                         ForEach(tags.prefix(3), id: \.self) { t in TBadge(t, tone: .neutral) }
                     }
                 }
             }
             Spacer(minLength: 0)
-            if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(p.accentText) }
+            if selected || slot != nil {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(p.accentText)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, Space.l)
         .padding(.vertical, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .themedSurface(.control, state: selected ? .selected : .raised)
+        .themedSurface(.control, state: selected || slot != nil ? .selected : .raised)
         .accessibilityElement(children: .combine)
     }
 }
