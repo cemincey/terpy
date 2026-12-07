@@ -17,7 +17,7 @@ _Updated 2026-12-07 (R12 draw detector, Faceoff timing, 120 Hz and motion pass).
 - **Unchanged:** no new heat/BLE/protocol path, no auto-start, no writes to `/p/app/led/dia`. Tabs, themes, onboarding, widgets, Dab Prep/Live and the Studio rack behave as in 2.6.0.
 - **Version:** 2.6.1 (build 20), app + widget. This patch takes the 2.6.1/20 slot; V4 shifts to 2.6.2/21.
 - **Verification (local):** `Packages/TerpyKit` `swift test` — 718 tests, 1 skipped, 0 failures (new R12 draw tests, including the pause/phantom guard). `swiftc -parse` clean on 297 files. `check-spacing.ps1`, `check-haptics.ps1`, `check-ui-contract.ps1` pass.
-- **Verification (CI):** pending the IPA run; record the run id and artifact here.
+- **Verification (CI):** `ipa.yml` run `47910935640` green. Artifact `build-output/r12/Terpy-2.6.1-unsigned.ipa` checked: app and widget both 2.6.1/20, `CADisableMinimumFrameDurationOnPhone` = true, Live Activities and `group.com.terpy.app`, paused-card text and discarded-pull diagnostics present.
 - **Not verified:** no on-device cycle yet. Acceptance needs one real round: soft sips count once, hit time is in the expected range, no phantom pulls during the hold/fade, Faceoff scores move, and the paused card opens Light → Motion.
 
 ## V3 V3 — Studio rack, Profile drawer, Ramp workbench (code-complete locally) · 2026-12-07
