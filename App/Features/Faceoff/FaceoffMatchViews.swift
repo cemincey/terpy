@@ -118,6 +118,7 @@ struct FaceoffPreRoundView: View {
             if match.persona != nil { rulesCard(match) }
 
             profileCard(dev)
+            HeatLimitsInline()
             restoreCard()
 
             if let notice = store.wagerNotice {
@@ -216,7 +217,6 @@ struct FaceoffPreRoundView: View {
                     .accessibilityHint("Removes the ramp from the active profile so the round holds its target")
                 }
             }
-            HeatLimitsInline()
         }
         .pinnedBar()
         .confirmationDialog(stakeDialogTitle, isPresented: $askAboutStake, titleVisibility: .visible) {
