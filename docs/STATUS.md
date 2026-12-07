@@ -12,6 +12,8 @@ Owner approved the whole 3.0 scope (Chamber check, Adaptive coach, Compare, Race
 - **Always static when it must be:** Reduce Motion, Reduce Transparency, stepped themes, and screenshot mode all fall back to a still frame, so captures stay deterministic.
 - **Version:** 3.0.0 (build 23), app + widget. This supersedes the planned 2.6.2 / 23.
 - **Verification (local):** `swiftc -parse` clean on 174 App/Extensions files; spacing, haptics and UI-contract gates pass; TerpyKit untouched. IPA pending.
+- **Verification (CI):** `ipa.yml` run `47944850898` green on `aae6f42`. Artifact `build-output/r15/Terpy-3.0.0-unsigned.ipa` (7.81 MB): `com.terpy.app` 3.0.0/23 and `com.terpy.app.widgets` 3.0.0/23, 120 Hz flag and App Group intact, and the host binary carries `SessionMood`, `SessionGlow`, `SessionAura` and `ReadyBurst`.
+- **On-device, still open:** the R12/R13 draw thresholds and the R14 ramp guard remain unconfirmed on a real Proxy cycle with pearls; the feel layer also needs a look on each theme (tuning is a per-theme constant, not a redesign).
 
 ## R14 — Every screen is self-contained · 2026-12-07
 
