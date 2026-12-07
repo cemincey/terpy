@@ -334,3 +334,14 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Version:** 2.5.1 (build 18), app + widget.
 - **Verification:** 712 TerpyKit tests/1 skipped/0 failures, parse clean, spacing/haptics/UI-contract gates green. IPA run `47841843074` green and artifact checked (2.5.1/18 app + widget). Screenshot run `47848704752` green (62 images, including Prep/Live/Prep-AX). Real Proxy cycle and owner visual review still outstanding.
 - **Lesson:** local `swiftc -parse` is syntax-only. The first CI archive caught missing `content()` calls in the V1 `Band`/`Hero` primitives. Always let the IPA compile before calling a slice code-complete.
+
+## 2026-12-07 - V3 V3 Studio rack and workbenches
+- **Studio replaces Tune; Vault is not a placeholder.** `AppTab` gains `.studio`; visible tabs are Dab · Studio · Play. A Vault tab belongs to V6, so no empty fourth tab was added now.
+- **Legacy `.ramp` is an alias, not a second screen.** `tabBarEquivalent` maps `.ramp` to `.studio` and `ShellView` renders the same `StudioView` for both, so `-screen ramp`, `terpy://ramp`, backup decode and old deep links keep resolving. `StudioView.screenID` still reports `ramp` under the legacy marker so existing captures keep their name.
+- **The rack shows device truth, not intent.** Each module reads live store state: active slot/temperature, armed/running/off, and the lighting colour truth (`Not verified yet` when unread). `lighting.refresh()` is read-only and only reads the lantern.
+- **Slots are two-way.** `ProfileSlotRack` writes through the existing `ProfileFlowController.begin(profile:slot:)` confirm flow; tapping a slot offers a profile picker and dragging a library cartridge onto a slot does the same. No new write path.
+- **Clamps come before the save.** The editor runs the same `ProfileValidator` + ramp snap/validate as `ProfileStore.save` in `clampPreview`, so a dirty draft warns what will be adjusted. Save remains the only writer.
+- **Removed:** `TuneView.swift`, the unused `ProfilesView.hubTile`, and the "Heat tab"/"Tune" copy. `HeatView`/`Faceoff`/`SensorCheck`/`RampPresets`/`DeviceSlots` point at Studio -> Light.
+- **No heat/BLE/protocol changes:** no new `UserHeatRequest`, no auto-start; a ramp still runs only inside a cycle the owner starts.
+- **Version:** 2.6.0 (build 19), app + widget.
+- **Verification:** 712 TerpyKit tests/1 skipped/0 failures, 296 files parse clean, spacing/haptics/UI-contract gates green. IPA run `47897802653` green; artifact `build-output/v3-v3/Terpy-2.6.0-unsigned.ipa` checked (2.6.0/19 app + widget, Live Activities + App Group, Studio symbols present). Owner visual review and one real profile write + ramp arm still outstanding.

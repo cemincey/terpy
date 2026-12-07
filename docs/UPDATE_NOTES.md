@@ -1,3 +1,10 @@
+## v2.6.0 (build 19) - Studio: profiles, ramps and light in one place
+- The Tune tab is now **Studio**: one rack of three live modules. Profile shows the active slot, its temperature and the library count; Ramp shows the shape, a sparkline and whether it is armed, running or off; Light shows the colours the device reports (or "Not verified yet"). Each module opens its full workbench.
+- Profiles is a workbench now. The four device slots sit at the top as cartridges — tap a slot to pick a profile and write it, or drag a library cartridge onto a slot. Built-in presets are a shelf, not a hidden control. Library rows are cartridges with a temperature colour band.
+- Ramp is a workbench: the curve is full width with a live marker while a ramp runs, and the shape, interpolation and point count are named above it.
+- The profile editor tells you what will be clamped **before** you save, using the same rules the save applies.
+- Nothing about heat changed: no new heat or BLE path, no auto-start. A ramp still runs only inside a cycle you start. The Dab Prep/Live split, draw meter, Faceoff scoring and tab routes behave as in v2.5.1; Studio keeps the old `ramp` route as an alias.
+
 ## v2.5.1 (build 18) - Dab: Prep and Live
 - Dab is two states now. Idle it is Prep: one slim status line, the 300 pt dial, the profile line, one hold-to-dab action, three look dots and one last-session line. A cycle hands the screen to Live: smaller dial, the largest timer, the full-width graph and draw meter, and pinned Stop + Boost.
 - The removed cards moved to real destinations: quick presets behind the profile line, recent cycles and the last session into a new Journal stub, link/timing notes into Settings -> Device, timers into one contextual row only while armed, care into Care, and Today/House into Play.

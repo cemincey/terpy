@@ -1,6 +1,21 @@
 # Terpy — Status
 
-_Updated 2026-12-07 (V3 V2 Dab Prep/Live split)._
+_Updated 2026-12-07 (V3 V3 Studio rack + Profile/Ramp workbenches)._
+
+## V3 V3 — Studio rack, Profile drawer, Ramp workbench (code-complete locally) · 2026-12-07
+
+- **Slice:** V3 only. `AppTab` gains `.studio`; the visible tabs are now **Dab · Studio · Play** (`[.home, .studio, .faceoff]`). `heat`/`ramp`/`lights` stay hidden routes; `.ramp` is kept as an alias that resolves to the Studio root (`tabBarEquivalent`, `ShellView`), so `-screen ramp`, `terpy://ramp` and old state still work.
+- **Studio (`App/Features/Shell/StudioView.swift`, replaces `TuneView.swift`):** one rack of three live modules — **Profile** (active slot, temperature, library count), **Ramp** (shape name + sparkline, armed/running/off state), **Light** (rings showing the device's reported colours and colour-truth, `Not verified yet` when unread). Each module opens its workbench. A `.task` starts the hub and calls `model.device.lighting.refresh()` — read-only.
+- **Profiles workbench:** top of `ProfilesView` is now `ProfileSlotRack` (four device slots as cartridges, active slot marked, tap = picker to write the slot, drag a library cartridge onto a slot to write it, with the existing confirm flow) and `PresetShelf` (built-in presets as a horizontal shelf of `PresetShelfCard`s, clamped badge shown). `ProfileRowView` is a cartridge with a temperature colour band and optional slot badge. Library rows pass the bound slot.
+- **Ramp workbench:** `RampCurveSection` shows the shape name, an Armed/Running/Ramps-off badge, a full-width `RampCurveChart` (height 220) with the live marker while running, and a one-line interpolation/points hint that opens the editor. Existing notes, write results and the "never starts heat" line are unchanged.
+- **Profile editor:** a dirty draft shows the same clamps `ProfileStore.save` will apply **before** saving (`clampPreview`, sharing `ProfileValidator` and the ramp snap/validate path), using `TNote(tone: .warning)`. Nothing is written until Save.
+- **Copy:** remaining "Tune" references now say Studio (`FaceoffComponents`, `HeatComponents`, `SensorCheckView`, `RampPresetsSection`, `DeviceSlotsView`).
+- **Unchanged:** heat/BLE/protocol paths, the Dab Prep/Live split, draw meter, Faceoff scoring, capsule no-duplicate rule, onboarding, feedback, widgets. No new heat path; no auto-start.
+- **Screenshot harness:** `testJ_Studio` captures Studio in `signal`/`foundry`/`alchemy` (dark), `vellum` (light), one legacy theme (`glassware`) and `signal` at AccessibilityXXXL; existing screen names unchanged.
+- **Version:** 2.6.0 (build 19), app + widget.
+- **Verification (local):** `Packages/TerpyKit` `swift test` — 712 tests, 1 skipped, 0 failures (known OneDrive symlink exit code). `swiftc -parse` clean on 296 App/Extensions/Package files. `check-spacing.ps1`, `check-haptics.ps1`, `check-ui-contract.ps1` pass.
+- **Verification (CI):** `Unsigned IPA` run `47897802653` green. Artifact `build-output/v3-v3/Terpy-2.6.0-unsigned.ipa`: app `com.terpy.app` 2.6.0/19, widget `com.terpy.app.widgets` 2.6.0/19, Live Activities + `group.com.terpy.app`; binary contains `StudioView`, `StudioProfileModule`, `StudioRampModule`, `StudioLightModule`, `ProfileSlotRack`, `PresetShelf`, `RampCurveSection`.
+- **Not verified:** no on-device profile write or ramp arm; screenshots are not judged visually in this Windows/model session. Acceptance for V3 needs an owner look at the Studio captures and one real profile write + one ramp arm.
 
 ## V3 V2 — Dab: Prep and Live (code-complete locally) · 2026-12-07
 
