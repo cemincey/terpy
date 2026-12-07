@@ -16,7 +16,7 @@ struct Hero<Background: View, Content: View>: View {
     }
 
     var body: some View {
-        content
+        content()
             .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
             .background {
                 background()

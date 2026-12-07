@@ -14,7 +14,7 @@ struct Band<Content: View>: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
             SectionLabel(text: title)
-            content
+            content()
         }
         .padding(.horizontal, theme.space.margin)
         .padding(.vertical, theme.space.cardPadding)
