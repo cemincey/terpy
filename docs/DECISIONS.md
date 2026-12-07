@@ -377,4 +377,4 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Exempt and deliberately not duplicated:** physical connection/claiming, iOS Bluetooth permission, the running-cycle lock, and app-wide appearance (theme, units, haptics, Reduce Motion).
 - **House-off wagers:** the Faceoff pre-round card shows a one-tap `Turn on` instead of hiding wagers with no explanation. House screens keep their own switch.
 - **Version:** 2.6.1 (build 22), app + widget. V4 moves to 2.6.2 / 23.
-- **Verification:** parse clean, three UI gates green, 723 TerpyKit tests unchanged. IPA pending.
+- **Verification:** parse clean, three UI gates green, 723 TerpyKit tests unchanged. CI run `47926859781` green; `build-output/r14/Terpy-2.6.1-unsigned.ipa` verified (2.6.1/22 app + widget appex, App Group, 120 Hz flag, all R14 strings, no stale "Settings → Advanced" or "House is off in Settings" text).

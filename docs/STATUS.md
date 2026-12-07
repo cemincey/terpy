@@ -12,7 +12,9 @@ _Updated 2026-12-07 (R14 self-contained screens, R13 draw sensor independence)._
 - **Left alone on purpose:** claiming a device, iOS Bluetooth permission and a running cycle are physical states, not hidden settings. Theme, units, haptics and Reduce Motion stay global because they change appearance, not whether something works.
 - **House** already offered its own on-switch; no change needed on its own screens. The Faceoff pre-round wager card now offers that switch when the House is off, instead of silently hiding wagers.
 - **Version:** 2.6.1 (build 22), app + widget. V4 moves to 2.6.2 / 23.
-- **Verification (local):** parse clean; spacing/haptics/UI-contract gates pass; TerpyKit unchanged at 723 tests. IPA pending.
+- **Verification (local):** `swiftc -parse` clean on 173 App/Extensions files; spacing, haptics and UI-contract gates pass; TerpyKit unchanged (723 tests / 1 skipped / 0 failures from R13).
+- **Verification (CI):** `ipa.yml` run `47926859781` green on `a2c414e`. Artifact `build-output/r14/Terpy-2.6.1-unsigned.ipa` (7.79 MB) checked: `com.terpy.app` 2.6.1/22 and `com.terpy.app.widgets` 2.6.1/22 inside `PlugIns/TerpyWidgets.appex`; `CADisableMinimumFrameDurationOnPhone` true; App Group intact; the host binary carries the R14 strings (inline caps, inline Sensor check, pearl menu, ramp disarm, pre-round House switch) and none of the old "Check Settings → Advanced → Diagnostics → Sensor check" or "The House is off in Settings" text. Note: short literals (≤15 UTF-8 bytes, e.g. `heat.capsInline`) are inlined by Swift and never appear as raw bytes — verify long literals only.
+- **On-device, still open:** pearl-aware draw thresholds and the `dia`-independent reading (R12/R13) and the Faceoff ramp guard (R14) need a real Proxy cycle with pearls.
 
 ## R13 — Draw sensor independent of lighting, terp pearls, Faceoff ramp guard · 2026-12-07
 
