@@ -189,6 +189,8 @@ public struct CycleRecorder: Sendable {
     private var lastDrawSampleAt: Double?
     /// Which detector the heat path uses. Set by the app once device info is known.
     public var drawSensorMode: DrawSensorMode = .adaptive
+    /// Accessory calibration: a pearl changes the draw signal, never the heat.
+    public private(set) var terpPearls: TerpPearlSize = .none
     public private(set) var lastDrawLevel: Double = 0
     public private(set) var drawSeconds: Double = 0
     public private(set) var isDrawing = false
@@ -214,8 +216,17 @@ public struct CycleRecorder: Sendable {
         drawSeconds = 0
         isDrawing = false
         lastDrawLevel = 0
-        inhale.reset()
+        inhale = InhaleMeter(config: InhaleMeter.Config(pearls: terpPearls))
         directPuffs = 0
+    }
+
+    /// Accessory calibration: rebuild the direct detector for this pearl size. It changes the
+    /// confirmation, merge and rise windows only. A change mid-pull starts a fresh pull; the
+    /// recorded cycle and its pull count are untouched.
+    public mutating func setTerpPearls(_ size: TerpPearlSize) {
+        guard size != terpPearls else { return }
+        terpPearls = size
+        inhale = InhaleMeter(config: InhaleMeter.Config(pearls: size))
     }
 
     /// Feed one draw reading, independent of a full telemetry tick. The fast draw sampler uses

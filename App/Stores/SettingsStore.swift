@@ -73,6 +73,8 @@ final class SettingsStore {
     var warnAboveF: Double { didSet { save(warnAboveF, Key.warn); applyToHeat() } }
     /// Never-exceed cap (≤ 590 °F, the device-safety floor).
     var neverExceedF: Double { didSet { save(neverExceedF, Key.never); applyToHeat() } }
+    /// R13: chamber pearl size. Calibrates the draw detector only; heat, temp and time are untouched.
+    var terpPearls: TerpPearlSize { didSet { save(terpPearls.rawValue, Key.pearls); applyToHeat() } }
     var autoClockSync: Bool { didSet { save(autoClockSync, Key.clock) } }
     var pacingEnabled: Bool { didSet { save(pacingEnabled, Key.pacing) } }
     var toleranceBreakEnabled: Bool { didSet { save(toleranceBreakEnabled, Key.breaks) } }
@@ -93,8 +95,9 @@ final class SettingsStore {
         static let warn = "terpy.caps.warnF", never = "terpy.caps.neverF", clock = "terpy.device.autoClockSync"
         static let pacing = "terpy.stats.pacing", breaks = "terpy.stats.toleranceBreak"
         static let autoBackup = "terpy.backup.auto", advanced = "terpy.showAdvanced"
+        static let pearls = "terpy.draw.terpPearls"
         static var all: [String] {
-            [ready, done, batteryLow, chargingDone, cleaning, signing, daily, warn, never, clock, pacing, breaks, autoBackup, advanced]
+            [ready, done, batteryLow, chargingDone, cleaning, signing, daily, warn, never, clock, pacing, breaks, autoBackup, advanced, pearls]
         }
     }
 
@@ -120,6 +123,7 @@ final class SettingsStore {
         caps.clampCaps()
         warnAboveF = caps.warnAboveF
         neverExceedF = caps.neverExceedF
+        terpPearls = TerpPearlSize(rawValue: defaults.string(forKey: Key.pearls) ?? "") ?? .none
         autoClockSync = bool(Key.clock, d.device.autoClockSync)
         pacingEnabled = bool(Key.pacing, false)
         toleranceBreakEnabled = bool(Key.breaks, false)
@@ -143,6 +147,7 @@ final class SettingsStore {
         let heat = model.device.heat
         heat.warnLimitF = warnAboveF
         heat.neverExceedF = neverExceedF
+        heat.setTerpPearls(terpPearls)
         var kinds: Set<HeatNotice.Kind> = [.emergencyStop]
         if notifyReady { kinds.insert(.ready) }
         if notifyCycleDone { kinds.insert(.cycleDone) }

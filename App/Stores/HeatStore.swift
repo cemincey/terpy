@@ -49,12 +49,12 @@ final class HeatStore {
     private(set) var drawSeconds: Double = 0
     /// True while the draw sensor says a pull is happening.
     private(set) var isDrawing = false
-    /// True when the Proxy says dynamic inhale is off, so `led/dif` is frozen.
-    private(set) var drawSensorPaused = false
     private(set) var liveDrawCount = 0
     /// R12: how many pulls the detector discarded as a stuck sensor, and the last corrected hit.
     var drawDiscardedCount: Int { recorder.drawDiscardedCount }
     var lastDirectPullS: Double { recorder.lastDirectPullS }
+    /// R13: the pearl size the direct detector is calibrated for.
+    var terpPearls: TerpPearlSize { recorder.terpPearls }
     private(set) var elapsedS: Double?
     /// R7: the link dropped mid-cycle. The cycle stays on screen (the device may still be heating).
     private(set) var linkLostDuringCycle = false
@@ -175,7 +175,6 @@ final class HeatStore {
         recorder.linkStarted()
         optimistic = OptimisticHeat()
         pendingIntent = nil
-        drawSensorPaused = false
         drawSeconds = 0
         isDrawing = false
     }
@@ -203,9 +202,10 @@ final class HeatStore {
         return level
     }
 
-    /// The Proxy reports dynamic inhale off: the sensor is frozen, not broken.
-    func setDrawSensorPaused(_ paused: Bool) {
-        if drawSensorPaused != paused { drawSensorPaused = paused }
+    /// Accessory calibration: change the pearl size the draw detector is tuned for. Read-only for
+    /// the device; heat, temperature and time are untouched.
+    func setTerpPearls(_ size: TerpPearlSize) {
+        recorder.setTerpPearls(size)
     }
 
     /// The link went away. A cycle in progress is parked: a reconnect that finds the device still
@@ -238,7 +238,6 @@ final class HeatStore {
         drawLevel = 0
         drawSeconds = 0
         isDrawing = false
-        drawSensorPaused = false
         startBlockReason = "Not connected."
         boostBlockReason = "Boost works only while heating."
     }
@@ -252,7 +251,6 @@ final class HeatStore {
         drawLevel = 0
         drawSeconds = 0
         isDrawing = false
-        drawSensorPaused = false
         for r in recorder.abandonAll() { finish(r) }
     }
 

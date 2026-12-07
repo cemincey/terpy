@@ -20,10 +20,11 @@ extension DeviceStore {
         var cycleRange: (min: Double, max: Double)?
         var cycleFlat: Bool
         var cycleCSV: String
-        /// R11: which detector the heat path uses, and what the device says about dynamic inhale.
+        /// R11: which detector the heat path uses; R13: the lighting alpha is diagnostic only.
         var mode: DrawSensorMode
         var alpha: Double?
-        var paused: Bool
+        /// R13: the pearl size the direct detector is calibrated for.
+        var pearls: TerpPearlSize
         var meterLevel: Double
         var meterSeconds: Double
         var drawing: Bool
@@ -36,7 +37,7 @@ extension DeviceStore {
                 && a.format == b.format && a.watchBytes == b.watchBytes && a.watchAt == b.watchAt
                 && a.watchCount == b.watchCount && a.watching == b.watching
                 && a.cycleSamples == b.cycleSamples && a.cycleFlat == b.cycleFlat
-                && a.mode == b.mode && a.alpha == b.alpha && a.paused == b.paused
+                && a.mode == b.mode && a.alpha == b.alpha && a.pearls == b.pearls
                 && a.meterLevel == b.meterLevel && a.meterSeconds == b.meterSeconds
                 && a.drawing == b.drawing && a.puffs == b.puffs
                 && a.discardedPulls == b.discardedPulls && a.lastPullS == b.lastPullS
@@ -56,7 +57,7 @@ extension DeviceStore {
                               watchCount: drawWatchCount, watching: drawWatchHandle != nil,
                               cycleSamples: drawMonitor.samples.count, cycleRange: drawMonitor.range,
                               cycleFlat: drawMonitor.health == .flat, cycleCSV: drawMonitor.csv,
-                              mode: drawSensorMode, alpha: alpha, paused: drawSensorPaused,
+                              mode: drawSensorMode, alpha: alpha, pearls: heat.terpPearls,
                               meterLevel: heat.drawLevel, meterSeconds: heat.drawSeconds,
                               drawing: heat.isDrawing, puffs: heat.liveDrawCount,
                               discardedPulls: heat.drawDiscardedCount, lastPullS: heat.lastDirectPullS)

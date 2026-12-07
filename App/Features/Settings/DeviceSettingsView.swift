@@ -62,6 +62,7 @@ struct DeviceSettingsView: View {
         let settings = M8Hub.settings(model)
         TScreen(id: "settings.device", title: "Device settings", subtitle: dev.deviceName, showsNavBar: true, mode: .laboratory) {
             capsCard(settings)
+            pearlsCard(settings)
             connectionNotesCard
 
             if dev.settingsSession == nil {
@@ -157,6 +158,21 @@ struct DeviceSettingsView: View {
                 SettingsNote("Terpy's own ceiling; it can't be set above the device-safety floor (\(M8Format.temp(590, unit))).")
                 SettingsValueRow("Hold to start", "Always on")
                 SettingsNote("Heat starts only from a deliberate hold in Terpy or the device button. That isn't switchable.")
+            }
+        }
+    }
+
+    /// R13: pearls change the air the draw sensor sees, not the heat. Calibrating here keeps a
+    /// rattle from reading as an extra pull; temperature, time and every heat path are untouched.
+    private func pearlsCard(_ settings: SettingsStore) -> some View {
+        VStack(alignment: .leading, spacing: theme.space.rowGap) {
+            TSectionLabel(text: "Draw sensor")
+            TCard {
+                Text("Terp pearls").font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
+                TSegmented(TerpPearlSize.allCases, selection: Binding(get: { settings.terpPearls },
+                                                                     set: { settings.terpPearls = $0 }),
+                           groupLabel: "Terp pearl size") { $0.shortLabel }
+                SettingsNote("Millimetres — pick the pearl in the chamber, or None. Pearls rattle the draw reading, so Terpy widens its pull windows and slightly lowers the rise a pull needs. Heat, temperature and time are unchanged.")
             }
         }
     }

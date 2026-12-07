@@ -54,10 +54,6 @@ final class DeviceStore {
     @ObservationIgnored private var drawSamplerTask: Task<Void, Never>?
     @ObservationIgnored private var drawSamplerID = UUID()
     private(set) var drawSensorMode: DrawSensorMode = .adaptive
-    /// The Proxy reports dynamic inhale off: `led/dif` is frozen, not a draw.
-    private(set) var drawSensorPaused = false
-    @ObservationIgnored private var drawAlphaLive = true
-    @ObservationIgnored private var lastDrawAlphaAt = Date.distantPast
     /// True while a cycle runs and the draw sensor has given no value for more than 2 s (N1 §2.1):
     /// both meters show "No draw reading" instead of an empty bar. Changes rarely, so it's observed.
     private(set) var drawReadingMissing = false
@@ -517,7 +513,7 @@ final class DeviceStore {
             let flat = dashboard.phase.isRunning && drawSensorMode == .adaptive
                 && drawMonitor.health == .flat
             if flat != drawHealthFlat { drawHealthFlat = flat }
-            let missing = dashboard.phase.isRunning && !drawSensorPaused
+            let missing = dashboard.phase.isRunning
                 && Date().timeIntervalSince(latestDrawAt ?? .distantPast) > 2
             if missing != drawReadingMissing { drawReadingMissing = missing }
             heat.ingest(sample, events: events, dashboard: dashboard,
@@ -575,23 +571,10 @@ final class DeviceStore {
         }
         while !Task.isCancelled, drawSamplerID == id, gen == generation,
               link.isConnected, dashboard.phase.isRunning {
-            let live = await refreshDrawAlpha(session: session)
-            let paused = drawSensorMode == .direct01 && !live
-            if paused != drawSensorPaused {
-                drawSensorPaused = paused
-                heat.setDrawSensorPaused(paused)
-            }
-            if paused {
-                _ = heat.noteDraw(raw: 0, time: session.now, live: false)
-                if drawReadingMissing { drawReadingMissing = false }
-            } else if let raw = try? await session.readDraw() {
+            if let raw = try? await session.readDraw() {
                 noteFastDraw(raw, time: session.now, live: drawLiveNow)
             }
             try? await Task.sleep(for: Self.drawSampleInterval)
-        }
-        if drawSensorPaused {
-            drawSensorPaused = false
-            heat.setDrawSensorPaused(false)
         }
     }
 
@@ -617,24 +600,12 @@ final class DeviceStore {
         return t >= target - 15
     }
 
-    /// `led/dif` is only live while `/p/app/led/dia` is above zero. Check it once a second.
-    private func refreshDrawAlpha(session: DeviceSession) async -> Bool {
-        guard drawSensorMode == .direct01 else { return true }
-        let now = Date()
-        guard now.timeIntervalSince(lastDrawAlphaAt) >= 1 else { return drawAlphaLive }
-        lastDrawAlphaAt = now
-        if let alpha = await session.readDrawAlpha() { drawAlphaLive = alpha > 0 }
-        return drawAlphaLive
-    }
-
-    /// One raw draw value from the fast sampler. Updates the shared raw value (Faceoff reads it)
-    /// and the meter, but never sends anything to the device.
+    /// `led/dif` is read directly. R13: the app no longer uses `/p/app/led/dia` (the lighting
+    /// "react to inhale" alpha) as a liveness gate — the sensor reading is taken at face value and
+    /// a frozen value simply never rises into a pull. `dia` is still shown in Sensor check as a
+    /// diagnostic.
     private func noteFastDraw(_ raw: Double, time: Double, live: Bool) {
         noteRawDraw(raw, time: time)
-        if drawSensorPaused {
-            drawSensorPaused = false
-            heat.setDrawSensorPaused(false)
-        }
         _ = heat.noteDraw(raw: raw, time: time, live: live)
     }
 
@@ -648,9 +619,6 @@ final class DeviceStore {
     private func setDrawSensorMode(_ mode: DrawSensorMode) {
         drawSensorMode = mode
         heat.setDrawSensorMode(mode)
-        drawSensorPaused = false
-        drawAlphaLive = true
-        lastDrawAlphaAt = .distantPast
     }
 
     /// R7: feed the per-second timing capture from a tick that was already read. Read-only.
@@ -851,9 +819,6 @@ final class DeviceStore {
         drawWatchLast = nil
         stopDrawSampler()
         drawSensorMode = .adaptive
-        drawSensorPaused = false
-        drawAlphaLive = true
-        lastDrawAlphaAt = .distantPast
         stopInFlight = false
         pendingSelect = nil
         selectsPending = 0

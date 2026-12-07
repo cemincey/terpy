@@ -330,51 +330,13 @@ struct DrawMeter: View {
     var noReading = false
     /// R6 F2: values arrive but never move during the cycle.
     var flat = false
-    /// R11: the Proxy's dynamic inhale is off, so the reading is frozen.
-    var paused = false
 
     var body: some View {
-        if paused {
-            pausedCard
-        } else if noReading { NoDrawReading(label: "Draw") }
+        if noReading { NoDrawReading(label: "Draw") }
         else if flat {
             NoDrawReading(label: "Draw", title: "Draw sensor looks flat",
                           detail: "The value isn't changing. Pull firmly, or see Sensor check.")
         } else { meter }
-    }
-
-    /// R12: paused used to replace the meter with a dead end. It now says why and opens the exact
-    /// place the switch lives, without turning motion on for the owner.
-    private var pausedCard: some View {
-        let p = theme.palette
-        return VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.s) {
-                Image(systemName: "wind.circle").foregroundStyle(p.textSecondary)
-                Text("Draw sensor paused")
-                    .font(theme.type.headline)
-                    .foregroundStyle(p.textPrimary)
-                Spacer(minLength: 0)
-                TBadge("Motion off", systemImage: "pause.circle", tone: .warning)
-            }
-            Text("React to inhale is off, so the reading is frozen. Terpy never turns it on for you.")
-                .font(theme.type.caption)
-                .foregroundStyle(p.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            NavigationLink { LightsView() } label: {
-                HStack(spacing: Space.xs) {
-                    Text("Open Light \u{2192} Motion")
-                    Image(systemName: "chevron.right")
-                }
-                .font(theme.type.caption.weight(.semibold))
-                .foregroundStyle(p.accentText)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(TTapStyle())
-            .accessibilityHint("Opens the Light screen; Motion is where React to inhale lives")
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("draw.paused")
     }
 
     private var meter: some View {

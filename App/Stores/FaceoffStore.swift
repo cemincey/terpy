@@ -40,8 +40,6 @@ final class FaceoffStore {
         var cappedWindow = false
         /// N1 §2.1: no draw value for more than 2 s while heating — the Rip Meter says so.
         var drawMissing = false
-        /// R11: the device paused dynamic inhale (/p/app/led/dia is 0), so the reading is frozen.
-        var drawPaused = false
     }
 
     struct MatchResult: Equatable {
@@ -406,6 +404,12 @@ final class FaceoffStore {
     /// The round always heats the active device profile, so Bot's Rules must load its preset and
     /// Your Rules must not run on a profile a previous Bot's Rules match changed.
     var heatSetupBlocker: String? {
+        // A ramp armed on the active slot makes the device climb past the round's fixed target.
+        // Faceoff scores temperature adherence against that target, so the round would be wrong.
+        // The owner disarms it; Terpy never writes the ramp for a match.
+        if ProfilesHub.ramps(for: model).nextRamp != nil {
+            return "A ramp is armed on profile \(device.activeProfileID + 1), so the heat will climb past the round target. Disarm it in Studio → Ramp first."
+        }
         switch rules {
         case .botsRules:
             guard let p = roundPreset else { return nil }
@@ -575,7 +579,6 @@ final class FaceoffStore {
         let raw: Double
         var gotDraw = true
         var directLevel: Double?
-        let drawPaused = direct && device.heat.drawSensorPaused
         if device.isDemo {
             raw = synth.sample(time: t, holding: demoHolding)
         } else if direct {
@@ -583,9 +586,8 @@ final class FaceoffStore {
             // adaptive normalizer treats the Proxy's pinned 0-1 inhale reading as a maximum, so
             // pulls either scored at full strength or were absorbed into the baseline.
             raw = device.latestDrawRaw ?? lastRaw
-            directLevel = drawPaused ? 0 : device.heat.drawLevel
-            gotDraw = !drawPaused
-                && (device.latestDrawAt.map { Date().timeIntervalSince($0) < 2 } ?? false)
+            directLevel = device.heat.drawLevel
+            gotDraw = device.latestDrawAt.map { Date().timeIntervalSince($0) < 2 } ?? false
         } else if let r = await device.faceoffDraw() {
             raw = r
         } else {
@@ -595,8 +597,7 @@ final class FaceoffStore {
         guard stage == .live, var engine = self.engine else { return false }
         lastRaw = raw
         if gotDraw { lastDrawAt = t }
-        if live.drawPaused != drawPaused { live.drawPaused = drawPaused }
-        let drawMissing = !drawPaused && state.isInCycle && t - (lastDrawAt ?? (live.heatStartedAt ?? t)) > 2
+        let drawMissing = state.isInCycle && t - (lastDrawAt ?? (live.heatStartedAt ?? t)) > 2
         if live.drawMissing != drawMissing { live.drawMissing = drawMissing }
         let tempF = device.heaterF
         let directPulling: Bool? = direct ? device.heat.isDrawing : nil

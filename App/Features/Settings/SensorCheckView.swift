@@ -58,12 +58,11 @@ struct SensorCheckView: View {
             TCard {
                 if let snap {
                     row("Detector", snap.mode == .direct01 ? "Proxy 0-1 (direct)" : "Adaptive")
+                    row("Terp pearls", snap.pearls.label)
                     if snap.mode == .direct01 {
-                        row("React to inhale", snap.alpha.map { $0 > 0 ? "on" : "off" } ?? "unknown")
-                        if snap.paused {
-                            TNote("React to inhale is off, so the reading is frozen. Turn it on in Studio \u{2192} Light \u{2192} Motion.",
-                                  tone: .info)
-                        }
+                        // R13: `dia` is a lighting setting, not a liveness gate. Shown for context
+                        // only; the meter reads `dif` regardless of it.
+                        row("Lighting alpha", snap.alpha.map { $0 > 0 ? "on" : "off" } ?? "unknown")
                     }
                     row("Level", "\(Int((snap.meterLevel * 100).rounded())) %")
                     row("Hit", snap.drawing ? String(format: "%.1f s", snap.meterSeconds) : "\u{2014}")

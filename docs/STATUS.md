@@ -1,7 +1,15 @@
 # Terpy — Status
 
-_Updated 2026-12-07 (R12 draw detector, Faceoff timing, 120 Hz and motion pass)._
+_Updated 2026-12-07 (R13 draw sensor independence, terp pearls, Faceoff ramp guard)._
 
+## R13 — Draw sensor independent of lighting, terp pearls, Faceoff ramp guard · 2026-12-07
+
+- **The `dia` gate is gone.** `DeviceStore` no longer reads `/p/app/led/dia` once a second to decide whether the sensor is "paused", and the Dab/Faceoff meters no longer show a paused card. The sampler reads `led/dif` every 50 ms and the detector decides from the values alone. A frozen reading cannot rise into a pull, so the gate was only producing a false "Draw sensor paused" claim — including in Faceoff. `dia` remains visible in Sensor check as a diagnostic (`Lighting alpha`) and is still never written.
+- **Terp pearls (Settings → Device → Draw sensor).** None / 3 / 4 / 5 / 6 mm. A pearl rattles and blocks air, so the direct detector widens its start confirmation (0.12 → up to 0.20 s), merge window (0.7 → up to 1.1 s) and lowers the rise a pull needs (0.10 → 0.07). Heat, temperature, time and every write path are unchanged; this is accessory calibration only. The choice is persisted (`terpy.draw.terpPearls`) and survives detector switches.
+- **Faceoff temperature climbing.** An armed ramp on the active slot is the likely cause: the device target keeps rising after the round's fixed target, which breaks temperature adherence scoring. `heatSetupBlocker` now refuses to start a Faceoff round while `ProfilesHub` reports an armed ramp on that slot, with a one-line "Disarm it in Studio → Ramp" explanation. Terpy does not disarm it for the owner.
+- **Version:** 2.6.1 (build 21), app + widget. Build 20 was the R12 draw/motion slice. V4 moves to 2.6.2 / 22.
+- **Verification (local):** 723 TerpyKit tests, 1 skipped, 0 failures (new `R13TerpPearlTests`: tuning mapping, monotonic windows, pearl chatter stays one rip, rattle at rest rejected, pearl choice survives detector switches). `swiftc -parse` clean; spacing/haptics/UI-contract gates pass.
+- **Not verified:** the on-device question is whether `led/dif` still reports pulls with the lighting "React to inhale" off. If it does not, the sensor is firmware-frozen and the only remaining lever is an opt-in write to `dia` — which needs the owner's decision.
 ## R12 — Draw fixes, Faceoff timing, 120 Hz and motion (code-complete locally) · 2026-12-07
 
 - **Draw detector (`InhaleMeter`, TerpyKit):** the 180 ms sampler was too coarse for a 0.35 s sip and a single noisy sample could count. The sampler now runs at 50 ms (DeviceStore) and the detector:
@@ -11,11 +19,11 @@ _Updated 2026-12-07 (R12 draw detector, Faceoff timing, 120 Hz and motion pass).
   - sets the quiet floor to the level at release, so the hold/fade cannot immediately start a phantom second pull;
   - discards a reading pinned for 30 s instead of recording a very long hit.
 - **Faceoff:** sampling moved from 200 ms to 50 ms, and direct-mode pull segments subtract the same post-pull hold, so Rip Score timing uses the real rip rather than the sensor tail. The rising-edge pull count is unchanged.
-- **Paused meter:** `DrawMeter` no longer replaces the meter with a dead end. It shows "Draw sensor paused", says Terpy never turns motion on for you, and offers one tap to `Light` → `Motion`. Nothing writes.
+- **Paused meter:** `DrawMeter` no longer replaces the meter with a dead end. It shows "Draw sensor paused", says Terpy never turns motion on for you, and offers one tap to `Light` → `Motion`. Nothing writes. **R13 removes this card:** the reading no longer depends on the lighting switch.
 - **120 Hz:** `CADisableMinimumFrameDurationOnPhone` added to `Config/Terpy-Info.plist`. Shared `MotionCadence` tokens: 120 Hz for the dial head, Faceoff meter and live surfaces; 60 Hz for particle canvases; 30 Hz for slow backdrop drift. TimelineViews are lower bounds, so 60 Hz phones still render at 60.
 - **Better motion:** new `ThemeMotion.track` (short ease-out, no spring overshoot) drives the draw meter and `NumberDisplay` numeric transitions. Stepped themes and Reduce Motion keep their existing paths.
 - **Unchanged:** no new heat/BLE/protocol path, no auto-start, no writes to `/p/app/led/dia`. Tabs, themes, onboarding, widgets, Dab Prep/Live and the Studio rack behave as in 2.6.0.
-- **Version:** 2.6.1 (build 20), app + widget. This patch takes the 2.6.1/20 slot; V4 shifts to 2.6.2/21.
+- **Version:** 2.6.1 (build 20), app + widget. Build 21 is the R13 follow-up; V4 moves to 2.6.2 / 22.
 - **Verification (local):** `Packages/TerpyKit` `swift test` — 718 tests, 1 skipped, 0 failures (new R12 draw tests, including the pause/phantom guard). `swiftc -parse` clean on 297 files. `check-spacing.ps1`, `check-haptics.ps1`, `check-ui-contract.ps1` pass.
 - **Verification (CI):** `ipa.yml` run `47910935640` green. Artifact `build-output/r12/Terpy-2.6.1-unsigned.ipa` checked: app and widget both 2.6.1/20, `CADisableMinimumFrameDurationOnPhone` = true, Live Activities and `group.com.terpy.app`, paused-card text and discarded-pull diagnostics present.
 - **Not verified:** no on-device cycle yet. Acceptance needs one real round: soft sips count once, hit time is in the expected range, no phantom pulls during the hold/fade, Faceoff scores move, and the paused card opens Light → Motion.

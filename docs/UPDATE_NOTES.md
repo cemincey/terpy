@@ -1,3 +1,8 @@
+## v2.6.1 (build 21) - Draw sensor works independently of lighting, terp pearls, Faceoff ramp guard
+- The draw meter no longer depends on the lighting "React to inhale" switch. The sensor reading is used as it arrives; you won't see a "Draw sensor paused" card in Dab, Faceoff or anywhere else.
+- Settings -> Device has a new Draw sensor section: pick your terp pearl size (None, 3, 4, 5 or 6 mm). Pearls rattle the airflow, so Terpy widens its pull windows and slightly lowers the rise a pull needs. Heat, temperature and time are not affected.
+- Faceoff now refuses to start a round while a ramp is armed on the active profile, because the ramp would keep climbing past the round's target. Disarm it in Studio -> Ramp first; Terpy won't touch it for you.
+
 ## v2.6.1 (build 20) - Draw fixes, 120 Hz and smoother motion
 - The draw meter now samples the sensor about 20 times a second instead of five, and a pull has to hold before it counts. One noisy sample is no longer a hit.
 - Hit time follows the release, not the sensor's long fade: a short sip reports roughly its real length, a pinned reading is thrown away instead of becoming a very long hit, and the hold after a pull cannot start a phantom second pull.

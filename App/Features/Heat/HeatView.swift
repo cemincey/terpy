@@ -75,7 +75,7 @@ struct HeatView: View {
                               useCelsius: celsius, color: dev.activeProfile.color)
                     DrawMeter(level: heat.drawLevel, puffs: heat.liveDrawCount, seconds: heat.drawSeconds,
                               noReading: model.device.drawReadingMissing,
-                              flat: model.device.drawHealthFlat, paused: heat.drawSensorPaused)
+                              flat: model.device.drawHealthFlat)
                 }
             }
 

@@ -75,7 +75,19 @@ public struct InhaleMeter: Sendable, Equatable {
         public var deepDipRise: Double = 0.12
         /// A deep release must persist this long. A one-sample dropout is not the end of a pull.
         public var endConfirmS: Double = 0.1
+        /// Which pearl (if any) is in the chamber. Accessory calibration only; see `TerpPearlSize`.
+        public var pearls: TerpPearlSize = .none
         public init() {}
+
+        /// Config tuned for a chamber with this pearl size. Heat is untouched; only the draw
+        /// confirmation, merge and rise windows move.
+        public init(pearls: TerpPearlSize) {
+            self.init()
+            self.pearls = pearls
+            self.startConfirmS = pearls.startConfirmS
+            self.mergeGapS = pearls.mergeGapS
+            self.startRise = pearls.startRise
+        }
     }
 
     public struct Output: Sendable, Equatable {

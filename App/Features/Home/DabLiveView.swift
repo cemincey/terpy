@@ -79,8 +79,7 @@ struct DabLiveView: View {
                           color: dev.activeProfile.color)
                     .padding(.horizontal, -theme.space.margin) // space-ok: full-bleed instrument graph
                 DrawMeter(level: heat.drawLevel, puffs: heat.liveDrawCount, seconds: heat.drawSeconds,
-                          noReading: dev.drawReadingMissing, flat: dev.drawHealthFlat,
-                          paused: heat.drawSensorPaused)
+                          noReading: dev.drawReadingMissing, flat: dev.drawHealthFlat)
             }
             .accessibilityIdentifier("home.liveTelemetry")
         }

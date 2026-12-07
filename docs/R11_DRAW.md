@@ -265,3 +265,28 @@ Verification: 718 XCTest (1 skipped, 0 failures; new tests for one-sample noise,
 hit time, pinned discard, the pause phantom guard and Faceoff hold), parse clean on 297 files,
 spacing/haptics/UI-contract gates green. IPA pending. If a soft pull still misses, export the Cycle
 capture from Sensor check: the new rows show the last corrected hit and any discarded pulls.
+
+## 11. R13 — the sensor does not need the lighting switch, and the pearls
+
+The owner reported the paused card in Faceoff and elsewhere, and asked for the draw sensor to work
+regardless of the lighting "React to inhale" setting. §10's `dia` gate is therefore retired.
+
+**`dia` is not a liveness flag.** `led/dif` is read every 50 ms and taken at face value. A frozen
+reading cannot rise above its own floor, so it never becomes a pull; the detector does not need a
+second path to say "paused". `dia` stays visible as `Lighting alpha` in Sensor check and is still
+never written. If the device really freezes `dif` with `dia` at 0, the meter will stay empty — that
+is a firmware limit, and the only remaining lever would be an owner-approved write to `dia`.
+
+**Terp pearls change the signal, not the heat.** A pearl rattles and blocks air, which adds
+one-sample knocks and short dips mid-pull. `TerpPearlSize` (None/3/4/5/6 mm) widens the start
+confirmation (0.12-0.20 s) and merge window (0.7-1.1 s) and lowers the rise a pull needs
+(0.10-0.07). It is set in Settings -> Device -> Draw sensor, persisted, and pushed into
+`CycleRecorder` only. Temperature, time, boost and every write path are untouched.
+
+**Faceoff temperature climbing.** An armed ramp on the active slot keeps raising the device target
+after the round's fixed target, so temperature adherence would score against the wrong curve.
+`heatSetupBlocker` refuses the round and names Studio -> Ramp. The owner disarms it; Terpy does not.
+
+Verification: 723 XCTest (1 skipped, 0 failures; R13 pearl tuning, chatter, rattle and persistence
+tests), parse clean, spacing/haptics/UI-contract gates green. On-device confirmation is still needed
+for a pull with the lighting switch off.
