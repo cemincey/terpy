@@ -250,8 +250,9 @@ start lead. A pinned reading that never releases is discarded after 30 s instead
 
 **The hold was the phantom.** After a close, the quiet floor is set to the level at release. A
 sensor still sitting at 0.9 is now the floor, not 0.1 above it, so the fade cannot immediately
-start a second pull. A start also has to hold for 0.12 s before it can count, which removes the
-one-sample spike.
+start a second pull. A pause clears the floor again, so the first live sample after Ready becomes
+the new floor instead of being measured against an empty one. A start also has to hold for 0.12 s
+before it can count, which removes the one-sample spike.
 
 **Faceoff timing.** Direct-mode pull segments subtract `postHoldS - startLeadS` (0.35 s), so the
 timing component sees the rip, not the sensor tail. The pull count is still the detector's rising
@@ -260,7 +261,7 @@ edge, so a merged dip stays one pull.
 **Paused is not a dead end.** The Dab meter keeps the paused explanation and adds one tap to
 Light → Motion. It never toggles the device; `dia` is still the owner's switch.
 
-Verification: 717 XCTest (1 skipped, 0 failures; new tests for one-sample noise, two sips, hold/fade
-hit time, pinned discard and Faceoff hold), parse clean on 297 files, spacing/haptics/UI-contract
-gates green. IPA pending. If a soft pull still misses, export the Cycle capture from Sensor check:
-the new rows show the last corrected hit and any discarded pulls.
+Verification: 718 XCTest (1 skipped, 0 failures; new tests for one-sample noise, two sips, hold/fade
+hit time, pinned discard, the pause phantom guard and Faceoff hold), parse clean on 297 files,
+spacing/haptics/UI-contract gates green. IPA pending. If a soft pull still misses, export the Cycle
+capture from Sensor check: the new rows show the last corrected hit and any discarded pulls.
