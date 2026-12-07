@@ -5,7 +5,7 @@ _Updated 2026-12-07 (R14 self-contained screens, R13 draw sensor independence)._
 ## R14 — Every screen is self-contained · 2026-12-07
 
 - **Rule:** a screen never tells the owner to go flip a switch on another screen. If an action needs a setting, the action's own screen shows and changes it. Exempt by design: theme, units, haptics and Reduce Motion (app-wide appearance), a physical connection, and a running cycle.
-- **Faceoff is round-complete.** An armed ramp shows a one-tap **Disarm the ramp** in the Ready bar. Loading the bot's preset now takes the first-connect backup itself (`DeviceStore.ensureFirstConnectBackup`), so the old "Reconnect once and try again" gate and its Settings detour are gone.
+- **Faceoff is round-complete.** An armed ramp shows a one-tap **Disarm the ramp** in the Ready bar. Loading the bot's preset and restoring your own profile both take the first-connect backup themselves (`DeviceStore.ensureFirstConnectBackup`). Restore writes the recorded slot directly, so the old "select that profile on the device first" detour is gone too.
 - **Dab owns its ramp and caps.** `RampHintLine` now shows on Dab with **Disarm** (armed) or **Stop ramp** (running) instead of a chevron to Studio. `HeatLimitsInline` shows on the heat action area and the Faceoff Ready bar: the current never-exceed cap, a warning when the active profile is hotter than the cap, and both cap sliders inline. One cap value app-wide; 590 °F stays the fixed ceiling.
 - **Pearls live on the meter.** A pearl menu sits on the Dab draw meter and the Faceoff Rip Meter, so a rattle is calibrated where the reading is. Settings → Device keeps the same control.
 - **House** already offered its own on-switch; no change needed.

@@ -43,10 +43,11 @@ extension DeviceStore {
         return nil
     }
 
-    /// Write temperature and time to the active profile slot (clamped, verified by read-back).
-    /// Called only after the owner confirms the Bot's Rules load (or a restore). Returns the slot
-    /// and the values that were written, so the round card can show the real target.
-    func loadFaceoffProfile(tempF: Double, seconds: Double) async throws -> (slot: Int, tempF: Double, seconds: Double) {
+    /// Write temperature and time to a profile slot (clamped, verified by read-back). Defaults to the
+    /// active slot for a round; a restore passes the slot it is restoring, so it never needs the
+    /// owner to change the active profile on another screen.
+    func loadFaceoffProfile(tempF: Double, seconds: Double,
+                            slot requestedSlot: Int? = nil) async throws -> (slot: Int, tempF: Double, seconds: Double) {
         guard canLoadFaceoffPreset, let session else {
             throw TerpyError.notConnected
         }
@@ -58,7 +59,7 @@ extension DeviceStore {
                 throw TerpyError.interlock("the first-connect backup couldn't be saved; nothing was written")
             }
         }
-        let slot = activeProfileID
+        let slot = requestedSlot ?? activeProfileID
         let limits = HeatLimits()
         let capped = min(limits.clamp(tempF), max(limits.minF, heat.neverExceedF))   // never-exceed (M8)
         let appliedSeconds: Double

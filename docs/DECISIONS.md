@@ -370,7 +370,7 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 ## 2026-12-07 - R14 screens are self-contained
 - **Rule (owner decision):** every screen and sheet can finish its own job. No screen sends the owner to another screen to flip a gate. Exempt: global appearance (theme, units, haptics, Reduce Motion), physical connection, and the running-cycle lock.
 - **Caps are one rule, shown everywhere they apply.** `HeatLimitsInline` adds the current never-exceed value plus both sliders to the heat action area (Dab/Faceoff) and warns when the active profile is hotter than the cap. The 590 °F ceiling is unchanged; the value is not duplicated per screen.
-- **Faceoff owns the round setup.** Armed ramp -> inline `Disarm the ramp`. Bot's Rules load -> `loadFaceoffProfile` takes the first-connect backup on demand instead of a "reconnect" gate. Restore stays inline.
+- **Faceoff owns the round setup.** Armed ramp -> inline `Disarm the ramp`. Bot's Rules load -> `loadFaceoffProfile` takes the first-connect backup on demand instead of a "reconnect" gate. Restore passes the recorded slot directly (`slot:` parameter), so it no longer requires making that slot active elsewhere; restore stays inline.
 - **Ramp is visible on Dab** with its own Disarm (armed) / Stop ramp (running), replacing the Studio chevron. Studio remains the detailed workbench, not a prerequisite.
 - **Pearls on the meter.** `PearlMenu` on the Dab draw meter and the Faceoff Rip Meter writes the same `SettingsStore.terpPearls` value. Settings -> Device keeps its copy.
 - **Version:** 2.6.1 (build 22), app + widget. V4 moves to 2.6.2 / 23.

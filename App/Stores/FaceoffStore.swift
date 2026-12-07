@@ -460,19 +460,17 @@ final class FaceoffStore {
         }
     }
 
-    /// Put the owner's own temperature and time back on the slot Bot's Rules changed.
+    /// Put the owner's own temperature and time back on the slot Bot's Rules changed. The slot is
+    /// written directly, so the owner never has to make it active somewhere else first.
     func restoreProfile() {
         guard let r = restoreAvailable, !presetBusy else { return }
         if let blocker = device.faceoffPresetBlocker { presetError = blocker; return }
-        guard device.activeProfileID == r.slot else {
-            presetError = "Select profile \(r.slot + 1) on the device first, then restore."
-            return
-        }
         presetBusy = true
         Task {
             defer { presetBusy = false }
             do {
-                _ = try await device.loadFaceoffProfile(tempF: r.previousTempF, seconds: r.previousSeconds)
+                _ = try await device.loadFaceoffProfile(tempF: r.previousTempF, seconds: r.previousSeconds,
+                                                        slot: r.slot)
                 await device.reloadSlots()
                 restoreRecords[r.slot] = nil
                 if loaded?.slot == r.slot { loaded = nil }
