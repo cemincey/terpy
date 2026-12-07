@@ -200,7 +200,7 @@ enum AdviceText {
     static func detail(_ a: CycleAdvice, celsius: Bool) -> String {
         switch a.kind {
         case .noDraw:
-            "The draw sensor gave nothing to score. Check Settings → Advanced → Diagnostics → Sensor check before changing the profile."
+            "The draw sensor gave nothing to score this cycle. Try a slower, firmer pull; if it keeps happening, check the sensor."
         case .earlyPull:
             "Wait for Ready, then draw. Early pulls run cooler and score lower."
         case .hotPeak:

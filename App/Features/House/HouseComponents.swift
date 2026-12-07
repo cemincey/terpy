@@ -192,7 +192,7 @@ enum HouseFormat {
 /// Plain wording for a refused House call.
 enum HouseErrorText {
     static func message(_ error: Error) -> String {
-        if let e = error as? EconomyStoreError, e == .houseOff { return "The House is off in Settings." }
+        if let e = error as? EconomyStoreError, e == .houseOff { return "The House is off." }
         guard let e = error as? HouseError else { return "That didn't go through. Nothing was charged." }
         switch e {
         case .insufficientFunds(_, let needed): return "That needs \(needed) Terps."

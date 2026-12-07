@@ -171,14 +171,15 @@ struct RipMeter: View {
     }
 }
 
-/// The "No draw reading" state both meters share (icon + text, never an empty bar). Points the
-/// owner at Settings → Advanced → Diagnostics → Sensor check.
+/// The "No draw reading" state both meters share (icon + text, never an empty bar).
+/// R14: Sensor check opens from here as a sheet, so a flat reading is diagnosed where it shows up.
 struct NoDrawReading: View {
     @Environment(\.theme) private var theme
     var label: String
     /// R6 F2: "odd reading" variant (the value arrives but never moves).
     var title = "No draw reading"
-    var detail = "Check Settings → Advanced → Diagnostics → Sensor check."
+    var detail = "Terpy isn't getting a value from the draw sensor."
+    @State private var showSensor = false
 
     var body: some View {
         let p = theme.palette
@@ -196,11 +197,31 @@ struct NoDrawReading: View {
                     .foregroundStyle(p.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(label): \(title). \(detail)")
+            Spacer(minLength: Space.s)
+            Button { showSensor = true } label: {
+                Text("Sensor check")
+                    .font(theme.type.caption.weight(.bold))
+                    .foregroundStyle(p.accentText)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(TTapStyle())
+            .accessibilityHint("Shows the live draw sensor without leaving this screen")
+            .accessibilityIdentifier("draw.sensorCheck")
         }
         .frame(minHeight: 30)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label): \(title). \(detail)")
+        .sheet(isPresented: $showSensor) {
+            NavigationStack {
+                SensorCheckView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { showSensor = false }
+                        }
+                    }
+            }
+        }
     }
 }
 
