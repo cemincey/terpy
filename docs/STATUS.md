@@ -13,7 +13,8 @@ _Updated 2026-12-07 (V3 V2 Dab Prep/Live split)._
 - **Screenshot harness:** `testH_DabStates` captures Prep at default type, Prep at AccessibilityXXXL and Live, via a new `-dab prep|live` launch override; existing screen names and markers are unchanged.
 - **Version:** 2.5.1 (build 18), app + widget.
 - **Verification (local):** `Packages/TerpyKit` `swift test` — 712 tests, 1 skipped, 0 failures (known OneDrive symlink exit code). `swiftc -parse` clean on App/Extensions and Package sources. `check-spacing.ps1`, `check-haptics.ps1`, `check-ui-contract.ps1` pass.
-- **Not verified:** no CI IPA or screenshot run, no artifact inspection, no rendered-image judgment, no on-device cycle. V2 acceptance still needs one real Proxy cycle and visual review.
+- **Verification (CI):** `Unsigned IPA` run `47841843074` green. Artifact `build-output/v3-v2/Terpy-2.5.1-unsigned.ipa`: app `com.terpy.app` 2.5.1/18, widget `com.terpy.app.widgets` 2.5.1/18, Live Activities + `group.com.terpy.app`; binary contains `DabPrepView`, `DabLiveView`, `DabLiveDock`, `DabContextStrip`, `JournalStubView`, `PrimitivesPreviewScreen`. Screenshot run `47848704752` green: 62 images in `build-output/v3-v2/screenshots/`, including `signal-dark-home-prep`, `signal-dark-home-prep-axxxl` and `signal-dark-home-live`.
+- **Not verified:** images were not visually judged in this Windows/model session; no real Proxy cycle. V2 acceptance still needs an owner look at the screenshots and one real cycle (soft pull counts, heat-up does not, one rip stays one pull).
 
 ## V3 V1 — Layout system and visual foundation (code-complete locally) · 2026-12-07
 
@@ -22,9 +23,11 @@ _Updated 2026-12-07 (V3 V2 Dab Prep/Live split)._
 - **Contract gate:** blocks `theme.id ==/!=` in `App/Features`, `Font.custom(` in app/extension code, and new raw `Color`/gradient usage in `App/Features` (legacy true-color/canvas files explicitly allowlisted until migrated).
 - **Behaviour:** no feature-screen behaviour/routing/heat/BLE/protocol changes intended; existing screenshot screen names still resolve.
 - **Version:** 2.5.0 (build 17), app + widget.
-- **Verification (local):** `Packages/TerpyKit` `swift test` — 712 tests, 1 skipped, 0 failures (known OneDrive symlink exit code behavior). `swiftc -parse` clean across `App/`, `Extensions/`, `Packages/TerpyKit/Sources` (286 files total previously; parse pass reported BAD=0). `check-spacing.ps1`, `check-haptics.ps1`, `check-ui-contract.ps1` pass.
-- **Not verified:** no CI IPA run, no CI screenshot run, no artifact inspection/download, no on-device check, no rendered-visual review. V1 plan expects 1 IPA + 1 screenshot run; not triggered.
-- **Commits:** `ec7a0b7` primitives/gate/preview, `5810d54` version bump. Faceoff draw-sensor pause/count fix committed separately as `d02a18a` before V1.
+- **Verification (local):** `Packages/TerpyKit` `swift test` — 712 tests, 1 skipped, 0 failures (known OneDrive symlink exit code behavior). `swiftc -parse` clean across `App/`, `Extensions/`, `Packages/TerpyKit/Sources`. `check-spacing.ps1`, `check-haptics.ps1`, `check-ui-contract.ps1` pass.
+- **CI catch (2026-12-07):** the first IPA run found two real compile errors local `swiftc -parse` cannot see: `Band` and `Hero` read their `content` closure as a property. Fixed in `1e27070` (`content()`), then the IPA went green. Parse checks alone are not proof of compilation.
+- **Verification (CI):** `Unsigned IPA` run `47841843074` green; artifact `build-output/v3-v2/Terpy-2.5.1-unsigned.ipa` (2.5.1 / 18, widget 2.5.1 / 18, Live Activities + App Group). Screenshot run `47848704752` green.
+- **Not verified:** no on-device check and no owner visual review. The screenshots exist (see V2) but were not judged visually in this Windows session.
+- **Commits:** `ec7a0b7` primitives/gate/preview, `5810d54` version bump, `1e27070` content-builder fix. Faceoff draw-sensor pause/count fix committed separately as `d02a18a` before V1.
 
 ## V3 V0 — Baseline and contract (docs only) · 2026-12-05
 

@@ -332,4 +332,5 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Link/timing notes:** stable explanation moved to Settings -> Device ("Link & timing"), while Dab keeps only contextual warnings.
 - **No heat/BLE/protocol changes:** Stop, Boost, cooldown, emergency and clamp confirmation stay on the existing `DeviceStore`/`HeatStore` paths. No auto-start.
 - **Version:** 2.5.1 (build 18), app + widget.
-- **Verification:** 712 TerpyKit tests/1 skipped/0 failures, parse clean, spacing/haptics/UI-contract gates green. CI IPA/screenshots and one real Proxy cycle still outstanding.
+- **Verification:** 712 TerpyKit tests/1 skipped/0 failures, parse clean, spacing/haptics/UI-contract gates green. IPA run `47841843074` green and artifact checked (2.5.1/18 app + widget). Screenshot run `47848704752` green (62 images, including Prep/Live/Prep-AX). Real Proxy cycle and owner visual review still outstanding.
+- **Lesson:** local `swiftc -parse` is syntax-only. The first CI archive caught missing `content()` calls in the V1 `Band`/`Hero` primitives. Always let the IPA compile before calling a slice code-complete.
