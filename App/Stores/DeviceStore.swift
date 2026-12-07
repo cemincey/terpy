@@ -325,12 +325,13 @@ final class DeviceStore {
     // MARK: Screenshots
 
     /// A fixed, representative "mid-session" state for deterministic screenshots (no session runs).
-    func freezeForScreenshots() {
+    /// `prep` freezes the Dab idle state so the screenshot run can capture Prep and Live separately.
+    func freezeForScreenshots(prep: Bool = false) {
         tearDown()
         source = .demo
         profiles = Self.demoChips
         activeProfileID = 2
-        frozen = (.active, 561, 24, 1)
+        frozen = prep ? (.idle, 72, 0, 0) : (.active, 561, 24, 1)
         link = .connected
         heat.notificationsEnabled = false
         sessions.use(demo: true)

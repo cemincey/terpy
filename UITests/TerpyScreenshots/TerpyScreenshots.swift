@@ -41,6 +41,18 @@ final class TerpyScreenshots: XCTestCase {
         shoot(theme: "glassware", appearance: "light", screen: "primitives", suffix: "-light")
     }
 
+    /// V2: Dab is two states now. Capture Prep (idle) and Live (frozen cycle) explicitly, plus Prep
+    /// at the largest text size so the one-screenful claim can be judged from images.
+    @MainActor func testH_DabStates() {
+        shoot(theme: "signal", appearance: "dark", screen: "home",
+              extra: ["-dab", "prep"], suffix: "-prep")
+        shoot(theme: "signal", appearance: "dark", screen: "home",
+              extra: ["-dab", "prep", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
+              suffix: "-prep-axxxl")
+        shoot(theme: "signal", appearance: "dark", screen: "home",
+              extra: ["-dab", "live"], suffix: "-live")
+    }
+
     /// R9: the three new themes on the surfaces that carry their signature. Vellum is the only one
     /// with a light variant, so it is captured both ways.
     @MainActor func testF_NewThemes() {

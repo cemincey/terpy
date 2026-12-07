@@ -168,7 +168,8 @@ final class AppModel {
             }
         }
         if shots {
-            device.freezeForScreenshots()
+            // V2 screenshot harness: `-dab prep` captures the idle state; default is Live.
+            device.freezeForScreenshots(prep: arg("dab") == "prep")
         } else {
             activateSource()
             // Synthesize every cue once at launch (no audio files; nothing plays from this).
