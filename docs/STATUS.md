@@ -10,7 +10,7 @@ _Updated 2026-12-07 (R14 self-contained screens, R13 draw sensor independence)._
 - **Pearls live on the meter.** A pearl menu sits on the Dab draw meter and the Faceoff Rip Meter, so a rattle is calibrated where the reading is. Settings → Device keeps the same control.
 - **Sensor check opens from the meter.** `NoDrawReading` (Dab and Faceoff) presents `SensorCheckView` in a sheet with a Done button instead of saying "check Settings → Advanced". The recap advice and the House-off refusal no longer point at another screen.
 - **Left alone on purpose:** claiming a device, iOS Bluetooth permission and a running cycle are physical states, not hidden settings. Theme, units, haptics and Reduce Motion stay global because they change appearance, not whether something works.
-- **House** already offered its own on-switch; no change needed.
+- **House** already offered its own on-switch; no change needed on its own screens. The Faceoff pre-round wager card now offers that switch when the House is off, instead of silently hiding wagers.
 - **Version:** 2.6.1 (build 22), app + widget. V4 moves to 2.6.2 / 23.
 - **Verification (local):** parse clean; spacing/haptics/UI-contract gates pass; TerpyKit unchanged at 723 tests. IPA pending.
 

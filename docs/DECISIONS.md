@@ -375,5 +375,6 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Pearls on the meter.** `PearlMenu` on the Dab draw meter and the Faceoff Rip Meter writes the same `SettingsStore.terpPearls` value. Settings -> Device keeps its copy.
 - **Sensor check is inline.** A flat draw reading shows a `Sensor check` button that presents `SensorCheckView` in a sheet (Done closes it), replacing the "Settings -> Advanced -> Diagnostics" instruction. Recap advice and the House-off refusal were reworded for the same reason.
 - **Exempt and deliberately not duplicated:** physical connection/claiming, iOS Bluetooth permission, the running-cycle lock, and app-wide appearance (theme, units, haptics, Reduce Motion).
+- **House-off wagers:** the Faceoff pre-round card shows a one-tap `Turn on` instead of hiding wagers with no explanation. House screens keep their own switch.
 - **Version:** 2.6.1 (build 22), app + widget. V4 moves to 2.6.2 / 23.
 - **Verification:** parse clean, three UI gates green, 723 TerpyKit tests unchanged. IPA pending.

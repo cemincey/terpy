@@ -4,6 +4,7 @@
 - Dab shows when a ramp is armed or running and lets you disarm or stop it right there.
 - The pearl size is selectable right on the draw meter in Dab and Faceoff (Settings -> Device still has it too).
 - A flat draw reading now has a Sensor check button right there, so you don't have to dig through Settings -> Advanced to see the raw sensor.
+- If the House is off, the Faceoff pre-round card offers a Turn on button instead of quietly hiding wagers.
 - Theme, temperature units, haptics and Reduce Motion stay app-wide on purpose; they change how everything looks, not whether anything works.
 
 ## v2.6.1 (build 21) - Draw sensor works independently of lighting, terp pearls, Faceoff ramp guard
