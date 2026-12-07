@@ -183,6 +183,9 @@ struct ThemeTypography: Sendable {
     var numeralsHero: Font  // dial temperature
     var numerals: Font      // stats, gauges
     var numeralsSmall: Font
+    // V3 display scale (system fonts only).
+    var displayNumber: Font = .system(size: 72, weight: .semibold, design: .rounded).monospacedDigit()
+    var heroNumber: Font = .system(size: 96, weight: .semibold, design: .rounded).monospacedDigit()
 }
 
 struct ThemeShape: Sendable {
@@ -209,6 +212,11 @@ struct ThemeSpacing: Sendable {
     var rowGap: CGFloat = Space.m
     /// Gap between a title and its caption.
     var captionGap: CGFloat = Space.xs
+    // V3 geometry roles.
+    var rowHeight: CGFloat = 56
+    var heroInset: CGFloat = 0
+    var bandGap: CGFloat = Space.xl
+    var bandRule: CGFloat = 1
 }
 
 struct ThemeMotion: Sendable {

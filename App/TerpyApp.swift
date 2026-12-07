@@ -54,6 +54,11 @@ struct RootView: View {
         ZStack {
             if model.contrastProbe {
                 AlchemyContrastProbe()
+            } else if model.showPrimitives {
+                NavigationStack {
+                    PrimitivesPreviewScreen()
+                }
+                .transition(theme.revealTransition)
             } else if model.hasOnboarded {
                 ShellView()
                     .transition(theme.revealTransition)

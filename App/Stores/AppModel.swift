@@ -84,6 +84,8 @@ final class AppModel {
     /// `ShellView` shows it through this flag, so any screen can open it with `openSettings()`.
     var showSettings = false
     func openSettings() { showSettings = true }
+    /// V1: internal Demo/screenshot-only primitives preview.
+    var showPrimitives = false
     /// True while a screen's own Start/Stop/Boost row (`HeatActionArea`) is on screen. The shell's
     /// cycle strip hides then, so Stop is never shown twice, and returns the moment it scrolls away.
     var inlineHeatActionsVisible = false
@@ -149,6 +151,10 @@ final class AppModel {
                 hasOnboarded = true
                 selectedTab = .home
                 showSettings = true
+            } else if screen == "primitives" {
+                hasOnboarded = true
+                selectedTab = .home
+                showPrimitives = true
             } else {
                 hasOnboarded = false
                 onboardingStep = switch screen {

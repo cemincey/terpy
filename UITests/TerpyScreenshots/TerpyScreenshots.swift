@@ -35,6 +35,12 @@ final class TerpyScreenshots: XCTestCase {
         }
     }
 
+    /// V1: primitives preview (layout-system contract) captured once for baseline comparison.
+    @MainActor func testG_Primitives() {
+        shoot(theme: "signal", appearance: "dark", screen: "primitives")
+        shoot(theme: "glassware", appearance: "light", screen: "primitives", suffix: "-light")
+    }
+
     /// R9: the three new themes on the surfaces that carry their signature. Vellum is the only one
     /// with a light variant, so it is captured both ways.
     @MainActor func testF_NewThemes() {
