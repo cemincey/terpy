@@ -54,6 +54,15 @@ struct DabLiveView: View {
                 onAdjust: adjust,
                 onLongPress: nil
             )
+            // R15: the same halo, scaled to the live dial.
+            .background {
+                SessionAura(mood: SessionMood.read(phase: model.deviceAvailable ? dev.phase : .idle,
+                                                   draw: dev.heat.drawLevel,
+                                                   drawing: dev.heat.isDrawing),
+                            draw: dev.heat.drawLevel,
+                            diameter: ax ? 220 : 190,
+                            animated: !model.screenshotMode)
+            }
             .environment(\.theme, theme.cappingDynamicType(at: .xLarge))
 
             VStack(alignment: .leading, spacing: Space.xs) {

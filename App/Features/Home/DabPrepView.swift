@@ -69,6 +69,15 @@ struct DabPrepView: View {
             onAdjust: adjust,
             onLongPress: { editProfile = true }
         )
+        // R15: the session's halo sits behind the dial and answers heat and pulls.
+        .background {
+            SessionAura(mood: SessionMood.read(phase: model.deviceAvailable ? dev.phase : .idle,
+                                               draw: dev.heat.drawLevel,
+                                               drawing: dev.heat.isDrawing),
+                        draw: dev.heat.drawLevel,
+                        diameter: 300,
+                        animated: !model.screenshotMode)
+        }
         // N3 Ready moment: the ring blooms once. Ring only (the readout stays clear), no touches.
         .overlay {
             ReadyBloom(moment: model.deviceAvailable ? dev.heat.readyMoment : nil, diameter: 300,

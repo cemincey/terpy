@@ -135,7 +135,19 @@ struct TScreen<Content: View>: View {
         }
         .scrollIndicators(.hidden)
         .clearsTabBar()
-        .background { ThemedBackdrop(animated: !model.screenshotMode).ignoresSafeArea() }
+        .background {
+            ZStack {
+                ThemedBackdrop(animated: !model.screenshotMode)
+                // R15: the room changes with the session (idle → heat → ready → pull → cool).
+                SessionGlow(mood: SessionMood.read(phase: model.deviceAvailable ? model.device.phase : .idle,
+                                                   draw: model.device.heat.drawLevel,
+                                                   drawing: model.device.heat.isDrawing),
+                            animated: !model.screenshotMode)
+                // R15: one burst across the whole screen the moment the chamber is ready.
+                ReadyBurst(moment: model.device.heat.readyMoment, animated: !model.screenshotMode)
+            }
+            .ignoresSafeArea()
+        }
         .toolbar(showsNavBar ? .visible : .hidden, for: .navigationBar)
         .toolbarBackground(.hidden, for: .navigationBar)
         .accessibilityIdentifier("screen.\(id)")

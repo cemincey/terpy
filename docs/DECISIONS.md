@@ -378,3 +378,11 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **House-off wagers:** the Faceoff pre-round card shows a one-tap `Turn on` instead of hiding wagers with no explanation. House screens keep their own switch.
 - **Version:** 2.6.1 (build 22), app + widget. V4 moves to 2.6.2 / 23.
 - **Verification:** parse clean, three UI gates green, 723 TerpyKit tests unchanged. CI run `47926859781` green; `build-output/r14/Terpy-2.6.1-unsigned.ipa` verified (2.6.1/22 app + widget appex, App Group, 120 Hz flag, all R14 strings, no stale "Settings → Advanced" or "House is off in Settings" text).
+
+## 2026-12-07 - R15: 3.0 scope approved; Feel 2.0 opens the release
+- **Scope (owner):** Chamber check, Adaptive coach, Compare, Race the ghost, One-cycle ramp, Session history v2, Accessory model, Diagnostics advice, Watch Stop (opt-in stretch) — **no mid-cycle override** (still needs its own safety design). Full plan in `docs/R15_3.0_PLAN.md`.
+- **Visual direction (owner):** "kinetic everywhere"; no Calm/Arcade setting, so Reduce Motion is the only off-switch. Home stays readable but is no longer static.
+- **Feel 2.0 foundation:** `SessionMood` reduces phase + draw to drift/glow/spin; `SessionGlow` washes every `TScreen` backdrop; `ReadyBurst` fires once when the chamber hits temperature; `SessionAura` sits behind both hero dials and widens with the pull. All of it reads state only.
+- **Determinism:** Reduce Motion, Reduce Transparency, stepped themes and screenshot mode all render a still frame — no clock-driven pixels in a capture.
+- **Version:** 3.0.0 (build 23) supersedes the planned 2.6.2 / 23.
+- **Verification:** parse clean (174 files), three gates green, TerpyKit untouched. IPA pending.

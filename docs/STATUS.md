@@ -1,6 +1,17 @@
 # Terpy — Status
 
-_Updated 2026-12-07 (R14 self-contained screens, R13 draw sensor independence)._
+_Updated 2026-12-07 (R15 3.0 feel foundation, R14 self-contained screens, R13 draw sensor independence)._
+
+## R15 — 3.0 opens: Feel 2.0 foundation (v3.0.0, build 23) · 2026-12-07
+
+Owner approved the whole 3.0 scope (Chamber check, Adaptive coach, Compare, Race the ghost, One-cycle ramp, Session history v2, Accessory model, Diagnostics advice, Watch Stop as an opt-in stretch) **minus mid-cycle override**, plus a visual overhaul: "kinetic everywhere", no intensity setting, Reduce Motion is the only escape. Plan: `docs/R15_3.0_PLAN.md`.
+
+- **One mood, every screen.** `SessionMood` (calm / warming / ready / drawing / cooling) maps the heat phase and the live draw to three numbers: backdrop drift, accent wash, halo spin. It reads state only; heat, time and the device are untouched.
+- **The room answers the session.** `ThemedBackdrop` gains a `SessionGlow` wash (radial accent, breathing at 30 Hz) behind every `TScreen`, so the colour and speed of the room follow idle → heat → ready → pull → cool. `ReadyBurst` fires one 1.1 s radial burst across the whole screen when the chamber reaches temperature.
+- **The hero is alive.** `SessionAura` sits behind the 300 pt Prep dial and the 190/220 pt Live dial: a bloom that breathes, a sweep that turns faster as you pull, and a ring that widens with the draw.
+- **Always static when it must be:** Reduce Motion, Reduce Transparency, stepped themes, and screenshot mode all fall back to a still frame, so captures stay deterministic.
+- **Version:** 3.0.0 (build 23), app + widget. This supersedes the planned 2.6.2 / 23.
+- **Verification (local):** `swiftc -parse` clean on 174 App/Extensions files; spacing, haptics and UI-contract gates pass; TerpyKit untouched. IPA pending.
 
 ## R14 — Every screen is self-contained · 2026-12-07
 
