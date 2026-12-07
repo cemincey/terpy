@@ -28,6 +28,11 @@ struct HouseWagerCard: View {
                       let quote = economy.quote(botID: persona.id, difficulty: match.config.difficulty) {
                 HouseWagerPicker(store: store, quote: quote, draft: $draft)
             }
+        } else if !economy.houseEnabled, let match = store.match, match.persona != nil,
+                  match.rounds.isEmpty, Self.wagerable(match, model: model) {
+            // R14: the switch that brings wagers back sits here, so the pre-round card never hides a
+            // feature and leaves the owner hunting for Settings.
+            HouseOffInline { economy.houseEnabled = true }
         }
     }
 
@@ -69,6 +74,38 @@ struct HouseWagerCard: View {
     static func wagerable(_ match: FaceoffMatch, model: AppModel) -> Bool {
         let ctx = RewardsHub.coordinator(for: model).wagerContext(for: match)
         return !ctx.isGhost && !ctx.keepItClose
+    }
+}
+
+/// R14: the pre-round card's own switch for a House that is off. One line, one tap, no Settings trip.
+private struct HouseOffInline: View {
+    @Environment(\.theme) private var theme
+    var turnOn: () -> Void
+
+    var body: some View {
+        let p = theme.palette
+        TCard {
+            HStack(spacing: Space.s) {
+                Image(systemName: "dice")
+                    .foregroundStyle(p.textSecondary)
+                    .accessibilityHidden(true)
+                Text("Wagers are off. The House is play money only.")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Space.s)
+                Button(action: turnOn) {
+                    Text("Turn on")
+                        .font(theme.type.caption.weight(.bold))
+                        .foregroundStyle(p.accentText)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(TTapStyle())
+                .accessibilityHint("Turns the House back on so you can wager on this match")
+                .accessibilityIdentifier("house.turnOnInline")
+            }
+        }
     }
 }
 
