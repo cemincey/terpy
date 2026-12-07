@@ -1,3 +1,10 @@
+## v2.5.0 (build 17) - V3 V1 layout foundation
+- Added the V3 layout primitives used by later slices: `Hero`, `Band`, `RuleRow`, `NumberDisplay`, `SectionLabel` and procedural `DitherArt`.
+- Added the V3 display-number and geometry tokens while keeping the nine existing themes intact.
+- Added an internal Demo/screenshot primitives preview (`-screen primitives`) so the layout system can be reviewed before real screens are redesigned.
+- Added a UI-contract gate alongside the spacing/haptics gates, with explicit allowlisting for existing true-color/device/canvas exceptions.
+- No feature behavior, heat path, BLE path, protocol behavior or routing changed in V1.
+
 ## v3.0 V0 (docs) - baseline and contract
 - Terpy 3.0 V0 planning baseline/contract only (no app/UI code, no CI).
 - Recorded baseline: v2.4.4 (build 16), 712 XCTest/1 skipped/0 failures, 286 Swift files parse clean, spacing+haptics gates green, 9 themes unchanged.

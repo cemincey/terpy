@@ -310,3 +310,13 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Comparison baseline capture:** do not spend a separate V0 screenshot run. Fold current real-screen baseline into V1 screenshot run; artifact name uild-output/v3-v1/screenshots/ (existing screen names as baseline) plus the V1 primitives preview in the same run.
 - **Contract:** docs/V3_DESIGN.md defines the V3 token/geometry/motion/accessibility/routing rules. New V3 spacing/type/motion values must be added there (and to theme/Space tokens when applicable); feature-view exceptions require // space-ok: / // ui-ok:.
 - **Guardrails reaffirmed:** no new heat/BLE/protocol path, no auto-start, no theme removal, no 	heme.id branches in feature views, system fonts only, procedural dither only.
+
+## 2026-12-07 - V3 V1 layout primitives and UI contract gate
+- **Scope:** V1 foundation only. No V2 screen split, no routing/tab changes, no heat/BLE/protocol changes.
+- **Primitives:** Added `Hero`, `Band`, `RuleRow`, `NumberDisplay`, `SectionLabel`, `DitherArt` in `App/Components/`. Dither art is procedural (Bayer + gradients + silhouette mask), no imported/bitmap art.
+- **Tokens:** Extended `ThemeSpacing` with V3 geometry roles (`rowHeight`, `heroInset`, `bandGap`, `bandRule`) and `ThemeTypography` with `displayNumber`/`heroNumber`. Kept system fonts.
+- **Preview/harness:** Added Demo/screenshot-only `PrimitivesPreviewScreen` (`screen.primitives`, `-screen primitives`) and screenshot test `testG_Primitives` (signal dark + glassware light). Existing screen names remain unchanged.
+- **UI contract gate:** Added `scripts/check-ui-contract.ps1`. It fails on `theme.id ==/!=` in `App/Features`, `Font.custom(` in app/extension code, and raw `Color`/gradient usage in `App/Features` except explicit `// ui-ok:` or the legacy allowlisted true-color/canvas files.
+- **Version:** 2.5.0 (build 17), app + widget.
+- **Verification:** local `swift test` 712/1 skipped/0 failures (known OneDrive symlink exit code), `swiftc -parse` clean (BAD=0), spacing/haptics/UI-contract gates pass. CI IPA/screenshot not run.
+- **Separate fix committed before V1:** `d02a18a` Faceoff draw-sensor paused state and in-cycle pull counting (no protocol/heat path changes).

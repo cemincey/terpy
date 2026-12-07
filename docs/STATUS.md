@@ -2,6 +2,17 @@
 
 _Updated 2026-12-05 (V3 V0 baseline/contract)._
 
+## V3 V1 — Layout system and visual foundation (code-complete locally) · 2026-12-07
+
+- **Slice:** V1 foundation. No V2 work started in this commit set.
+- **Built:** `Hero`, `Band`, `RuleRow`, `NumberDisplay`, `SectionLabel`, `DitherArt` primitives (`App/Components/`), V3 geometry/display-number tokens in `App/Theme/Theme.swift`, Demo/screenshot-only primitives preview (`App/Features/Settings/PrimitivesPreviewScreen.swift`, routed by `-screen primitives`), screenshot harness case `testG_Primitives` (signal dark + glassware light), and `scripts/check-ui-contract.ps1`.
+- **Contract gate:** blocks `theme.id ==/!=` in `App/Features`, `Font.custom(` in app/extension code, and new raw `Color`/gradient usage in `App/Features` (legacy true-color/canvas files explicitly allowlisted until migrated).
+- **Behaviour:** no feature-screen behaviour/routing/heat/BLE/protocol changes intended; existing screenshot screen names still resolve.
+- **Version:** 2.5.0 (build 17), app + widget.
+- **Verification (local):** `Packages/TerpyKit` `swift test` — 712 tests, 1 skipped, 0 failures (known OneDrive symlink exit code behavior). `swiftc -parse` clean across `App/`, `Extensions/`, `Packages/TerpyKit/Sources` (286 files total previously; parse pass reported BAD=0). `check-spacing.ps1`, `check-haptics.ps1`, `check-ui-contract.ps1` pass.
+- **Not verified:** no CI IPA run, no CI screenshot run, no artifact inspection/download, no on-device check, no rendered-visual review. V1 plan expects 1 IPA + 1 screenshot run; not triggered.
+- **Commits:** `ec7a0b7` primitives/gate/preview, `5810d54` version bump. Faceoff draw-sensor pause/count fix committed separately as `d02a18a` before V1.
+
 ## V3 V0 — Baseline and contract (docs only) · 2026-12-05
 
 - **Slice:** V0 (baseline/contract only). No V1 code started. No CI triggered.
