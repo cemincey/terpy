@@ -436,7 +436,8 @@ struct RampSlotsSection: View {
 
 // MARK: - One-line hint (Dab)
 
-/// "Ramp armed: <name> ›" / "Ramp running: <name> ›": the one line Dab keeps, linking to Studio.
+/// "Ramp running: <name> · Stop ramp" / "Ramp armed: <name> · Disarm": the one line Dab keeps.
+/// The action lives here, so nobody has to open Studio to stop what is changing their heat.
 /// Shows nothing when no ramp is armed or running.
 struct RampHintLine: View {
     @Environment(\.theme) private var theme
@@ -444,30 +445,35 @@ struct RampHintLine: View {
 
     var body: some View {
         let ramps = ProfilesHub.ramps(for: model)
-        let text: String? = if let a = ramps.active { "Ramp running: \(a.profileName)" }
-                            else if let n = ramps.nextRamp { "Ramp armed: \(n.name)" }
-                            else { nil }
-        if let text {
-            Button { model.selectedTab = .studio } label: {
-                HStack(spacing: Space.s) {
-                    Image(systemName: "chart.line.uptrend.xyaxis")
-                        .foregroundStyle(theme.palette.accentText)
-                        .accessibilityHidden(true)
-                    Text(text)
-                        .font(theme.type.callout.weight(.semibold))
-                        .foregroundStyle(theme.palette.textPrimary)
-                        .lineLimit(2)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(theme.type.caption.weight(.bold))
-                        .foregroundStyle(theme.palette.textSecondary)
-                        .accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        if let active = ramps.active {
+            row(text: "Ramp running: \(active.profileName)", action: "Stop ramp") { ramps.cancel() }
+        } else if let next = ramps.nextRamp {
+            row(text: "Ramp armed: \(next.name)", action: "Disarm") { ramps.disarm() }
+        }
+    }
+
+    private func row(text: String, action: String, run: @escaping () -> Void) -> some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "chart.line.uptrend.xyaxis")
+                .foregroundStyle(theme.palette.accentText)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(theme.type.callout.weight(.semibold))
+                .foregroundStyle(theme.palette.textPrimary)
+                .lineLimit(2)
+            Spacer(minLength: Space.s)
+            Button(action: run) {
+                Text(action)
+                    .font(theme.type.caption.weight(.bold))
+                    .foregroundStyle(theme.palette.accentText)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(TTapStyle())
-            .accessibilityHint("Opens Studio")
-            .accessibilityIdentifier("ramp.hint")
+            .accessibilityIdentifier("ramp.inlineAction")
+            .accessibilityHint("\(action) without leaving this screen")
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ramp.hint")
     }
 }

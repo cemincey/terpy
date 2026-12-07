@@ -403,12 +403,15 @@ final class FaceoffStore {
     /// Why the round cannot start yet because the heat settings would be wrong. nil = start.
     /// The round always heats the active device profile, so Bot's Rules must load its preset and
     /// Your Rules must not run on a profile a previous Bot's Rules match changed.
+    /// R14: the round is self-contained. A ramp armed on the active slot would climb past the
+    /// fixed round target, and the Ready bar offers the disarm itself.
+    var rampArmedForRound: Bool { ProfilesHub.ramps(for: model).nextRamp != nil }
+
     var heatSetupBlocker: String? {
         // A ramp armed on the active slot makes the device climb past the round's fixed target.
         // Faceoff scores temperature adherence against that target, so the round would be wrong.
-        // The owner disarms it; Terpy never writes the ramp for a match.
-        if ProfilesHub.ramps(for: model).nextRamp != nil {
-            return "A ramp is armed on profile \(device.activeProfileID + 1), so the heat will climb past the round target. Disarm it in Studio → Ramp first."
+        if rampArmedForRound {
+            return "A ramp is armed on profile \(device.activeProfileID + 1), so the heat will climb past the round target. Disarm it below to play this round."
         }
         switch rules {
         case .botsRules:

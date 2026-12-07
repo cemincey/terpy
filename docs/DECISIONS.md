@@ -366,3 +366,12 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Faceoff temperature climbing.** An armed ramp on the active slot is the likely cause: it keeps raising the device target after the round's fixed target, so temperature adherence would score against the wrong curve. `heatSetupBlocker` now refuses the round and names Studio → Ramp. The owner disarms it; Terpy does not. If the climb happens with no ramp armed, the next capture (Sensor check / cycle CSV) will show whether the target or the chamber is moving.
 - **Version:** 2.6.1 (build 21), app + widget. V4 moves to 2.6.2 / 22.
 - **Verification:** 723 TerpyKit tests/1 skipped/0 failures (new R13 pearl tests), parse clean, all three gates green. IPA run `47919640041` green; artifact `build-output/r13/Terpy-2.6.1-unsigned.ipa` checked (2.6.1/21 app + widget, pearl + ramp-guard strings present, paused strings gone). On-device still has to prove `dif` reports with `dia` at 0.
+
+## 2026-12-07 - R14 screens are self-contained
+- **Rule (owner decision):** every screen and sheet can finish its own job. No screen sends the owner to another screen to flip a gate. Exempt: global appearance (theme, units, haptics, Reduce Motion), physical connection, and the running-cycle lock.
+- **Caps are one rule, shown everywhere they apply.** `HeatLimitsInline` adds the current never-exceed value plus both sliders to the heat action area (Dab/Faceoff) and warns when the active profile is hotter than the cap. The 590 °F ceiling is unchanged; the value is not duplicated per screen.
+- **Faceoff owns the round setup.** Armed ramp -> inline `Disarm the ramp`. Bot's Rules load -> `loadFaceoffProfile` takes the first-connect backup on demand instead of a "reconnect" gate. Restore stays inline.
+- **Ramp is visible on Dab** with its own Disarm (armed) / Stop ramp (running), replacing the Studio chevron. Studio remains the detailed workbench, not a prerequisite.
+- **Pearls on the meter.** `PearlMenu` on the Dab draw meter and the Faceoff Rip Meter writes the same `SettingsStore.terpPearls` value. Settings -> Device keeps its copy.
+- **Version:** 2.6.1 (build 22), app + widget. V4 moves to 2.6.2 / 23.
+- **Verification:** parse clean, three UI gates green, 723 TerpyKit tests unchanged. IPA pending.

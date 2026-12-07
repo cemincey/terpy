@@ -162,21 +162,112 @@ struct HeatActionArea: View {
     @ViewBuilder private var actions: some View {
         let dev = model.device
         let heat = dev.heat
-        if dev.phase.isRunning && dev.phase != .cooldown {
-            StopBoostRow(boostBlockedReason: heat.boostBlockReason, onStop: { dev.stopHeat(source: .userCard) }, onBoost: { dev.boost() })
-        } else if dev.phase == .cooldown {
-            VStack(alignment: .leading, spacing: Space.s) {
-                // Stop stays reachable through cooldown too (a guard against a stuck heater state).
-                TButton("Stop", systemImage: "stop.fill", kind: theme.surface == .plate ? .destructive : .secondary, fullWidth: true) { dev.stopHeat(source: .userCard) }
-                    .accessibilityLabel("Stop heat")
-                    .accessibilityIdentifier("action.stop")
-                Label("Cooling down. Start unlocks when the cycle ends.", systemImage: "lock.fill")
-                    .font(theme.type.caption)
-                    .foregroundStyle(theme.palette.textSecondary)
+        VStack(alignment: .leading, spacing: Space.s) {
+            if dev.phase.isRunning && dev.phase != .cooldown {
+                StopBoostRow(boostBlockedReason: heat.boostBlockReason, onStop: { dev.stopHeat(source: .userCard) }, onBoost: { dev.boost() })
+            } else if dev.phase == .cooldown {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    // Stop stays reachable through cooldown too (a guard against a stuck heater state).
+                    TButton("Stop", systemImage: "stop.fill", kind: theme.surface == .plate ? .destructive : .secondary, fullWidth: true) { dev.stopHeat(source: .userCard) }
+                        .accessibilityLabel("Stop heat")
+                        .accessibilityIdentifier("action.stop")
+                    Label("Cooling down. Start unlocks when the cycle ends.", systemImage: "lock.fill")
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                }
+            } else {
+                HoldToStartButton(title: startTitle, blockedReason: model.screenshotMode ? nil : heat.startBlockReason) { dev.startHeat() }
             }
-        } else {
-            HoldToStartButton(title: startTitle, blockedReason: model.screenshotMode ? nil : heat.startBlockReason) { dev.startHeat() }
+            HeatLimitsInline()
         }
+    }
+}
+
+/// R14: the never-exceed / warn caps are one rule for the whole app, but every screen that starts
+/// or boosts heat can read and change them right here. No detour to Settings, and no silent clamp.
+struct HeatLimitsInline: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    @State private var expanded = false
+
+    var body: some View {
+        let settings = M8Hub.settings(model)
+        let unit = model.units
+        let profileF = Double(model.device.activeProfile.tempF)
+        VStack(alignment: .leading, spacing: Space.s) {
+            Button {
+                withAnimation(theme.motion.ease(0.2)) { expanded.toggle() }
+            } label: {
+                HStack(spacing: Space.s) {
+                    Image(systemName: "gauge.with.dots.needle.67percent")
+                        .foregroundStyle(theme.palette.textSecondary)
+                        .accessibilityHidden(true)
+                    Text("Caps · never exceed \(M8Format.temp(settings.neverExceedF, unit))")
+                        .font(theme.type.caption.weight(.semibold))
+                        .foregroundStyle(theme.palette.textSecondary)
+                    Spacer(minLength: 0)
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(theme.type.caption.weight(.bold))
+                        .foregroundStyle(theme.palette.textSecondary)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(TTapStyle())
+            .accessibilityIdentifier("heat.capsInline")
+            .accessibilityHint("Adjust the heat caps without leaving this screen")
+            if profileF > settings.neverExceedF {
+                Text("\(model.device.activeProfile.name) is \(M8Format.temp(profileF, unit)); this cap starts it at \(M8Format.temp(settings.neverExceedF, unit)).")
+                    .font(theme.type.caption)
+                    .foregroundStyle(theme.palette.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if expanded {
+                TSlider("Warn above", value: Binding(get: { settings.warnAboveF },
+                                                     set: { settings.setCaps(warn: $0, never: settings.neverExceedF) }),
+                        in: SettingsStore.capRange, step: 5) { M8Format.temp($0, unit) }
+                TSlider("Never exceed", value: Binding(get: { settings.neverExceedF },
+                                                       set: { settings.setCaps(warn: min(settings.warnAboveF, $0), never: $0) }),
+                        in: SettingsStore.capRange, step: 5) { M8Format.temp($0, unit) }
+                SettingsNote("One cap for every screen; \(M8Format.temp(590, unit)) is the ceiling.")
+            }
+        }
+    }
+}
+
+/// R14: the chamber pearl size is calibrated on the meter that shows the reading, so a rattle can
+/// be fixed without visiting Settings. One value app-wide.
+struct PearlMenu: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let settings = M8Hub.settings(model)
+        Menu {
+            ForEach(TerpPearlSize.allCases, id: \.self) { size in
+                Button {
+                    settings.terpPearls = size
+                    FeedbackCenter.send(.touchDown, theme: theme)
+                } label: {
+                    if size == settings.terpPearls {
+                        Label(size.label, systemImage: "checkmark")
+                    } else {
+                        Text(size.label)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "circle.grid.3x3.fill")
+                .font(theme.type.caption.weight(.bold))
+                .foregroundStyle(theme.palette.textSecondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Terp pearls")
+        .accessibilityValue(settings.terpPearls.label)
+        .accessibilityHint("Calibrates the draw reading for the pearl in the chamber")
+        .accessibilityIdentifier("draw.pearls")
     }
 }
 
@@ -344,24 +435,28 @@ struct DrawMeter: View {
         let l = min(max(level, 0), 1)
         let pulling = l >= PullThresholds.markLevel || seconds > 0
         let label = seconds > 0 ? String(format: "Hit %.1f s", seconds) : (pulling ? "Drawing" : "Draw")
-        return HStack(spacing: Space.m) {
-            Image(systemName: pulling ? "wind" : "wind.circle")
-                .foregroundStyle(pulling ? p.accentText : p.textSecondary)
-            TMeter(fraction: l, height: 10, fill: p.accent2, minFill: 8)
-                .animation(theme.motion.track, value: l)
-            Text(label)
-                .font(theme.type.caption.weight(.semibold))
-                .foregroundStyle(p.textSecondary)
-                .lineLimit(1)
-                .fixedSize()
-                .frame(minWidth: 58, alignment: .leading)
-            Text("\(puffs)")
-                .font(theme.type.numeralsSmall)
-                .foregroundStyle(p.textPrimary)
-                .accessibilityLabel("\(puffs) puffs")
+        return HStack(spacing: Space.s) {
+            HStack(spacing: Space.m) {
+                Image(systemName: pulling ? "wind" : "wind.circle")
+                    .foregroundStyle(pulling ? p.accentText : p.textSecondary)
+                TMeter(fraction: l, height: 10, fill: p.accent2, minFill: 8)
+                    .animation(theme.motion.track, value: l)
+                Text(label)
+                    .font(theme.type.caption.weight(.semibold))
+                    .foregroundStyle(p.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(minWidth: 58, alignment: .leading)
+                Text("\(puffs)")
+                    .font(theme.type.numeralsSmall)
+                    .foregroundStyle(p.textPrimary)
+                    .accessibilityLabel("\(puffs) puffs")
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Draw \(Int(l * 100)) percent, \(seconds > 0 ? String(format: "hit %.1f seconds, ", seconds) : "")\(puffs) puffs this cycle")
+            Spacer(minLength: 0)
+            PearlMenu()
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Draw \(Int(l * 100)) percent, \(seconds > 0 ? String(format: "hit %.1f seconds, ", seconds) : "")\(puffs) puffs this cycle")
     }
 }
 

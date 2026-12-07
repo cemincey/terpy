@@ -774,6 +774,16 @@ final class DeviceStore {
         heat.setBoostDelta(await session.readBoostDeltaF())
     }
 
+    /// Retry the first-connect backup now (a write's own prerequisite). Read-only on the device.
+    /// Returns true when a backup is on file afterwards.
+    @discardableResult
+    func ensureFirstConnectBackup() async -> Bool {
+        if backupURL != nil { return true }
+        guard !isDemo, let session, let info, case .device(let id) = source else { return false }
+        await backUpIfFirstConnect(session, info: info, deviceID: id)
+        return backupURL != nil
+    }
+
     /// §7.1 step 3: byte-exact backup of all slots + settings, once per device, before any write.
     private func backUpIfFirstConnect(_ session: DeviceSession, info: DeviceInfo, deviceID: UUID) async {
         if let existing = BackupStore.firstConnectBackup(for: deviceID) {

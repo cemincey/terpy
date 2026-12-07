@@ -1,3 +1,10 @@
+## v2.6.1 (build 22) - Every screen handles its own setup
+- No screen sends you to another screen to flip a switch. Heat caps are adjustable right on the Dab and Faceoff screens, with a warning when your profile is hotter than the cap.
+- Faceoff can disarm an armed ramp with one tap in the Ready bar, and loading the bot's preset takes the first-connect backup itself. No "reconnect and try again" detour.
+- Dab shows when a ramp is armed or running and lets you disarm or stop it right there.
+- The pearl size is selectable right on the draw meter in Dab and Faceoff (Settings -> Device still has it too).
+- Theme, temperature units, haptics and Reduce Motion stay app-wide on purpose; they change how everything looks, not whether anything works.
+
 ## v2.6.1 (build 21) - Draw sensor works independently of lighting, terp pearls, Faceoff ramp guard
 - The draw meter no longer depends on the lighting "React to inhale" switch. The sensor reading is used as it arrives; you won't see a "Draw sensor paused" card in Dab, Faceoff or anywhere else.
 - Settings -> Device has a new Draw sensor section: pick your terp pearl size (None, 3, 4, 5 or 6 mm). Pearls rattle the airflow, so Terpy widens its pull windows and slightly lowers the rise a pull needs. Heat, temperature and time are not affected.

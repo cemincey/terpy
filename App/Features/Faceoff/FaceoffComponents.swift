@@ -146,24 +146,28 @@ struct RipMeter: View {
     private var meter: some View {
         let p = theme.palette
         let hot = level > warnAt
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            HStack {
-                Text(label)
-                    .font(theme.type.caption.weight(.semibold))
-                    .foregroundStyle(p.textSecondary)
-                Spacer()
-                if hot {
-                    Label("Ease off", systemImage: "exclamationmark.triangle.fill")
-                        .font(theme.type.caption.weight(.bold))
-                        .foregroundStyle(p.warning)
+        return HStack(alignment: .top, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack {
+                    Text(label)
+                        .font(theme.type.caption.weight(.semibold))
+                        .foregroundStyle(p.textSecondary)
+                    Spacer()
+                    if hot {
+                        Label("Ease off", systemImage: "exclamationmark.triangle.fill")
+                            .font(theme.type.caption.weight(.bold))
+                            .foregroundStyle(p.warning)
+                    }
                 }
+                TMeter(fraction: level, height: 12, fill: hot ? p.warning : p.accent, minFill: 6,
+                       marker: warnAt <= 1 ? warnAt : nil)
             }
-            TMeter(fraction: level, height: 12, fill: hot ? p.warning : p.accent, minFill: 6,
-                   marker: warnAt <= 1 ? warnAt : nil)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityValue("\(Int((level * 100).rounded())) percent\(hot ? ", too hard" : "")")
+            PearlMenu()
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue("\(Int((level * 100).rounded())) percent\(hot ? ", too hard" : "")")
     }
 }
 

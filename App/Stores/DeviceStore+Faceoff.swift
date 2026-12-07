@@ -29,18 +29,17 @@ extension DeviceStore {
         return try? await session.readDraw()
     }
 
-    /// Bot's Rules can write the active slot only when connected, idle, and (on a real device)
-    /// after the first-connect backup exists, so the owner's profile can always be restored.
+    /// Bot's Rules can write the active slot only when connected and idle. The first-connect
+    /// backup is taken on demand by `loadFaceoffProfile`, so this screen never sends the owner
+    /// elsewhere for it.
     var canLoadFaceoffPreset: Bool {
-        guard session != nil, link.isConnected, !phase.isRunning else { return false }
-        return isDemo || backupURL != nil
+        session != nil && link.isConnected && !phase.isRunning
     }
 
     /// Why Bot's Rules can't load right now (plain language), or nil if it can.
     var faceoffPresetBlocker: String? {
         if session == nil || !link.isConnected { return "Connect your device (or turn on Demo mode) first." }
         if phase.isRunning { return "Wait for the current heat cycle to finish." }
-        if !isDemo && backupURL == nil { return "Terpy needs the first-connect backup before it changes a profile. Reconnect once and try again." }
         return nil
     }
 
@@ -50,6 +49,14 @@ extension DeviceStore {
     func loadFaceoffProfile(tempF: Double, seconds: Double) async throws -> (slot: Int, tempF: Double, seconds: Double) {
         guard canLoadFaceoffPreset, let session else {
             throw TerpyError.notConnected
+        }
+        // R14: the backup is this action's own prerequisite, so it is taken here instead of asking
+        // the owner to reconnect or visit another screen.
+        if !isDemo, backupURL == nil {
+            await ensureFirstConnectBackup()
+            guard backupURL != nil else {
+                throw TerpyError.interlock("the first-connect backup couldn't be saved; nothing was written")
+            }
         }
         let slot = activeProfileID
         let limits = HeatLimits()

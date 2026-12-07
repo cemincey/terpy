@@ -208,7 +208,15 @@ struct FaceoffPreRoundView: View {
                 DisabledReason("Loading the profile. Ready unlocks when it's done.")
             } else if let blocker {
                 DisabledReason(blocker)
+                if store.rampArmedForRound {
+                    TButton("Disarm the ramp", systemImage: "scissors", fullWidth: true) {
+                        ProfilesHub.ramps(for: model).disarm()
+                        FeedbackCenter.send(.confirmed)
+                    }
+                    .accessibilityHint("Removes the ramp from the active profile so the round holds its target")
+                }
             }
+            HeatLimitsInline()
         }
         .pinnedBar()
         .confirmationDialog(stakeDialogTitle, isPresented: $askAboutStake, titleVisibility: .visible) {

@@ -27,6 +27,7 @@ struct DabPrepView: View {
                     heroDial(dev)
                     DabHeader(onProfiles: { quickProfiles = true }, onEdit: { editProfile = true })
                     DabContextStrip()
+                    RampHintLine()
                     primaryActions
                     PrepLookDots()
                     if let due = M8Hub.care(model).dueSummary {
