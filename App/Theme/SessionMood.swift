@@ -114,12 +114,12 @@ struct ReadyBurst: View {
         .opacity(spread < 1 ? 1 : 0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onChange(of: moment) { _, new in
-            guard animated, !theme.reduceMotion, new != nil else { return }
+        .task(id: moment) {
+            guard animated, !theme.reduceMotion, theme.motion.stepped == nil, moment != nil else { return }
             spread = 0
-            DispatchQueue.main.async {
-                withAnimation(.easeOut(duration: 1.1)) { spread = 1 }
-            }
+            // One frame later, so the reset is committed before the fade starts.
+            try? await Task.sleep(for: .milliseconds(20))
+            withAnimation(.easeOut(duration: 1.1)) { spread = 1 }
         }
     }
 }
