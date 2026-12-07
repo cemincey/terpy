@@ -237,6 +237,7 @@ struct PrepLookDots: View {
                                 .font(theme.type.caption)
                                 .foregroundStyle(selected ? p.accentText : p.textSecondary)
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.7)
                         }
                         .frame(minWidth: 44, minHeight: 44)
                     }
