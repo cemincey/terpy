@@ -1,3 +1,9 @@
+## v2.5.1 (build 18) - Dab: Prep and Live
+- Dab is two states now. Idle it is Prep: one slim status line, the 300 pt dial, the profile line, one hold-to-dab action, three look dots and one last-session line. A cycle hands the screen to Live: smaller dial, the largest timer, the full-width graph and draw meter, and pinned Stop + Boost.
+- The removed cards moved to real destinations: quick presets behind the profile line, recent cycles and the last session into a new Journal stub, link/timing notes into Settings -> Device, timers into one contextual row only while armed, care into Care, and Today/House into Play.
+- Nothing about heat changed: draw meter, live pulls, hit time, boost, Stop, cooldown, emergency handling and clamp confirmation behave as in v2.4.4. No new heat, BLE or protocol path.
+- The themes, tab routes and screenshot screen names are unchanged.
+
 ## v2.5.0 (build 17) - V3 V1 layout foundation
 - Added the V3 layout primitives used by later slices: `Hero`, `Band`, `RuleRow`, `NumberDisplay`, `SectionLabel` and procedural `DitherArt`.
 - Added the V3 display-number and geometry tokens while keeping the nine existing themes intact.

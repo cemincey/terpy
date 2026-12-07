@@ -1,6 +1,18 @@
 # Terpy — Status
 
-_Updated 2026-12-05 (V3 V0 baseline/contract)._
+_Updated 2026-12-07 (V3 V2 Dab Prep/Live split)._
+
+## V3 V2 — Dab: Prep and Live (code-complete locally) · 2026-12-07
+
+- **Slice:** V2 only. `App/Features/Home/HomeView.swift` is now the Dab root; it switches between `DabPrepView` and `DabLiveView` by `model.device.phase.isRunning`, inside the same tab and NavigationStack.
+- **Prep:** slim `StatusRail`, 300 pt hero dial with `ReadyBloom`/long-press edit, profile line (tap = quick profiles, pencil = editor), one `HeatActionArea`, three procedural look dots, contextual Care/timer lines only when relevant, and one last-session line. `TScreen` still scrolls at accessibility sizes; the core group is tightened for a 6.1-inch default-type viewport.
+- **Live:** smaller dial plus the largest timer (`NumberDisplay`), full-bleed `HeatGraph`, unchanged `DrawMeter` (pulls, hit time, sensor paused), contextual briefing strip, multi-dab session line, and pinned `DabLiveDock` with Stop + Boost. The shell `CycleStrip` hides while the dock is visible (`inlineHeatActionsVisible`), so Stop is never doubled.
+- **Moved, not lost:** quick presets → profile-line sheet; profiles entry/ramp hint → Tune/Studio; session card/recap/recent cycles → recap on Prep after a cycle and the new `JournalStubView` (`screen.journal`); theme invite → Settings → Theme/Appearance; link/timing notes → Settings → Device (`Link & timing`); timers → one contextual row only while reload/session is armed; care → `CareView`; Today/House → Play.
+- **Context strips:** pending write, device-button start, link lost and timing disagreement show as `DabContextStrip` above the action (no card). A failed stop is still surfaced by the shell's `ActionErrorBanner`.
+- **Unchanged:** draw meter/live pulls/hit time/boost/Stop/cooldown/emergency handling, clamp confirmation, heat/BLE/protocol paths, tab routes and screenshot screen names. No new heat path; no auto-start.
+- **Version:** 2.5.1 (build 18), app + widget.
+- **Verification (local):** `Packages/TerpyKit` `swift test` — 712 tests, 1 skipped, 0 failures (known OneDrive symlink exit code). `swiftc -parse` clean on App/Extensions and Package sources. `check-spacing.ps1`, `check-haptics.ps1`, `check-ui-contract.ps1` pass.
+- **Not verified:** no CI IPA or screenshot run, no artifact inspection, no rendered-image judgment, no on-device cycle. V2 acceptance still needs one real Proxy cycle and visual review.
 
 ## V3 V1 — Layout system and visual foundation (code-complete locally) · 2026-12-07
 

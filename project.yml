@@ -1,4 +1,4 @@
-# XcodeGen spec — the source of truth for the Xcode project. Never hand-edit Terpy.xcodeproj
+﻿# XcodeGen spec — the source of truth for the Xcode project. Never hand-edit Terpy.xcodeproj
 # (it is gitignored and regenerated with `xcodegen generate`). See TERPY_MASTER_PROMPT.md §5.1, §8/§9.
 name: Terpy
 options:
@@ -39,8 +39,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app
-        MARKETING_VERSION: "2.5.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "2.5.1"
+        CURRENT_PROJECT_VERSION: "18"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon   # App/Resources/Assets.xcassets (Tagged "T", §8.4)
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Sage AppIcon-GrandaddyPurp AppIcon-Kief AppIcon-GoldLeaf AppIcon-ResinDrop AppIcon-LungsOfSteel AppIcon-Alchemy"   # N2 §3.4 alternates
         GENERATE_INFOPLIST_FILE: YES
@@ -67,8 +67,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app.widgets
-        MARKETING_VERSION: "2.5.0"     # keep equal to the app's
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "2.5.1"     # keep equal to the app's
+        CURRENT_PROJECT_VERSION: "18"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/TerpyWidgets-Info.plist   # NSExtension point + TerpyAppGroupID
         INFOPLIST_KEY_CFBundleDisplayName: Terpy
@@ -93,3 +93,4 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"            # XCTest UI code; keeps strict-concurrency noise out of a test-only target
         SWIFT_STRICT_CONCURRENCY: minimal
+

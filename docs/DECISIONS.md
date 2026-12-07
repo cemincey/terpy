@@ -320,3 +320,15 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Version:** 2.5.0 (build 17), app + widget.
 - **Verification:** local `swift test` 712/1 skipped/0 failures (known OneDrive symlink exit code), `swiftc -parse` clean (BAD=0), spacing/haptics/UI-contract gates pass. CI IPA/screenshot not run.
 - **Separate fix committed before V1:** `d02a18a` Faceoff draw-sensor paused state and in-cycle pull counting (no protocol/heat path changes).
+
+
+## 2026-12-07 - V3 V2 Dab Prep/Live split
+- **States, not tabs:** `HomeView` switches between `DabPrepView` and `DabLiveView` on `device.phase.isRunning`; no tab or route changes. Both keep `screen.home`.
+- **Prep is one screenful:** 300 pt dial remains the only hero; quick presets move behind a tap on the profile line, looks become three dots, and the removed cards move to Settings/Tune/Journal/Play. The core group uses `Space.m` internals so a 6.1-inch default-type screen stays compact.
+- **Live is the instrument:** smaller dial + largest timer, full-bleed graph, unchanged `DrawMeter`, contextual briefing/session lines, and a pinned Stop/Boost dock. The dock sets `inlineHeatActionsVisible` so the shell `CycleStrip` does not duplicate Stop; it clears on disappear so other tabs keep the strip.
+- **Journal stub:** `JournalStubView` (`screen.journal`) is the V2 destination for last-session/recent cycles. V6 replaces it with the real Vault Journal.
+- **Context:** pending write, device-button start, link lost and timing disagreement are one `DabContextStrip` above the action. Failed stops stay in the shell `ActionErrorBanner`.
+- **Link/timing notes:** stable explanation moved to Settings -> Device ("Link & timing"), while Dab keeps only contextual warnings.
+- **No heat/BLE/protocol changes:** Stop, Boost, cooldown, emergency and clamp confirmation stay on the existing `DeviceStore`/`HeatStore` paths. No auto-start.
+- **Version:** 2.5.1 (build 18), app + widget.
+- **Verification:** 712 TerpyKit tests/1 skipped/0 failures, parse clean, spacing/haptics/UI-contract gates green. CI IPA/screenshots and one real Proxy cycle still outstanding.

@@ -62,6 +62,7 @@ struct DeviceSettingsView: View {
         let settings = M8Hub.settings(model)
         TScreen(id: "settings.device", title: "Device settings", subtitle: dev.deviceName, showsNavBar: true, mode: .laboratory) {
             capsCard(settings)
+            connectionNotesCard
 
             if dev.settingsSession == nil {
                 TCard {
@@ -108,6 +109,38 @@ struct DeviceSettingsView: View {
     }
 
     // MARK: Cards
+
+    /// Link and timing notes moved here from the Dab scroll in V2. Contextual strips on Dab still
+    /// say when something is wrong; this is the stable explanation.
+    private var connectionNotesCard: some View {
+        let p = theme.palette
+        let dev = model.device
+        return VStack(alignment: .leading, spacing: theme.space.rowGap) {
+            TSectionLabel(text: "Link & timing")
+            TCard {
+                SettingsValueRow("Connection", dev.link.label)
+                if let detail = dev.link.detail {
+                    Text(detail)
+                        .font(theme.type.callout)
+                        .foregroundStyle(p.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text("If the Puffco app is open, close it — only one app can hold the connection. Wake the device with a button press if Terpy can't find it.")
+                    .font(theme.type.callout)
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(TimingDisagreement.explanation)
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let d = dev.deviceRemainingDifference {
+                    Text("Right now the device says \(d)s left.")
+                        .font(theme.type.caption)
+                        .foregroundStyle(p.textSecondary)
+                }
+            }
+        }
+    }
 
     private func capsCard(_ settings: SettingsStore) -> some View {
         let unit = model.units
