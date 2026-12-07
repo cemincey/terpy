@@ -40,6 +40,8 @@ final class FaceoffStore {
         var cappedWindow = false
         /// N1 §2.1: no draw value for more than 2 s while heating — the Rip Meter says so.
         var drawMissing = false
+        /// R11: the device paused dynamic inhale (/p/app/led/dia is 0), so the reading is frozen.
+        var drawPaused = false
     }
 
     struct MatchResult: Equatable {
@@ -573,6 +575,7 @@ final class FaceoffStore {
         let raw: Double
         var gotDraw = true
         var directLevel: Double?
+        let drawPaused = direct && device.heat.drawSensorPaused
         if device.isDemo {
             raw = synth.sample(time: t, holding: demoHolding)
         } else if direct {
@@ -580,8 +583,8 @@ final class FaceoffStore {
             // adaptive normalizer treats the Proxy's pinned 0-1 inhale reading as a maximum, so
             // pulls either scored at full strength or were absorbed into the baseline.
             raw = device.latestDrawRaw ?? lastRaw
-            directLevel = device.heat.drawLevel
-            gotDraw = !device.heat.drawSensorPaused
+            directLevel = drawPaused ? 0 : device.heat.drawLevel
+            gotDraw = !drawPaused
                 && (device.latestDrawAt.map { Date().timeIntervalSince($0) < 2 } ?? false)
         } else if let r = await device.faceoffDraw() {
             raw = r
@@ -592,7 +595,8 @@ final class FaceoffStore {
         guard stage == .live, var engine = self.engine else { return false }
         lastRaw = raw
         if gotDraw { lastDrawAt = t }
-        let drawMissing = state.isInCycle && t - (lastDrawAt ?? -.infinity) > 2
+        if live.drawPaused != drawPaused { live.drawPaused = drawPaused }
+        let drawMissing = !drawPaused && state.isInCycle && t - (lastDrawAt ?? (live.heatStartedAt ?? t)) > 2
         if live.drawMissing != drawMissing { live.drawMissing = drawMissing }
         let tempF = device.heaterF
         let directPulling: Bool? = direct ? device.heat.isDrawing : nil
@@ -604,7 +608,10 @@ final class FaceoffStore {
 
         if direct {
             let drawing = device.heat.isDrawing
-            if drawing, !wasDirectPulling, engine.phase == .live { live.pulls += 1 }
+            // Count pull starts whenever the device is in a cycle. The home meter counts via
+            // InhaleMeter during ready/active/fading; gating on engine.phase == .live hid real
+            // pulls before the scored window opened (preheat/ready edge) in faceoffs.
+            if drawing, !wasDirectPulling, state.isInCycle { live.pulls += 1 }
             wasDirectPulling = drawing
             live.level = device.heat.drawLevel
             live.hitSeconds = device.heat.drawSeconds

@@ -134,9 +134,18 @@ struct RipMeter: View {
     var label: String
     /// N1 §2.1: the sensor gave nothing for > 2 s during a cycle — say so instead of an empty bar.
     var noReading = false
+    /// R11: the device paused dynamic inhale (/p/app/led/dia is 0), so the reading is frozen.
+    var paused = false
 
     var body: some View {
-        if noReading { NoDrawReading(label: label) } else { meter }
+        if paused {
+            NoDrawReading(label: label, title: "Draw sensor paused",
+                          detail: "React to inhale is off. Turn it on in Tune -> Lights -> Motion.")
+        } else if noReading {
+            NoDrawReading(label: label)
+        } else {
+            meter
+        }
     }
 
     private var meter: some View {
