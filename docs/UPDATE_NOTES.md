@@ -3,6 +3,7 @@
 - Faceoff can disarm an armed ramp with one tap in the Ready bar, and loading the bot's preset takes the first-connect backup itself. No "reconnect and try again" detour.
 - Dab shows when a ramp is armed or running and lets you disarm or stop it right there.
 - The pearl size is selectable right on the draw meter in Dab and Faceoff (Settings -> Device still has it too).
+- A flat draw reading now has a Sensor check button right there, so you don't have to dig through Settings -> Advanced to see the raw sensor.
 - Theme, temperature units, haptics and Reduce Motion stay app-wide on purpose; they change how everything looks, not whether anything works.
 
 ## v2.6.1 (build 21) - Draw sensor works independently of lighting, terp pearls, Faceoff ramp guard
