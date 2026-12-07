@@ -200,6 +200,10 @@ public struct CycleRecorder: Sendable {
     public var livePoints: [CyclePoint] { current?.points ?? [] }
     public var liveBoostCount: Int { current?.boosts.count ?? 0 }
     public var liveDrawCount: Int { drawSensorMode == .direct01 ? directPuffs : puffs.count }
+    /// R12: pulls the direct detector threw away because the sensor stayed pinned.
+    public var drawDiscardedCount: Int { drawSensorMode == .direct01 ? inhale.discardedPulls : 0 }
+    /// R12: lag/hold-corrected duration of the last direct pull.
+    public var lastDirectPullS: Double { drawSensorMode == .direct01 ? inhale.lastPullS : 0 }
     public var liveSource: RecordedCycle.Source? { current?.source }
     public func elapsed(at t: Double) -> Double? { current.map { Swift.max(0, t - $0.startT) } }
 
@@ -215,7 +219,7 @@ public struct CycleRecorder: Sendable {
     }
 
     /// Feed one draw reading, independent of a full telemetry tick. The fast draw sampler uses
-    /// this so the meter gets 5-6 samples a second instead of one per poll.
+    /// this so the meter gets ~15-20 samples a second instead of one per poll.
     @discardableResult
     public mutating func ingestDraw(raw: Double, time: Double, live: Bool = true) -> Double {
         let level: Double

@@ -235,6 +235,12 @@ struct ThemeMotion: Sendable {
         if stepped != nil { return reduceMotion ? .stepped(.instant) : .stepped(.medium) }
         return .easeInOut(duration: reduceMotion ? 0.15 : 0.3)
     }
+    /// Live values (draw meter, dial needles, telemetry) change many times a second. A short
+    /// ease-out follows them at 120 Hz without a spring's overshoot or lag.
+    var track: Animation {
+        if let stepped { return reduceMotion ? .stepped(.instant) : .stepped(stepped) }
+        return reduceMotion ? .linear(duration: 0.08) : .easeOut(duration: 0.12)
+    }
 }
 
 struct Theme: Sendable {

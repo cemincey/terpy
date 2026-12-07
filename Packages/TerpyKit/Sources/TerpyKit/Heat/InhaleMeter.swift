@@ -18,15 +18,19 @@ public enum DrawSensorMode: String, Sendable, Equatable, Codable {
 ///
 /// The absolute level varies by device and by how hard the pull is: one owner's recording pegs at
 /// 1.0, another only reaches ~0.6 unless the pull is hard. A fixed 0.90 start therefore missed
-/// ordinary pulls. The meter now tracks the quiet floor and starts when the reading rises
+/// ordinary pulls. The meter tracks the quiet floor and starts when the reading rises
 /// `startRise` above it, with an absolute floor (`minStartLevel`) above the documented ~0.4 idle
 /// wobble. A reading that starts high and stays high (a held preheat value, or a sensor that is
 /// pinned) never rises above its own baseline, so it cannot become a 30 s hit.
 ///
-/// The reading lags the real pull by about 0.4 s at the start and 0.6 s at the end, so the
-/// reported pull time is corrected by those constants. The display level only rises while a pull
-/// is active and falls quickly after it ends, which stops the 5 s sensor fade from looking like a
-/// 5 s draw.
+/// R12: the coarse 180 ms sampler made a short sip a coin flip and let a single noisy sample count
+/// as a hit. A start now has to hold for `startConfirmS` before it can count, a release close to the
+/// quiet floor ends at the first low sample, and only a shallow dip waits out the merge window. A
+/// reading pinned for `maxPullS` is discarded instead of being recorded as a very long hit.
+///
+/// The reading lags the real pull by about 0.4 s at the start and 0.6 s at the end, so the reported
+/// pull time is corrected by those constants. The display level only rises while a pull is active
+/// and falls quickly after it ends, which stops the 5 s sensor fade from looking like a 5 s draw.
 ///
 /// Pure value type: no I/O, no timers, no BLE traffic.
 public struct InhaleMeter: Sendable, Equatable {
@@ -44,19 +48,33 @@ public struct InhaleMeter: Sendable, Equatable {
         public var minPullS: Double = 0.35
         /// The sensor sees a pull about this long after it really starts.
         public var startLeadS: Double = 0.55
-        /// ...and it lets go about this long after it really ends.
-        public var endLagS: Double = 0.6
+        /// The sensor holds its pinned value about this long after the pull really ends. The
+        /// reported hit time subtracts it; otherwise every pull looked ~1 s long.
+        public var postHoldS: Double = 0.9
+        /// A fall this far below the pull's peak marks the start of the release. A pinned 0-1
+        /// sensor does not fade gradually, so this catches the end long before the 5 s tail.
+        public var releaseDrop: Double = 0.1
+        /// A relative drop must persist this long before it ends the pull. A short airflow dip
+        /// that recovers is still one rip.
+        public var releaseConfirmS: Double = 0.5
         /// A dip below the end level shorter than this is the same pull. Real pulls often wobble at
         /// the sensor for a fraction of a second; splitting one rip into two made each look short.
         public var mergeGapS: Double = 0.7
         /// How fast the bar falls after a pull ends, in level per second.
         public var releasePerS: Double = 4
-        /// A frozen reading is not an eternal pull. End it after this long.
+        /// A frozen reading is not an eternal pull. End it after this long and discard it.
         public var maxPullS: Double = 30
         /// How quickly the quiet floor follows a fall (fast) and a rise (slow). A real pull
         /// outruns the slow rise; a preheat fade pulls the floor down quickly.
         public var baselineFallPerSample: Double = 0.8
         public var baselineRisePerSample: Double = 0.04
+        /// A start must hold this long before it can count. One noisy sample is not a hit.
+        public var startConfirmS: Double = 0.12
+        /// A release closer than this to the quiet floor is a real release. It closes at the first
+        /// low sample instead of waiting the whole merge window.
+        public var deepDipRise: Double = 0.12
+        /// A deep release must persist this long. A one-sample dropout is not the end of a pull.
+        public var endConfirmS: Double = 0.1
         public init() {}
     }
 
@@ -66,8 +84,10 @@ public struct InhaleMeter: Sendable, Equatable {
         public var inPull: Bool
         public var pullStarted: Bool
         public var pullEnded: Bool
-        /// This sample completed a pull that met `minPullS`.
+        /// This sample completed a pull that met `minPullS` and held long enough to confirm.
         public var counted: Bool
+        /// The pull ran into the stuck-sensor guard and was thrown away.
+        public var abandoned: Bool = false
         /// Live hit time while pulling; 0 when not.
         public var seconds: Double
         public var span: Double
@@ -77,18 +97,28 @@ public struct InhaleMeter: Sendable, Equatable {
     public private(set) var inPull = false
     /// Lifetime pulls seen by this meter (the recorder keeps its own per-cycle count).
     public private(set) var puffs = 0
+    /// Pulls thrown away by the stuck-sensor guard (diagnostics; never a hit).
+    public private(set) var discardedPulls = 0
     /// Duration of the last completed pull, lag-corrected.
     public private(set) var lastPullS: Double = 0
     public private(set) var level: Double = 0
     private var startedAt: Double?
+    /// True once the start has held for `startConfirmS`; only a confirmed pull can count.
+    private var startConfirmed = false
+    /// Highest level seen during this pull. The release is a fall from this value, not the slow
+    /// fade crossing a fixed threshold.
+    private var peak: Double = 0
     private var lastTime: Double?
+    private var lastLiveTime: Double?
     /// The quiet floor this cycle, learned from live samples while not pulling. nil until the
     /// first live sample after preheat (or after a paused sensor). A held high value becomes the
     /// floor, so it cannot start a pull by itself.
     private var baseline: Double?
     /// The sample where the reading first fell below the end level. The pull is only closed once
-    /// the merge gap passes, so a short dip stays one hit.
+    /// the merge gap (or the shorter deep-release window) passes, so a short dip stays one hit.
     private var pendingEndAt: Double?
+    /// True when the dip reached the quiet floor (a real release, not a shallow wobble).
+    private var pendingEndDeep = false
 
     public init(config: Config = Config()) {
         self.config = config
@@ -97,12 +127,17 @@ public struct InhaleMeter: Sendable, Equatable {
     public mutating func reset() {
         inPull = false
         puffs = 0
+        discardedPulls = 0
         lastPullS = 0
         level = 0
         startedAt = nil
+        startConfirmed = false
+        peak = 0
         lastTime = nil
+        lastLiveTime = nil
         baseline = nil
         pendingEndAt = nil
+        pendingEndDeep = false
     }
 
     /// Feed one reading. `live` is false when the Proxy says dynamic inhale is off (`/p/app/led/dia`
@@ -117,7 +152,9 @@ public struct InhaleMeter: Sendable, Equatable {
         lastTime = time
         let isLive = live && raw.isFinite
         let v = isLive ? Swift.min(Swift.max(raw, 0), 1) : 0
-        if !isLive {
+        if isLive {
+            lastLiveTime = time
+        } else {
             // Frozen, or heat-up. Forget the quiet floor so the first live sample after Ready
             // becomes the new baseline instead of inheriting a preheat value.
             baseline = nil
@@ -125,49 +162,74 @@ public struct InhaleMeter: Sendable, Equatable {
         var started = false
         var ended = false
         var counted = false
-        let endLevel = self.endLevel
+        var abandoned = false
 
-        // Close a pull once its short dip has lasted longer than the merge gap. Closing at the
-        // dip's first low sample keeps the hit time from growing by the merge window.
-        if inPull, let endAt = pendingEndAt, time - endAt >= config.mergeGapS {
-            let corrected = Swift.max(0, endAt - (startedAt ?? endAt) + config.startLeadS - config.endLagS)
-            inPull = false
+        // A paused sensor or a finished cycle ends the pull at the last live sample. It can count
+        // only if it had already confirmed as a real pull.
+        if !isLive, inPull {
+            let result = close(at: lastLiveTime ?? startedAt ?? time, countIfConfirmed: true, floor: 0)
+            // Keep the "first live sample becomes the floor" rule: a held preheat or paused value
+            // must not be measured against an empty floor and start a phantom pull.
+            baseline = nil
             ended = true
-            lastPullS = corrected
-            if corrected >= config.minPullS {
-                puffs += 1
-                counted = true
-            }
-            startedAt = nil
-            pendingEndAt = nil
+            counted = result
             level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
         }
 
         if inPull {
-            // A reading that comes back inside the merge gap is the same pull: cancel the pending
-            // end and keep the original start time.
-            if let endAt = pendingEndAt, v >= endLevel, time - endAt < config.mergeGapS {
-                pendingEndAt = nil
+            // A start has to hold for a moment. Until it does, a single noisy sample cannot count.
+            if !startConfirmed, v >= startLevel, let startedAt,
+               time - startedAt >= config.startConfirmS {
+                startConfirmed = true
             }
-            if pendingEndAt == nil {
-                level = Swift.max(level, v)
-                if v < endLevel { pendingEndAt = time }
-            } else {
-                // The sensor has let go; let the bar fall while we wait out the merge gap.
-                level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
-            }
-            let rawDuration = (pendingEndAt ?? time) - (startedAt ?? time)
-            if rawDuration >= config.maxPullS {
-                let corrected = Swift.max(0, rawDuration + config.startLeadS - config.endLagS)
-                inPull = false
-                ended = true
-                lastPullS = corrected
-                if corrected >= config.minPullS {
-                    puffs += 1
-                    counted = true
+
+            if let endAt = pendingEndAt {
+                let waited = time - endAt
+                if v < endLevel, v < (baseline ?? 0) + config.deepDipRise {
+                    pendingEndDeep = true
                 }
-                startedAt = nil
-                pendingEndAt = nil
+                if pendingEndDeep, waited >= config.endConfirmS {
+                    // A release to the quiet floor ends at the first low sample, so the hit time
+                    // does not grow by the merge window. A one-sample dropout cannot get here.
+                    counted = close(at: endAt, countIfConfirmed: true, floor: v)
+                    ended = true
+                } else if v > peak - config.releaseDrop / 2, waited < config.mergeGapS {
+                    // The reading came back: a short airflow dip, not the end of the rip.
+                    pendingEndAt = nil
+                    pendingEndDeep = false
+                } else if !pendingEndDeep, waited >= config.releaseConfirmS {
+                    // The pinned value has started to fall and has not come back. That is the
+                    // release; close where it started so the fade is never part of the hit.
+                    counted = close(at: endAt, countIfConfirmed: true, floor: v)
+                    ended = true
+                } else if waited >= config.mergeGapS {
+                    // A shallow dip that will not recover: close where it started.
+                    counted = close(at: endAt, countIfConfirmed: true, floor: v)
+                    ended = true
+                }
+            }
+            if inPull {
+                if pendingEndAt == nil {
+                    peak = Swift.max(peak, v)
+                    level = Swift.max(level, v)
+                    if v <= peak - config.releaseDrop || v < endLevel {
+                        pendingEndAt = time
+                        pendingEndDeep = v < (baseline ?? 0) + config.deepDipRise
+                    }
+                } else {
+                    // The sensor has let go; let the bar fall while we wait out the merge gap.
+                    level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
+                }
+                // A pinned sensor is not a 30 s hit. Throw it away instead of recording it.
+                let span = (pendingEndAt ?? time) - (startedAt ?? time)
+                if span >= config.maxPullS {
+                    _ = close(at: pendingEndAt ?? time, countIfConfirmed: false, floor: v)
+                    discardedPulls += 1
+                    abandoned = true
+                    ended = true
+                }
+            }
+            if ended {
                 level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
             }
         } else if isLive {
@@ -178,9 +240,12 @@ public struct InhaleMeter: Sendable, Equatable {
                 level = Swift.max(0, Swift.min(v, level - config.releasePerS * dt))
             } else if v >= startLevel {
                 inPull = true
+                startConfirmed = false
                 started = true
                 startedAt = time
                 pendingEndAt = nil
+                pendingEndDeep = false
+                peak = v
                 level = v
             } else {
                 updateBaseline(with: v)
@@ -191,7 +256,24 @@ public struct InhaleMeter: Sendable, Equatable {
         }
 
         return Output(level: level, inPull: inPull, pullStarted: started, pullEnded: ended,
-                      counted: counted, seconds: seconds, span: 1)
+                      counted: counted, abandoned: abandoned, seconds: seconds, span: 1)
+    }
+
+    /// Close the pull at `end`. Returns `true` only when it met the minimum and had confirmed.
+    private mutating func close(at end: Double, countIfConfirmed: Bool, floor: Double) -> Bool {
+        let corrected = Swift.max(0, end - (startedAt ?? end) + config.startLeadS - config.postHoldS)
+        let counts = countIfConfirmed && startConfirmed && corrected >= config.minPullS
+        // The sensor often stays high for a moment after the pull. Make that the quiet floor so
+        // the tail cannot immediately start a second, phantom pull.
+        baseline = Swift.max(baseline ?? 0, floor)
+        inPull = false
+        startConfirmed = false
+        startedAt = nil
+        pendingEndAt = nil
+        pendingEndDeep = false
+        lastPullS = corrected
+        if counts { puffs += 1 }
+        return counts
     }
 
     /// The level a pull must reach. `minStartLevel` clears the documented idle wobble; the rise
@@ -221,3 +303,4 @@ public struct InhaleMeter: Sendable, Equatable {
         return Swift.max(0, end - startedAt + config.startLeadS)
     }
 }
+

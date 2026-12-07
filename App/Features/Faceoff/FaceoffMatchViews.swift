@@ -424,7 +424,7 @@ struct FaceoffLiveView: View {
                     .foregroundStyle(p.textSecondary)
             }
             if store.opponent?.bot != nil {
-                TimelineView(.animation(minimumInterval: theme.motion.stepped == nil ? 1.0 / 30 : 0.12)) { ctx in
+                TimelineView(.animation(minimumInterval: theme.motion.stepped == nil ? MotionCadence.frame : 0.12)) { ctx in
                     let level = store.botLevel(at: ctx.date)
                     VStack(alignment: .leading, spacing: Space.s) {
                         RipMeter(level: level, warnAt: store.scoring.pullWarnThreshold, label: "\(store.opponentName)'s draw")

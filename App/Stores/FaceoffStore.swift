@@ -194,7 +194,7 @@ final class FaceoffStore {
     @ObservationIgnored private var wasDirectPulling = false
 
     static let disconnectGraceSeconds = 15.0
-    static let sampleInterval = Duration.milliseconds(200)
+    static let sampleInterval = Duration.milliseconds(50)
 
     init(model: AppModel) {
         self.model = model

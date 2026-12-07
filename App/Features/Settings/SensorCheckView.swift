@@ -67,7 +67,11 @@ struct SensorCheckView: View {
                     }
                     row("Level", "\(Int((snap.meterLevel * 100).rounded())) %")
                     row("Hit", snap.drawing ? String(format: "%.1f s", snap.meterSeconds) : "\u{2014}")
+                    row("Last hit", snap.lastPullS > 0 ? String(format: "%.2f s", snap.lastPullS) : "\u{2014}")
                     row("Puffs", "\(snap.puffs)")
+                    if snap.discardedPulls > 0 {
+                        row("Discarded", "\(snap.discardedPulls) (sensor stayed pinned)")
+                    }
                 } else {
                     Text("Connect a device to see which detector the meter is using.")
                         .font(theme.type.caption)

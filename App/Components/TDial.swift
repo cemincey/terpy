@@ -121,7 +121,7 @@ struct TDial: View {
         let f = temperatureFraction
         if heaterKnown && f > 0.01, let halo = theme.glowColor(onControl: false, tint: profileColor) {
             let baseRadius: CGFloat = theme.glow?.radius ?? 18
-            TimelineView(.animation(minimumInterval: 1.0 / 20)) { context in
+            TimelineView(.animation(minimumInterval: MotionCadence.particles)) { context in
                 let t: Double = context.date.timeIntervalSinceReferenceDate
                 let wave: Double = 0.5 + 0.5 * sin(t * 2 * Double.pi / 3.0)
                 DialArc(from: 0, to: f, capDegrees: capDegrees)
@@ -412,7 +412,7 @@ struct DialHead<Dot: Shape>: View {
 
     var body: some View {
         if pulsing {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+            TimelineView(.animation(minimumInterval: MotionCadence.frame)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 let wave: Double = 0.5 + 0.5 * sin(t * 4)
                 head(glow: 0.35 + 0.35 * wave)
@@ -436,7 +436,7 @@ struct VaporWisps: View {
     var color: Color
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+        TimelineView(.animation(minimumInterval: MotionCadence.particles)) { context in
             Canvas { ctx, size in
                 let t = context.date.timeIntervalSinceReferenceDate
                 var rng = SeededRNG(seed: 0xBEEF)
@@ -464,7 +464,7 @@ struct LeafSpecks: View {
     private static let count = 16
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+        TimelineView(.animation(minimumInterval: MotionCadence.particles)) { context in
             Canvas { ctx, size in
                 let t = context.date.timeIntervalSinceReferenceDate
                 var rng = SeededRNG(seed: 0x5A6E)

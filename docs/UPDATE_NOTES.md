@@ -1,3 +1,11 @@
+## v2.6.1 (build 20) - Draw fixes, 120 Hz and smoother motion
+- The draw meter now samples the sensor about 20 times a second instead of five, and a pull has to hold before it counts. One noisy sample is no longer a hit.
+- Hit time follows the release, not the sensor's long fade: a short sip reports roughly its real length, a pinned reading is thrown away instead of becoming a very long hit, and the hold after a pull cannot start a phantom second pull.
+- Faceoff uses the same corrected pull timing, so Rip Score timing matches what you actually did.
+- If the draw sensor is paused, the Dab screen says so and gives you one tap to Light -> Motion. Terpy still never turns it on for you.
+- 120 Hz is enabled on ProMotion phones; the dial, Faceoff meter and live values can render at the full refresh rate, with particles and backdrops kept at sensible rates. Live values use a short ease-out instead of a spring, and numbers transition smoothly.
+- Nothing about heat changed: no new heat or BLE path, no auto-start, no write to the inhale switch. Themes, tabs and the Studio workbenches behave as in v2.6.0.
+
 ## v2.6.0 (build 19) - Studio: profiles, ramps and light in one place
 - The Tune tab is now **Studio**: one rack of three live modules. Profile shows the active slot, its temperature and the library count; Ramp shows the shape, a sparkline and whether it is armed, running or off; Light shows the colours the device reports (or "Not verified yet"). Each module opens its full workbench.
 - Profiles is a workbench now. The four device slots sit at the top as cartridges — tap a slot to pick a profile and write it, or drag a library cartridge onto a slot. Built-in presets are a shelf, not a hidden control. Library rows are cartridges with a temperature colour band.

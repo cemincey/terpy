@@ -237,6 +237,13 @@ public struct RipScorer: Sendable {
             }
             if ended, var c = current {
                 c.end = s.time
+                if direct {
+                    // The pinned sensor keeps its high value through the post-pull hold, so a
+                    // segment built from `drawPulling` is longer than the real rip. Remove the
+                    // hold and add back the start lead the detector already accounts for.
+                    let correction = InhaleMeter.Config().postHoldS - InhaleMeter.Config().startLeadS
+                    c.start = Swift.min(c.end, c.start + correction)
+                }
                 pulls.append(c)
                 current = nil
             }

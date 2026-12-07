@@ -28,6 +28,9 @@ extension DeviceStore {
         var meterSeconds: Double
         var drawing: Bool
         var puffs: Int
+        /// R12: stuck-sensor pulls thrown away, and the last corrected hit duration.
+        var discardedPulls: Int
+        var lastPullS: Double
         static func == (a: SensorSnapshot, b: SensorSnapshot) -> Bool {
             a.reading == b.reading && a.readCount == b.readCount && a.readFailures == b.readFailures
                 && a.format == b.format && a.watchBytes == b.watchBytes && a.watchAt == b.watchAt
@@ -36,6 +39,7 @@ extension DeviceStore {
                 && a.mode == b.mode && a.alpha == b.alpha && a.paused == b.paused
                 && a.meterLevel == b.meterLevel && a.meterSeconds == b.meterSeconds
                 && a.drawing == b.drawing && a.puffs == b.puffs
+                && a.discardedPulls == b.discardedPulls && a.lastPullS == b.lastPullS
         }
     }
 
@@ -54,7 +58,8 @@ extension DeviceStore {
                               cycleFlat: drawMonitor.health == .flat, cycleCSV: drawMonitor.csv,
                               mode: drawSensorMode, alpha: alpha, paused: drawSensorPaused,
                               meterLevel: heat.drawLevel, meterSeconds: heat.drawSeconds,
-                              drawing: heat.isDrawing, puffs: heat.liveDrawCount)
+                              drawing: heat.isDrawing, puffs: heat.liveDrawCount,
+                              discardedPulls: heat.drawDiscardedCount, lastPullS: heat.lastDirectPullS)
     }
 
     /// Session clock "now", to age a `DrawReading`.

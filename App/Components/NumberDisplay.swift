@@ -14,6 +14,9 @@ struct NumberDisplay: View {
                 .foregroundStyle(theme.palette.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .contentTransition(theme.motion.stepped == nil && !theme.reduceMotion
+                                   ? .numericText() : .identity)
+                .animation(theme.motion.track, value: value)
             if let unit, !unit.isEmpty {
                 Text(unit)
                     .font(theme.type.callout.weight(.medium))

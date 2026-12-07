@@ -181,6 +181,113 @@ final class R11DrawTests: XCTestCase {
         XCTAssertGreaterThan(meter.lastPullS, 2.5)
     }
 
+    // MARK: - R12: faster sampling, release detection, hit time
+
+    func testOneNoisySampleNeverCounts() {
+        var meter = InhaleMeter()
+        var t = 0.0
+        _ = meter.update(raw: 0, time: t); t += 0.06
+        // A single sample at the pin, then straight back to rest. It must not confirm.
+        _ = meter.update(raw: 1.0, time: t); t += 0.06
+        var ended = false
+        for _ in 0..<20 {
+            let out = meter.update(raw: 0, time: t); t += 0.06
+            if out.pullEnded { ended = true }
+        }
+        XCTAssertTrue(ended)
+        XCTAssertEqual(meter.puffs, 0, "one noisy sample is not a hit")
+    }
+
+    func testTwoSipsAfterAFullReleaseCountTwice() {
+        var meter = InhaleMeter()
+        var t = 0.0
+        _ = meter.update(raw: 0, time: t); t += 0.06
+        for _ in 0..<15 { _ = meter.update(raw: 1.0, time: t); t += 0.06 }   // 0.9 s
+        for _ in 0..<5 { _ = meter.update(raw: 0.0, time: t); t += 0.06 }    // full release
+        for _ in 0..<15 { _ = meter.update(raw: 1.0, time: t); t += 0.06 }
+        for _ in 0..<10 { _ = meter.update(raw: 0.0, time: t); t += 0.06 }
+        XCTAssertEqual(meter.puffs, 2, "a release to rest ends the first sip, not merges it")
+        XCTAssertEqual(meter.discardedPulls, 0)
+    }
+
+    func testHitTimeExcludesThePostPullHoldAndFade() {
+        var meter = InhaleMeter()
+        var t = 0.0
+        _ = meter.update(raw: 0, time: t); t += 0.06
+        // Detect a pin, then the sensor holds, then falls: the hit is the pull, not the tail.
+        for _ in 0..<25 { _ = meter.update(raw: 1.0, time: t); t += 0.06 }    // 1.5 s high
+        for _ in 0..<30 { _ = meter.update(raw: 0.9, time: t); t += 0.06 }    // hold
+        for _ in 0..<40 { _ = meter.update(raw: 0.5, time: t); t += 0.06 }    // fade
+        for _ in 0..<20 { _ = meter.update(raw: 0.0, time: t); t += 0.06 }
+        XCTAssertEqual(meter.puffs, 1)
+        XCTAssertEqual(meter.lastPullS, 1.15, accuracy: 0.2,
+                       "1.5 s at the pin minus the 0.9 s hold plus the 0.55 s lead gives ~1.15 s")
+        XCTAssertLessThan(meter.lastPullS, 2.0, "the 5 s fade must never be part of the hit")
+    }
+
+    func testPinnedSensorIsDiscardedInsteadOfRecorded() {
+        var meter = InhaleMeter()
+        var t = 0.0
+        _ = meter.update(raw: 0, time: t); t += 0.06
+        var abandoned = false
+        var ended = false
+        for _ in 0..<600 {                       // 36 s pinned
+            let out = meter.update(raw: 1.0, time: t); t += 0.06
+            if out.abandoned { abandoned = true }
+            if out.pullEnded { ended = true; break }
+        }
+        XCTAssertTrue(ended)
+        XCTAssertTrue(abandoned)
+        XCTAssertEqual(meter.puffs, 0, "a pinned sensor is not a 30 s hit")
+        XCTAssertEqual(meter.discardedPulls, 1)
+    }
+
+    func testPauseDuringPullDoesNotArmAPhantomPull() {
+        var meter = InhaleMeter()
+        var t = 0.0
+        for _ in 0..<5 { _ = meter.update(raw: 0.1, time: t); t += 0.06 }   // quiet floor
+        for _ in 0..<20 { _ = meter.update(raw: 1.0, time: t); t += 0.06 }  // ~1.2 s pull
+        XCTAssertTrue(meter.inPull)
+        for _ in 0..<3 { _ = meter.update(raw: 0, time: t, live: false); t += 0.06 }  // sensor pauses
+        XCTAssertFalse(meter.inPull)
+        XCTAssertEqual(meter.puffs, 1, "the pull before the pause still counts")
+        // The first live sample after the pause is a held-high value. It becomes the new floor,
+        // not a rising edge.
+        for _ in 0..<6 { _ = meter.update(raw: 0.8, time: t); t += 0.06 }
+        XCTAssertFalse(meter.inPull, "a held value after a pause must not start a phantom pull")
+        XCTAssertEqual(meter.puffs, 1)
+    }
+
+    func testFaceoffDirectSegmentDropsThePostPullHold() {
+        // The sensor pins high for the real rip plus its ~0.9 s hold. A 0.95 s segment is a
+        // 0.6 s rip after the same correction the Dab meter uses.
+        var samples: [FaceoffSample] = []
+        var t = 0.0
+        for _ in 0..<5 {
+            samples.append(FaceoffSample(time: t, tempF: 505, drawRaw: 0, state: .active,
+                                         drawLevel: 0, drawPulling: false))
+            t += 0.19
+        }
+        for _ in 0..<5 {
+            samples.append(FaceoffSample(time: t, tempF: 505, drawRaw: 1, state: .active,
+                                         drawLevel: 1, drawPulling: true))
+            t += 0.19
+        }
+        for _ in 0..<5 {
+            samples.append(FaceoffSample(time: t, tempF: 505, drawRaw: 0, state: .active,
+                                         drawLevel: 0, drawPulling: false))
+            t += 0.19
+        }
+        let report = RipScorer().score(samples, intent: FaceoffProfileIntent(targetTempF: 505),
+                                       windowOpen: 0)
+        XCTAssertEqual(report.pulls.count, 1)
+        let pull = try? XCTUnwrap(report.pulls.first)
+        if let pull {
+            XCTAssertEqual(pull.end - pull.start, 0.6, accuracy: 0.12,
+                           "the hold must not inflate the scored pull")
+        }
+    }
+
     // MARK: - CycleRecorder
 
     private let profile = RecordedCycle.ProfileSnapshot(slot: 1, name: "Test", tempF: 540, timeS: 20)

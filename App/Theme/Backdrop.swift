@@ -167,7 +167,7 @@ private struct CanopyBackdrop: View {
             MeshBackdrop(colors: colors, driftSeconds: nil)
             if !theme.reduceTransparency {
                 if moving {
-                    TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
+                    TimelineView(.animation(minimumInterval: MotionCadence.ambient)) { context in
                         shadows(t: context.date.timeIntervalSinceReferenceDate)
                     }
                 } else {
@@ -214,7 +214,7 @@ private struct MeshBackdrop: View {
         if theme.reduceTransparency || colors.count != 9 {
             theme.palette.background
         } else if let period = driftSeconds, period > 0 {
-            TimelineView(.animation(minimumInterval: 1.0 / 20)) { context in
+            TimelineView(.animation(minimumInterval: MotionCadence.ambient)) { context in
                 mesh(phase: context.date.timeIntervalSinceReferenceDate, period: period)
             }
         } else {

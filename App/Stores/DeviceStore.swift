@@ -138,6 +138,10 @@ final class DeviceStore {
 
     static let tempRangeF: ClosedRange<Double> = HeatLimits().minF...HeatLimits().maxF
 
+    /// R12: the draw sensor is sampled fast enough that a 0.35 s sip is several samples, not a
+    /// coin flip. Each read is awaited, so the real period is the read plus this pause.
+    static let drawSampleInterval = Duration.milliseconds(50)
+
     init(connections: ConnectionManager, key: AccessKey? = AccessKeyProvider.load()) {
         self.connections = connections
         self.key = key
@@ -583,7 +587,7 @@ final class DeviceStore {
             } else if let raw = try? await session.readDraw() {
                 noteFastDraw(raw, time: session.now, live: drawLiveNow)
             }
-            try? await Task.sleep(for: .milliseconds(180))
+            try? await Task.sleep(for: Self.drawSampleInterval)
         }
         if drawSensorPaused {
             drawSensorPaused = false

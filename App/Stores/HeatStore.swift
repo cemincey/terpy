@@ -52,6 +52,9 @@ final class HeatStore {
     /// True when the Proxy says dynamic inhale is off, so `led/dif` is frozen.
     private(set) var drawSensorPaused = false
     private(set) var liveDrawCount = 0
+    /// R12: how many pulls the detector discarded as a stuck sensor, and the last corrected hit.
+    var drawDiscardedCount: Int { recorder.drawDiscardedCount }
+    var lastDirectPullS: Double { recorder.lastDirectPullS }
     private(set) var elapsedS: Double?
     /// R7: the link dropped mid-cycle. The cycle stays on screen (the device may still be heating).
     private(set) var linkLostDuringCycle = false

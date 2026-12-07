@@ -230,3 +230,37 @@ Verification: 712 XCTest (0 failures), parse clean on 286 files, both gates pass
 - Tune the 0.50 / 0.10 / 0.35 constants from that capture if the hit times feel short or long.
 - Add a "draw sensor paused" one-tap route to Lights → Motion (deep link), so the fix is two taps.
 - Remove the hidden Live route after one release.
+
+## 10. R12 — the 180 ms sampler and the 5 s tail
+
+The next owner report was four symptoms at once: extra/phantom pulls, wrong hit time, Faceoff
+scoring off, and a meter that sometimes froze on "paused". No capture came with it, so the fix
+started from the sensor shape already in §2.1.
+
+**Sampling was too slow.** At 180 ms a 0.35 s sip is only two samples, and a single noisy sample
+could start a pull. The fast sampler now runs at 50 ms (about 20 reads/s while a cycle is running),
+and Faceoff's live loop moved from 200 ms to 50 ms. Neither adds BLE traffic beyond the existing
+`led/dif` reads.
+
+**The tail was inside the hit.** The Proxy pins high, holds ~0.9 s after the pull, then fades over
+~5 s. The old end threshold (0.34) only fired near the end of that fade, so a 1 s rip could report
+2-5 s. The detector now treats a fall of 0.10 below the pull's peak as the release, closes a deep
+release in 0.10 s, merges a shallow dip for 0.7 s, and subtracts the 0.9 s hold plus the 0.55 s
+start lead. A pinned reading that never releases is discarded after 30 s instead of recorded.
+
+**The hold was the phantom.** After a close, the quiet floor is set to the level at release. A
+sensor still sitting at 0.9 is now the floor, not 0.1 above it, so the fade cannot immediately
+start a second pull. A start also has to hold for 0.12 s before it can count, which removes the
+one-sample spike.
+
+**Faceoff timing.** Direct-mode pull segments subtract `postHoldS - startLeadS` (0.35 s), so the
+timing component sees the rip, not the sensor tail. The pull count is still the detector's rising
+edge, so a merged dip stays one pull.
+
+**Paused is not a dead end.** The Dab meter keeps the paused explanation and adds one tap to
+Light → Motion. It never toggles the device; `dia` is still the owner's switch.
+
+Verification: 717 XCTest (1 skipped, 0 failures; new tests for one-sample noise, two sips, hold/fade
+hit time, pinned discard and Faceoff hold), parse clean on 297 files, spacing/haptics/UI-contract
+gates green. IPA pending. If a soft pull still misses, export the Cycle capture from Sensor check:
+the new rows show the last corrected hit and any discarded pulls.

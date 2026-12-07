@@ -44,7 +44,7 @@ struct WinEffectBurst: View {
                 }
                 .opacity(shown ? 1 : 0)
             } else if !finished {
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: finished)) { tl in
+                TimelineView(.animation(minimumInterval: MotionCadence.particles, paused: finished)) { tl in
                     let p: Double = Swift.min(Swift.max(tl.date.timeIntervalSince(start) / duration, 0), 1)
                     Canvas { ctx, size in
                         WinEffectRenderer.draw(effect, in: &ctx, size: size, particles: parts, colors: colors,
