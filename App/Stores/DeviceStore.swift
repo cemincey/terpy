@@ -66,6 +66,9 @@ final class DeviceStore {
     @ObservationIgnored var drawWatchHandle: UInt16?
     @ObservationIgnored private(set) var drawWatchLast: (bytes: [UInt8], at: Date)?
     @ObservationIgnored private(set) var drawWatchCount = 0
+    /// Set by `FaceoffStore` while a match is in progress. `RampStore` reads it so a one-cycle arm
+    /// can never run inside a Faceoff round. Not observed: no UI reads it, and it writes no device field.
+    @ObservationIgnored var faceoffRoundActive = false
     var faceoffWins = 0
     var faceoffLosses = 0
 

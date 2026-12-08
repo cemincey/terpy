@@ -13,6 +13,8 @@ struct StatsView: View {
     @State private var odometer: OdometerReading?
     @State private var showAll = false
     @State private var exportNote: String?
+    @State private var query = ""
+    @State private var filter: HistoryFilter = .all
 
     /// Empty history: say why, and offer the next step (connect, try Demo, or go run a cycle).
     @ViewBuilder private var emptyCard: some View {
@@ -44,6 +46,36 @@ struct StatsView: View {
         }
     }
 
+    /// R15 M3: search the history by profile name or note.
+    private var historySearch: some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: "magnifyingglass")
+                .font(theme.type.caption)
+                .foregroundStyle(theme.palette.textSecondary)
+                .accessibilityHidden(true)
+            TextField("Search profiles and notes", text: $query)
+                .font(theme.type.body)
+                .foregroundStyle(theme.palette.textPrimary)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("stats.search")
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(theme.type.caption)
+                        .foregroundStyle(theme.palette.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(TTapStyle())
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
     var body: some View {
         let stats = M8Hub.stats(model)
         let range = stats.range(span)
@@ -55,11 +87,17 @@ struct StatsView: View {
 
             StatsSummaryCard(summary: summary, unit: unit)
 
+            // R15 M3: the coach reads the newest cycles and names one lever, then the history
+            // digest adds the views that were missing (search, filter, histogram, bests, week).
+            CoachCard(report: CoachReport.make(from: stats.newestFirst))
+
             ProfileTuneCard()
 
             if stats.records.isEmpty {
                 emptyCard
             } else {
+                HistoryDigestCard(digest: HistoryDigest.make(from: stats.newestFirst), unit: unit)
+
                 TSectionLabel(text: "Dabs")
                 TCard { DabsChart(buckets: stats.buckets(span), granularity: span.granularity) }
 
@@ -111,8 +149,16 @@ struct StatsView: View {
 
             TSectionLabel(text: "Sessions")
             TCard {
-                let list = stats.newestFirst
-                if list.isEmpty { SettingsNote("Nothing yet.").environment(\.screenMode, .ritual) }
+                // R15 M3 history v2: search and filter the history in place.
+                historySearch
+                TSegmented(HistoryFilter.allCases, selection: $filter, groupLabel: "Session filter") { $0.label }
+                let list = HistoryFilter.rows(stats.newestFirst, filter: filter, query: query)
+                if list.isEmpty {
+                    SettingsNote(query.isEmpty
+                                 ? "Nothing matches this filter."
+                                 : "No session matches “\(query)”.")
+                        .environment(\.screenMode, .ritual)
+                }
                 ForEach(showAll ? list : Array(list.prefix(15))) { r in
                     SessionRowLink(record: r, cycle: stats.cyclesByID[r.id])
                 }
@@ -320,6 +366,155 @@ struct ProfileTuneCard: View {
             return "Your last \(count) stopped around \(Int(s.proposedValue.rounded())) s, not \(Int(s.currentValue.rounded())) s. A shorter stored time matches how you dab."
         case .tempF:
             return "Peaks over your last \(count) ran hot. Try \(CycleRecapCard.temp(s.proposedValue, celsius: celsius)) instead of \(CycleRecapCard.temp(s.currentValue, celsius: celsius))."
+        }
+    }
+}
+
+// MARK: - R15 M3: coach, history digest and filters
+
+/// One lever from the owner's own last cycles, in plain words. Advice only.
+struct CoachCard: View {
+    @Environment(\.theme) private var theme
+    var report: CoachReport
+
+    var body: some View {
+        let p = theme.palette
+        VStack(alignment: .leading, spacing: theme.space.rowGap) {
+            TSectionLabel(text: "Coach")
+            TCard {
+                if report.cycles == 0 {
+                    Text("No counted cycles yet. Run one, then the coach has something to read.")
+                        .font(theme.type.callout)
+                        .foregroundStyle(p.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if let headline = report.headline {
+                    Text(headline)
+                        .font(theme.type.callout.weight(.semibold))
+                        .foregroundStyle(p.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let step = report.nextStep {
+                        Label(step, systemImage: "arrow.turn.down.right")
+                            .font(theme.type.caption)
+                            .foregroundStyle(p.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if report.levers.count > 1 {
+                        Text(rest(report.levers.dropFirst()))
+                            .font(theme.type.caption)
+                            .foregroundStyle(p.textSecondary)
+                    }
+                    SettingsNote("From your last \(report.cycles) counted cycles. Nothing is changed for you.")
+                } else {
+                    Text("Nothing stood out across your last \(report.cycles) counted cycles.")
+                        .font(theme.type.callout.weight(.semibold))
+                        .foregroundStyle(p.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    SettingsNote("The coach reads cycles you already recorded. It never starts or changes heat.")
+                }
+            }
+        }
+    }
+
+    private func rest<C: Collection>(_ levers: C) -> String where C.Element == CoachReport.Lever {
+        levers.prefix(2).map { "\(short($0.kind)) \($0.count)" }.joined(separator: " · ")
+    }
+
+    private func short(_ kind: CycleAdvice.Kind) -> String {
+        switch kind {
+        case .earlyPull: "Early pulls"
+        case .hotPeak: "Hot peaks"
+        case .noDraw: "No draw"
+        case .spikyDraw: "Spiky pulls"
+        case .shortCycle: "Short cycles"
+        case .chamberCare: "Chamber care"
+        case .steady: "Steady"
+        }
+    }
+}
+
+/// Peak-temperature spread, this week's heat time and personal records.
+struct HistoryDigestCard: View {
+    @Environment(\.theme) private var theme
+    var digest: HistoryDigest
+    var unit: TempUnit
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.space.rowGap) {
+            TSectionLabel(text: "This week and records")
+            TCard {
+                SettingsValueRow("Heat time this week", M8Format.duration(digest.weeklyHeatS))
+                if digest.hasBuckets {
+                    Text("Peak temperature spread")
+                        .font(theme.type.caption.weight(.semibold))
+                        .foregroundStyle(theme.palette.textSecondary)
+                    histogram
+                    SettingsNote("Counted sessions, 25 °F buckets from 400 to 650 °F.")
+                }
+                if let peak = digest.bestPeakF {
+                    SettingsValueRow("Highest peak", M8Format.temp(peak, unit))
+                }
+                if let rip = digest.bestRipScore {
+                    SettingsValueRow("Best Rip Score", String(format: "%.0f", rip))
+                }
+                if let longest = digest.longestCycleS {
+                    SettingsValueRow("Longest cycle", M8Format.duration(longest))
+                }
+                if let pulls = digest.mostPulls, pulls > 0 {
+                    SettingsValueRow("Most pulls in a cycle", "\(pulls)")
+                }
+            }
+        }
+    }
+
+    private var histogram: some View {
+        let p = theme.palette
+        let maxCount = max(1, digest.buckets.map(\.count).max() ?? 1)
+        return HStack(alignment: .bottom, spacing: Space.xs) {
+            ForEach(digest.buckets) { b in
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(b.count > 0 ? p.accent : p.track)
+                    .frame(height: 10 + 46 * CGFloat(b.count) / CGFloat(maxCount))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(b.label) degrees, \(b.count) session\(b.count == 1 ? "" : "s")")
+            }
+        }
+        .frame(height: 60, alignment: .bottom)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// R15 M3: the session list filter. Pure view logic so it stays obvious.
+private enum HistoryFilter: String, CaseIterable, Identifiable {
+    case all, counted, care, faceoff
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .all: "All"
+        case .counted: "Counted"
+        case .care: "Care"
+        case .faceoff: "Faceoff"
+        }
+    }
+
+    func matches(_ r: SessionHistoryRecord) -> Bool {
+        switch self {
+        case .all: true
+        case .counted: r.counted
+        case .care: r.isCare
+        case .faceoff: r.source == .faceoff
+        }
+    }
+
+    static func rows(_ records: [SessionHistoryRecord], filter: HistoryFilter, query: String) -> [SessionHistoryRecord] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return records.filter { r in
+            guard filter.matches(r) else { return false }
+            guard !q.isEmpty else { return true }
+            return r.profileName.localizedCaseInsensitiveContains(q)
+                || r.notes.localizedCaseInsensitiveContains(q)
         }
     }
 }

@@ -162,17 +162,26 @@ struct DeviceSettingsView: View {
         }
     }
 
-    /// R13: pearls change the air the draw sensor sees, not the heat. Calibrating here keeps a
-    /// rattle from reading as an extra pull; temperature, time and every heat path are untouched.
+    /// R13/R15: pearls, glass and cap change the air the draw sensor sees, not the heat. Calibrating
+    /// here keeps a rattle from reading as an extra pull; temperature, time and every heat path are
+    /// untouched.
     private func pearlsCard(_ settings: SettingsStore) -> some View {
         VStack(alignment: .leading, spacing: theme.space.rowGap) {
-            TSectionLabel(text: "Draw sensor")
+            TSectionLabel(text: "Chamber setup")
             TCard {
                 Text("Terp pearls").font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
                 TSegmented(TerpPearlSize.allCases, selection: Binding(get: { settings.terpPearls },
                                                                      set: { settings.terpPearls = $0 }),
                            groupLabel: "Terp pearl size") { $0.shortLabel }
-                SettingsNote("Millimetres — pick the pearl in the chamber, or None. Pearls rattle the draw reading, so Terpy widens its pull windows and slightly lowers the rise a pull needs. Heat, temperature and time are unchanged.")
+                Text("Glass").font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
+                TSegmented(ChamberGlass.allCases, selection: Binding(get: { settings.chamberGlass },
+                                                                     set: { settings.chamberGlass = $0 }),
+                           groupLabel: "Glass") { $0.shortLabel }
+                Text("Cap").font(theme.type.body).foregroundStyle(theme.palette.textPrimary)
+                TSegmented(ChamberCap.allCases, selection: Binding(get: { settings.chamberCap },
+                                                                   set: { settings.chamberCap = $0 }),
+                           groupLabel: "Cap") { $0.shortLabel }
+                SettingsNote("Millimetres for the pearl; pick what is actually in the chamber. Pearls, glass and cap all rattle or leak the draw reading, so Terpy widens its pull windows and slightly lowers the rise a pull needs. Heat, temperature and time are unchanged.")
             }
         }
     }

@@ -189,8 +189,9 @@ public struct CycleRecorder: Sendable {
     private var lastDrawSampleAt: Double?
     /// Which detector the heat path uses. Set by the app once device info is known.
     public var drawSensorMode: DrawSensorMode = .adaptive
-    /// Accessory calibration: a pearl changes the draw signal, never the heat.
-    public private(set) var terpPearls: TerpPearlSize = .none
+    /// Accessory calibration: the chamber (pearl, glass, cap) changes the draw signal, never the heat.
+    public private(set) var chamber = ChamberSetup()
+    public var terpPearls: TerpPearlSize { chamber.pearls }
     public private(set) var lastDrawLevel: Double = 0
     public private(set) var drawSeconds: Double = 0
     public private(set) var isDrawing = false
@@ -216,7 +217,7 @@ public struct CycleRecorder: Sendable {
         drawSeconds = 0
         isDrawing = false
         lastDrawLevel = 0
-        inhale = InhaleMeter(config: InhaleMeter.Config(pearls: terpPearls))
+        inhale = InhaleMeter(config: InhaleMeter.Config(setup: chamber))
         directPuffs = 0
     }
 
@@ -224,9 +225,14 @@ public struct CycleRecorder: Sendable {
     /// confirmation, merge and rise windows only. A change mid-pull starts a fresh pull; the
     /// recorded cycle and its pull count are untouched.
     public mutating func setTerpPearls(_ size: TerpPearlSize) {
-        guard size != terpPearls else { return }
-        terpPearls = size
-        inhale = InhaleMeter(config: InhaleMeter.Config(pearls: size))
+        setChamber(ChamberSetup(pearls: size, glass: chamber.glass, cap: chamber.cap))
+    }
+
+    /// R15 M6: the whole chamber — pearl, glass and cap. Same rule: detector windows only.
+    public mutating func setChamber(_ setup: ChamberSetup) {
+        guard setup != chamber else { return }
+        chamber = setup
+        inhale = InhaleMeter(config: InhaleMeter.Config(setup: setup))
     }
 
     /// Feed one draw reading, independent of a full telemetry tick. The fast draw sampler uses

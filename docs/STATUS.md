@@ -1,20 +1,28 @@
 # Terpy — Status
 
-_Updated 2026-12-07 (R15 3.0 feel foundation, R14 self-contained screens, R13 draw sensor independence)._
+_Updated 2026-12-07 (R15 3.0 complete — coach, history v2, ghost, one-cycle ramp, chamber setup, diagnostics advice; R14 self-contained screens, R13 draw sensor independence)._
 
-## R15 — 3.0 opens: Feel 2.0 + Chamber check + Compare (v3.0.0, build 24) · 2026-12-07
+## R15 — 3.0: Know your chamber + Feel 2.0 (v3.0.0, build 25) · 2026-12-07
 
 Owner approved the whole 3.0 scope (Chamber check, Adaptive coach, Compare, Race the ghost, One-cycle ramp, Session history v2, Accessory model, Diagnostics advice, Watch Stop as an opt-in stretch) **minus mid-cycle override**, plus a visual overhaul: "kinetic everywhere", no intensity setting, Reduce Motion is the only escape. Plan: `docs/R15_3.0_PLAN.md`.
 
 - **One mood, every screen.** `SessionMood` (calm / warming / ready / drawing / cooling) maps the heat phase and the live draw to three numbers: backdrop drift, accent wash, halo spin. It reads state only; heat, time and the device are untouched.
 - **The room answers the session.** `ThemedBackdrop` gains a `SessionGlow` wash (radial accent, breathing at 30 Hz) behind every `TScreen`, so the colour and speed of the room follow idle → heat → ready → pull → cool. `ReadyBurst` fires one 1.1 s radial burst across the whole screen when the chamber reaches temperature.
 - **The hero is alive.** `SessionAura` sits behind the 300 pt Prep dial and the 190/220 pt Live dial: a bloom that breathes, a sweep that turns faster as you pull, and a ring that widens with the draw.
-- **M2 Chamber check.** A new screen (Settings → Advanced → Diagnostics → Chamber check) grades a cycle that already happened: heat-up to the ready band, peak vs target, pull count and the draw span between rest and a pull. It keeps the last 20 checks and prints drift in plain words ("Heat-up is 28 % slower than the last check", "Pulls read 40 % weaker; check the pearl and the air path"). It never starts or writes heat. Logic in `ChamberCheck.swift` (+8 tests).
-- **M4 Compare.** Settings → Data → Compare profiles scores two profile names side by side from your counted sessions: sessions, peak, overshoot, pulls per cycle, length, best rip. Better value in each row is bolded. Logic in `SessionCompare` (+tests).
+- **M2 Chamber check.** Settings → Advanced → Diagnostics → Chamber check grades a cycle that already happened: heat-up to the ready band, peak vs target, pull count and the draw span between rest and a pull. It keeps the last 20 checks and prints drift in plain words ("Heat-up is 28 % slower than the last check"). It never starts or writes heat. Logic in `ChamberCheck.swift`.
+- **M3 Adaptive coach.** `CoachReport` reads the last 30 counted cycles and names the one lever that appeared most: early pulls, hot peaks, no draw, spiky pulls, short cycles, chamber care. One sentence plus one plain next step. It appears as a Coach card in Stats and as a single line on the cycle recap once there are 3+ cycles.
+- **M3 Session history v2.** Search by profile or note, filter All / Counted / Care / Faceoff in place, a peak-temperature histogram (25 °F buckets, 400–650 °F), heat time this week, and personal records (highest peak, best Rip Score, longest cycle, most pulls). Logic in `HistoryDigest`.
+- **M4 Compare.** Settings → Data → Compare profiles scores two profile names side by side from counted sessions: sessions, peak, overshoot, pulls per cycle, length, best rip. Better value in each row is bolded. Logic in `SessionCompare`.
+- **M5 Race the ghost.** Settings → Data → Race the ghost replays the owner's best counted cycle (the one that held temperature longest) as a dashed temperature line, overlays the live cycle, and says "you're 12 °F ahead of the ghost" at the same second. Read-only; nothing is written. Logic in `GhostRace`.
+- **M6 One-cycle ramp.** The Ramp page gains "Arm for one cycle": the curve lives in the arm, no library profile is edited, and it clears itself when that cycle ends. A Faceoff round drops it instead of running it, and an arm older than 12 h expires. Logic in `OneCycleArmPolicy`.
+- **M6 Accessory model.** Pearls generalize to the chamber: pearl, glass (stock / XL bubbler / dry) and cap (stock / ball / spinner), each scaling the draw detector's confirmation, merge and rise windows inside fixed clamps. Settings → Device → Chamber setup. Heat, temperature and time stay untouched.
+- **M7 Diagnostics advice.** The staged connection check now ends in one "Next step" card: a real failure wins, a quiet draw sensor is called unproven rather than broken, and a clean run says so. Logic in `ConnectionCheck.nextStep`.
+- **Already arcade:** Faceoff match wins already fire `CelebrationBurst(.match)`, personal-best callouts and trophy reveals; House keeps its calmer wager language on purpose.
 - **Always static when it must be:** Reduce Motion, Reduce Transparency, stepped themes, and screenshot mode all fall back to a still frame, so captures stay deterministic.
-- **Version:** 3.0.0 (build 24), app + widget. This supersedes the planned 2.6.2 / 23.
-- **Verification (local):** `swiftc -parse` clean on 177 App/Extensions files; spacing, haptics and UI-contract gates pass; TerpyKit 731 tests / 1 skipped / 0 failures (8 new `R15ChamberCheckTests`).
-- **Not in this build:** M3 (adaptive coach + Session history v2), M5 (Race the ghost), M6 (one-cycle ramp + accessory model), M7 (diagnostics advice), M8 (Watch Stop). M5 needs the Faceoff round engine and real recorded data; M6 touches ramp internals, so it gets its own build with its own checks rather than riding along.
+- **Version:** 3.0.0 (build 25), app + widget.
+- **Verification (local):** `swiftc -parse` clean on 178 App/Extensions files; spacing, haptics and UI-contract gates pass; TerpyKit 748 tests / 1 skipped / 0 failures (17 new across `R15ChamberCheckTests` and `R15CoachGhostArmTests`).
+- **M8 Watch "Stop" not built:** it needs a new watchOS app target, a new signing path and more macOS minutes, and the plan marked it "only if approved". Everything else in the approved scope is in this build.
+- **On-device, still open:** the R12/R13 draw thresholds and the R14 ramp guard remain unconfirmed on a real Proxy cycle with pearls; the feel layer and the new chamber setup need a look on the phone.
 
 ## Build 23 (shipped) — feel foundation
 - **Verification (CI):** `ipa.yml` run `47944850898` green on `aae6f42`. Artifact `build-output/r15/Terpy-3.0.0-unsigned.ipa` (7.81 MB): `com.terpy.app` 3.0.0/23 and `com.terpy.app.widgets` 3.0.0/23, 120 Hz flag and App Group intact, and the host binary carries `SessionMood`, `SessionGlow`, `SessionAura` and `ReadyBurst`.

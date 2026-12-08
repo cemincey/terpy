@@ -37,6 +37,9 @@ final class RampStore {
     private(set) var active: ActiveRamp?
     private(set) var history: [RunSummary] = []
     var lastRun: RunSummary? { history.first }
+    /// R15 M6: a ramp armed for exactly one cycle. Cleared when that cycle ends, dropped when a
+    /// Faceoff round starts or when it expires. Nil = nothing armed.
+    private(set) var oneCycleArm: OneCycleRampArm?
     /// Bumped when a built-in ramp preset is armed or disarmed (the armed record lives in defaults).
     var armRevision = 0
 
@@ -61,14 +64,21 @@ final class RampStore {
     /// The session the ramp was armed on. A reconnect (even one that resumes the cycle record,
     /// N1 B6) ends the ramp as "interrupted"; the device finishes its base cycle.
     @ObservationIgnored private var rampSession: ObjectIdentifier?
+    /// True while the running ramp came from a one-cycle arm, so ending it clears the arm.
+    @ObservationIgnored private var consumedArm = false
 
     private static let enabledKey = "terpy.ramp.enabled"
+    private static let oneCycleKey = "terpy.ramp.oneCycleArm"
     private static func memoryKey(_ device: String) -> String { "terpy.ramp.memory." + device }
 
     init(device: DeviceStore, profiles: ProfileStore, defaults: UserDefaults = .standard) {
         self.device = device
         self.profiles = profiles
         self.defaults = defaults
+        if let data = defaults.data(forKey: Self.oneCycleKey),
+           let arm = try? JSONDecoder().decode(OneCycleRampArm.self, from: data) {
+            oneCycleArm = arm.isExpired() ? nil : arm
+        }
         enabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
         token = device.heat.subscribe { [weak self] e in self?.handle(e) }
     }
@@ -96,8 +106,33 @@ final class RampStore {
     }
 
     private func begin() {
-        guard enabled, driver == nil, !starting, let profile = nextRamp, let ramp = profile.ramp,
-              let session = device.session, let key = device.profileDeviceKey else { return }
+        guard enabled, driver == nil, !starting, let session = device.session, let key = device.profileDeviceKey else { return }
+        // R15 M6: a one-cycle arm runs once and clears; a Faceoff round drops it so it can't leak.
+        let decision = OneCycleArmPolicy.decide(arm: oneCycleArm, now: Date(),
+                                                isFaceoff: device.heat.cycle?.source == .faceoff || device.faceoffRoundActive,
+                                                slot: device.activeProfileID)
+        var run: (id: String, name: String, curve: RampCurve)?
+        var fromArm = false
+        switch decision {
+        case .run(let arm):
+            run = (arm.profileID, arm.profileName, arm.curve)
+            fromArm = true
+        case .dropFaceoff:
+            clearOneCycleArm(log: "one-cycle arm dropped: a Faceoff round started")
+        case .dropExpired:
+            clearOneCycleArm(log: "one-cycle arm expired before a cycle started")
+        case .waitForSlot, .none:
+            break
+        }
+        if run == nil, let profile = nextRamp, let ramp = profile.ramp {
+            run = (profile.id, profile.name, ramp)
+        }
+        guard let run else { return }
+        // Immutable copies for the Task: Swift 6 refuses a captured `var` in concurrently-executing code.
+        let runIDValue = run.id
+        let runName = run.name
+        let runCurve = run.curve
+        let runFromArm = fromArm
         starting = true
         runID += 1
         let id = runID
@@ -117,16 +152,18 @@ final class RampStore {
             let memory = self.loadMemory(key)
             var config = RampEngineConfig()
             config.deviceBoostDeltaF = self.device.heat.boostDeltaF
-            self.driver = RampCycleDriver(profileId: profile.id, profileName: profile.name, source: .curve(ramp),
+            self.driver = RampCycleDriver(profileId: runIDValue, profileName: runName, source: .curve(runCurve),
                                           sessionTargetF: baseC.map(Temperature.cToF),
                                           limits: self.profiles.limits, config: config, memory: memory)
             self.deviceKey = key
             self.rampSession = ObjectIdentifier(session)
             self.startedAt = Date()
             self.pendingEnd = nil
-            self.active = ActiveRamp(profileID: profile.id, profileName: profile.name, curve: ramp,
+            self.consumedArm = runFromArm
+            self.active = ActiveRamp(profileID: runIDValue, profileName: runName, curve: runCurve,
                                      status: "Waiting for Ready", mode: memory.preferredMode.rawValue, writes: 0)
-            self.device.log.connectionEvent("ramp armed: \(profile.name) (mode \(memory.preferredMode.rawValue)\(memory.safeMode ? ", safe pacing" : ""))")
+            let suffix = runFromArm ? " (one cycle)" : ""
+            self.device.log.connectionEvent("ramp armed: \(runName)\(suffix) (mode \(memory.preferredMode.rawValue)\(memory.safeMode ? ", safe pacing" : ""))")
         }
     }
 
@@ -232,6 +269,10 @@ final class RampStore {
         inFlight = false
         pendingEnd = nil
         runID += 1
+        if consumedArm {
+            consumedArm = false
+            clearOneCycleArm(log: "one-cycle arm cleared after its cycle")
+        }
     }
 
     private func refreshActive() {
@@ -245,6 +286,37 @@ final class RampStore {
     private func makeSink(_ session: DeviceSession) -> SessionRampSink {
         let device = self.device
         return SessionRampSink(session: session, limits: profiles.limits, boostHook: { try await device.rampBoost() })
+    }
+
+    // MARK: One-cycle arm (R15 M6)
+
+    /// Arms `preset` for exactly the next cycle on the active slot. Nothing is written to the device
+    /// and no library profile is edited: the curve lives in the arm and is dropped when the cycle ends.
+    @discardableResult
+    func armForOneCycle(_ preset: RampPreset, intensity: Double) -> Bool {
+        guard !device.phase.isRunning, device.profileDeviceKey != nil else { return false }
+        let slot = device.activeProfileID
+        let chip = device.activeProfile
+        let base = profiles.boundProfile(slot: slot)
+            ?? Profile(name: chip.name, tempF: Double(chip.tempF), timeS: Double(chip.seconds), createdAt: Date())
+        let k = RampPreset.clampIntensity(intensity)
+        let curve = preset.curve(baseF: base.tempF, durationS: base.timeS, intensity: k, limits: profiles.limits)
+        guard curve.isValid else { return false }
+        let arm = OneCycleRampArm(profileID: base.id, profileName: base.name, presetID: preset.id,
+                                  curve: curve, slot: slot)
+        oneCycleArm = arm
+        if let data = try? JSONEncoder().encode(arm) { defaults.set(data, forKey: Self.oneCycleKey) }
+        armRevision += 1
+        device.log.connectionEvent("one-cycle arm set: \(base.name) · clears when the cycle ends")
+        return true
+    }
+
+    func clearOneCycleArm(log: String? = nil) {
+        guard oneCycleArm != nil || defaults.data(forKey: Self.oneCycleKey) != nil else { return }
+        oneCycleArm = nil
+        defaults.removeObject(forKey: Self.oneCycleKey)
+        armRevision += 1
+        if let log { device.log.connectionEvent(log) }
     }
 
     // MARK: Per-device memory

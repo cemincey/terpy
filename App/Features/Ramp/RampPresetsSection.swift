@@ -12,6 +12,7 @@ struct RampPresetsSection: View {
     @Binding var note: RampNote?
     @State private var intensity: Double = 1
     @State private var loaded = false
+    @State private var armChoice = false
 
     var body: some View {
         let p = theme.palette
@@ -59,6 +60,40 @@ struct RampPresetsSection: View {
                 .disabled(locked)
             }
         }
+
+        // R15 M6: one cycle only. Nothing is edited in the library and nothing reaches the device
+        // until the cycle is running; the arm clears itself when that cycle ends.
+        TSectionLabel(text: "One cycle")
+        TCard {
+            Text("Arm a ramp for the next cycle only. It clears itself when that cycle ends, and a Faceoff round never runs it.")
+                .font(theme.type.callout)
+                .foregroundStyle(p.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let oneCycle = ramps.oneCycleArm {
+                TBadge("Armed: \(oneCycle.profileName) · one cycle",
+                       systemImage: "1.circle.fill", tone: .accent)
+                TButton("Cancel one-cycle arm", systemImage: "xmark.circle", fullWidth: true) {
+                    ramps.clearOneCycleArm(log: "one-cycle arm cancelled by you")
+                    note = RampNote(place: .presets, text: "One-cycle arm cancelled. Nothing was changed.", tone: .info)
+                }
+                .accessibilityIdentifier("ramp.oneCycleCancel")
+            } else {
+                TButton("Arm for one cycle", systemImage: "1.circle", fullWidth: true) {
+                    armChoice = true
+                }
+                .disabled(locked)
+                .accessibilityIdentifier("ramp.oneCycleArm")
+            }
+            if dev.phase.isRunning {
+                DisabledReason("A running cycle keeps the arm it started with.")
+            }
+        }
+        .confirmationDialog("Arm which ramp for one cycle?", isPresented: $armChoice, titleVisibility: .visible) {
+            ForEach(BuiltInRampPresets.all) { preset in
+                Button(preset.name) { armOneCycle(preset, ramps: ramps) }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
         .onAppear {
             guard !loaded else { return }
             if let a = armed { intensity = a.intensity }
@@ -71,8 +106,7 @@ struct RampPresetsSection: View {
 
     /// Arms the preset and says what changed: a replaced ramp or a new library profile is never silent,
     /// and Undo puts the profile back the way it was.
-    private func arm(_ preset: RampPreset, slot: Int, ramps: RampStore) {
-        let store = ProfilesHub.store(for: model)
+    private func arm(_ preset: RampPreset, slot: Int, ramps: RampStore) {        let store = ProfilesHub.store(for: model)
         let before = store.boundProfile(slot: slot)
         let hadPreset = ramps.armedPreset(slot: slot) != nil
         guard let saved = ramps.arm(preset, intensity: intensity) else {
@@ -99,6 +133,21 @@ struct RampPresetsSection: View {
                 store.delete(savedID)
                 ramps.clearArmedRecord(forProfile: savedID)
             }
+        }
+    }
+
+    /// R15 M6: arm the chosen preset for one cycle. Library and device are untouched.
+    private func armOneCycle(_ preset: RampPreset, ramps: RampStore) {
+        if ramps.armForOneCycle(preset, intensity: intensity) {
+            FeedbackCenter.send(.confirmed)
+            note = RampNote(place: .presets,
+                            text: "Armed \(preset.name) for one cycle on slot \(model.device.activeProfileID + 1). It clears when that cycle ends.",
+                            tone: .success)
+        } else {
+            FeedbackCenter.send(.error)
+            note = RampNote(place: .presets,
+                            text: "Couldn't arm that for one cycle. Check the device is connected and no cycle is running.",
+                            tone: .error)
         }
     }
 }

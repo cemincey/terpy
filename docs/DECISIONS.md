@@ -385,5 +385,15 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Feel 2.0 foundation:** `SessionMood` reduces phase + draw to drift/glow/spin; `SessionGlow` washes every `TScreen` backdrop; `ReadyBurst` fires once when the chamber hits temperature; `SessionAura` sits behind both hero dials and widens with the pull. All of it reads state only.
 - **Determinism:** Reduce Motion, Reduce Transparency, stepped themes and screenshot mode all render a still frame — no clock-driven pixels in a capture.
 - **Version:** 3.0.0 (build 24) supersedes the planned 2.6.2 / 23.
-- **Verification:** parse clean (177 files), three gates green, 731 TerpyKit tests / 1 skipped / 0 failures (8 new chamber-check tests). IPA pending.
-- **Next:** M3 (adaptive coach + history v2), M5 (Race the ghost), M6 (one-cycle ramp + accessory), M7 (diagnostics advice), M8 (Watch Stop).
+- **Verification:** parse clean (177 files), three gates green, 731 TerpyKit tests / 1 skipped / 0 failures (8 new chamber-check tests). CI run `47952207337` green; `build-output/r15b/Terpy-3.0.0-unsigned.ipa`.
+
+## 2026-12-07 - R15: 3.0 finished (build 25)
+- **Coach, not a score:** `CoachReport` counts levers across the last 30 counted cycles and names only the most frequent one, with one next step. It never says "good" or "bad"; the owner decides.
+- **History v2 stays in place:** search, filters, histogram, weekly heat and records sit inside Stats rather than a second history screen, so there is one place for sessions.
+- **Ghost = the best held cycle:** `GhostRace.best` picks the counted cycle that held temperature longest (ties go later) and compares live temperature at the same elapsed second, with a ±5 °F level band. The ghost is a recording; nothing is written.
+- **One-cycle arm stores the curve, not a profile edit:** no library profile changes, no device write; `OneCycleArmPolicy` drops the arm on a Faceoff round (either the cycle's source or `DeviceStore.faceoffRoundActive`, set by `FaceoffStore.begin`), after 12 h, or when the cycle on another slot starts. The arm clears when its cycle ends.
+- **Accessory model is calibration only:** pearl + glass + cap scale the detector's confirmation, merge and rise windows, clamped to 0.10–0.40 s / 0.70–1.60 s / 0.05–0.15. No temperature, time or device field is involved.
+- **Diagnostics advice:** a failed link stage outranks everything (act), a quiet draw sensor is "not seen yet" (watch, not a fault), and a clean run says so (done).
+- **M8 Watch Stop deliberately not built:** a new watchOS target needs its own signing path and more macOS minutes, and the plan marked it opt-in. No code was started, so there is no half-built target to maintain.
+- **Version:** 3.0.0 (build 25), app + widget.
+- **Verification:** parse clean (178 files), three gates green, 748 TerpyKit tests / 1 skipped / 0 failures (17 new). IPA run pending.

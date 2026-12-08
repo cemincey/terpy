@@ -88,6 +88,13 @@ struct CycleRecapCard: View {
                     .foregroundStyle(p.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let coach = coachLine {
+                Label(coach, systemImage: "figure.cooldown")
+                    .font(theme.type.caption)
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Coach: \(coach)")
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Dismiss") { onDismiss() }
@@ -106,6 +113,13 @@ struct CycleRecapCard: View {
     private var proposedTimeS: Double? {
         guard let s = recap.advice?.suggestion, !s.isTemperature else { return nil }
         return Double(model.device.activeProfile.seconds) + s.signedDelta
+    }
+
+    /// R15 M3: the multi-cycle coach, kept to one line here. Needs a few cycles before it speaks.
+    private var coachLine: String? {
+        let report = CoachReport.make(from: M8Hub.stats(model).records)
+        guard report.cycles >= 3 else { return nil }
+        return report.headline
     }
 
     private func stat(_ value: String, _ label: String, leading: Bool) -> some View {

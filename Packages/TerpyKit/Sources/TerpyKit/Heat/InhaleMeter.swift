@@ -88,6 +88,19 @@ public struct InhaleMeter: Sendable, Equatable {
             self.mergeGapS = pearls.mergeGapS
             self.startRise = pearls.startRise
         }
+
+        /// R15 M6: the whole chamber (pearl, glass, cap), clamped so no setup can blind the
+        /// detector. Heat, temperature, time and every device path stay untouched.
+        public init(setup: ChamberSetup) {
+            self.init()
+            self.pearls = setup.pearls
+            self.startConfirmS = Swift.min(Swift.max(setup.startConfirmS, ChamberSetup.confirmRange.lowerBound),
+                                           ChamberSetup.confirmRange.upperBound)
+            self.mergeGapS = Swift.min(Swift.max(setup.mergeGapS, ChamberSetup.mergeRange.lowerBound),
+                                       ChamberSetup.mergeRange.upperBound)
+            self.startRise = Swift.min(Swift.max(setup.startRise, ChamberSetup.riseRange.lowerBound),
+                                       ChamberSetup.riseRange.upperBound)
+        }
     }
 
     public struct Output: Sendable, Equatable {

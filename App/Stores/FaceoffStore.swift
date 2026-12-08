@@ -341,6 +341,8 @@ final class FaceoffStore {
                                         seed: UInt64.random(in: 1...UInt64.max), localHour: hour)
         }
         guard makeMatch(config) else { return }
+        // R15 M6: a Faceoff round drops any one-cycle ramp arm instead of running it.
+        device.faceoffRoundActive = true
         matchID = UUID().uuidString
         roundTargetsF = [:]
         result = nil
@@ -721,6 +723,7 @@ final class FaceoffStore {
 
     private func finishMatch() {
         guard let match = self.match, let outcome = match.outcome, finishedMatchID != matchID else { return }
+        device.faceoffRoundActive = false
         finishedMatchID = matchID
         let before = rating.rating
         let rankBefore = rating.rank
@@ -803,6 +806,7 @@ final class FaceoffStore {
 
     /// Leave the match (no rating change). Bot's Rules keeps its restore offer in the lobby.
     func quit() {
+        device.faceoffRoundActive = false
         if match != nil, stage != .matchResult {
             activityMatchEnded(nil)
             // N5: leaving a wagered match forfeits the stake (no-op without an open wager).

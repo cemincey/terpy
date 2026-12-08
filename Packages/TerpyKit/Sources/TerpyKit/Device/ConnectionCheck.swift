@@ -106,4 +106,36 @@ public enum ConnectionCheck {
             return "\(tag)  \(s.stage.title)" + (s.advice.map { " - \($0)" } ?? "")
         }
     }
+
+    /// R15 M7: the staged list finished into one plain next step. A failed stage wins; otherwise an
+    /// unknown draw reading is the only thing worth chasing; otherwise everything that can pass did.
+    public struct NextStep: Sendable, Equatable {
+        public enum Tone: String, Sendable { case act, watch, done }
+        public var headline: String
+        public var detail: String
+        public var tone: Tone
+    }
+
+    public static func nextStep(_ stages: [ConnectionStage]) -> NextStep {
+        // A broken link outranks everything; a quiet draw sensor is not a fault, just unproven.
+        if let failed = stages.first(where: { $0.result == .fail && $0.stage != .drawReading }) {
+            return NextStep(headline: failed.stage.title,
+                            detail: failed.advice ?? failed.stage.remediation,
+                            tone: .act)
+        }
+        if let draw = stages.first(where: { $0.stage == .drawReading }),
+           draw.result != .pass {
+            return NextStep(headline: "Draw reading not seen yet",
+                            detail: "It only shows while heating or in Sensor check. Nothing is wrong — just unproven.",
+                            tone: .watch)
+        }
+        if let unknown = stages.first(where: { $0.result == .unknown }) {
+            return NextStep(headline: unknown.stage.title,
+                            detail: unknown.advice ?? "Not known yet.",
+                            tone: .watch)
+        }
+        return NextStep(headline: "Everything that can pass did",
+                        detail: "Bluetooth, the device, the link and the readings all check out.",
+                        tone: .done)
+    }
 }

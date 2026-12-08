@@ -119,6 +119,8 @@ struct SettingsView: View {
                                 accessibilityID: "settings.stats") { StatsView() }
                 SettingsLinkRow(title: "Compare profiles", detail: "Two profiles, your own sessions", systemImage: "arrow.left.arrow.right",
                                 accessibilityID: "settings.compare") { CompareView() }
+                SettingsLinkRow(title: "Race the ghost", detail: "Replay your best cycle live", systemImage: "flag.checkered",
+                                accessibilityID: "settings.ghostRace") { GhostRaceView() }
                 SettingsLinkRow(title: "Care & maintenance", detail: "Cleaning, parts, battery, help", systemImage: "sparkles",
                                 accessibilityID: "settings.care") { CareView() }
                 SettingsLinkRow(title: "Data & privacy", detail: "Backup, restore, export, reset", systemImage: "externaldrive",

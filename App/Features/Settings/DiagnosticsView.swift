@@ -32,6 +32,35 @@ struct DiagnosticsView: View {
             }
             .accessibilityIdentifier("diagnostics.checkConnection")
 
+            if !stages.isEmpty {
+                // R15 M7: the staged list finished into one plain next step.
+                let step = ConnectionCheck.nextStep(stages)
+                TCard {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                        Image(systemName: nextStepSymbol(step.tone))
+                            .foregroundStyle(nextStepTint(step.tone))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            Text("Next step")
+                                .font(theme.type.caption.weight(.semibold))
+                                .foregroundStyle(p.textSecondary)
+                            Text(step.headline)
+                                .font(theme.type.body.weight(.semibold))
+                                .foregroundStyle(p.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(step.detail)
+                                .font(theme.type.caption)
+                                .foregroundStyle(p.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Next step. \(step.headline). \(step.detail)")
+                }
+                .accessibilityIdentifier("diagnostics.nextStep")
+            }
+
             TCard {
                 ForEach(header, id: \.self) { line in
                     Text(line)
@@ -146,8 +175,23 @@ struct DiagnosticsView: View {
         .accessibilityLabel((warn ? "Warning. " : "") + "\(stamp) \(e.message)")
     }
 
-    private func refresh() async {
-        let dev = model.device
+    private func nextStepSymbol(_ tone: ConnectionCheck.NextStep.Tone) -> String {
+        switch tone {
+        case .act: "exclamationmark.circle.fill"
+        case .watch: "questionmark.circle"
+        case .done: "checkmark.circle.fill"
+        }
+    }
+
+    private func nextStepTint(_ tone: ConnectionCheck.NextStep.Tone) -> Color {
+        switch tone {
+        case .act: theme.palette.danger
+        case .watch: theme.palette.textSecondary
+        case .done: theme.palette.success
+        }
+    }
+
+    private func refresh() async {        let dev = model.device
         header = await dev.diagnosticsHeader()
         stages = dev.connectionStages
         recent = Array(dev.log.snapshot.suffix(80).reversed())

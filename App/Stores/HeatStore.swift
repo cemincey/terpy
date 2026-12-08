@@ -208,6 +208,13 @@ final class HeatStore {
         recorder.setTerpPearls(size)
     }
 
+    /// R15 M6: the whole chamber (pearl, glass, cap). Detector windows only; heat is untouched.
+    var chamberSetup: ChamberSetup { recorder.chamber }
+
+    func setChamber(_ setup: ChamberSetup) {
+        recorder.setChamber(setup)
+    }
+
     /// The link went away. A cycle in progress is parked: a reconnect that finds the device still
     /// heating resumes the same record (N1 B6); otherwise it is saved as `linkLost` once the resume
     /// window has passed (or the next link shows it ended).

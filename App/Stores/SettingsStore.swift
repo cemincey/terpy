@@ -75,6 +75,9 @@ final class SettingsStore {
     var neverExceedF: Double { didSet { save(neverExceedF, Key.never); applyToHeat() } }
     /// R13: chamber pearl size. Calibrates the draw detector only; heat, temp and time are untouched.
     var terpPearls: TerpPearlSize { didSet { save(terpPearls.rawValue, Key.pearls); applyToHeat() } }
+    /// R15 M6: glass and cap, same rule — draw detector only.
+    var chamberGlass: ChamberGlass { didSet { save(chamberGlass.rawValue, Key.glass); applyToHeat() } }
+    var chamberCap: ChamberCap { didSet { save(chamberCap.rawValue, Key.cap); applyToHeat() } }
     var autoClockSync: Bool { didSet { save(autoClockSync, Key.clock) } }
     var pacingEnabled: Bool { didSet { save(pacingEnabled, Key.pacing) } }
     var toleranceBreakEnabled: Bool { didSet { save(toleranceBreakEnabled, Key.breaks) } }
@@ -96,8 +99,10 @@ final class SettingsStore {
         static let pacing = "terpy.stats.pacing", breaks = "terpy.stats.toleranceBreak"
         static let autoBackup = "terpy.backup.auto", advanced = "terpy.showAdvanced"
         static let pearls = "terpy.draw.terpPearls"
+        static let glass = "terpy.draw.chamberGlass"
+        static let cap = "terpy.draw.chamberCap"
         static var all: [String] {
-            [ready, done, batteryLow, chargingDone, cleaning, signing, daily, warn, never, clock, pacing, breaks, autoBackup, advanced, pearls]
+            [ready, done, batteryLow, chargingDone, cleaning, signing, daily, warn, never, clock, pacing, breaks, autoBackup, advanced, pearls, glass, cap]
         }
     }
 
@@ -124,6 +129,8 @@ final class SettingsStore {
         warnAboveF = caps.warnAboveF
         neverExceedF = caps.neverExceedF
         terpPearls = TerpPearlSize(rawValue: defaults.string(forKey: Key.pearls) ?? "") ?? .none
+        chamberGlass = ChamberGlass(rawValue: defaults.string(forKey: Key.glass) ?? "") ?? .stock
+        chamberCap = ChamberCap(rawValue: defaults.string(forKey: Key.cap) ?? "") ?? .stock
         autoClockSync = bool(Key.clock, d.device.autoClockSync)
         pacingEnabled = bool(Key.pacing, false)
         toleranceBreakEnabled = bool(Key.breaks, false)
@@ -147,7 +154,7 @@ final class SettingsStore {
         let heat = model.device.heat
         heat.warnLimitF = warnAboveF
         heat.neverExceedF = neverExceedF
-        heat.setTerpPearls(terpPearls)
+        heat.setChamber(ChamberSetup(pearls: terpPearls, glass: chamberGlass, cap: chamberCap))
         var kinds: Set<HeatNotice.Kind> = [.emergencyStop]
         if notifyReady { kinds.insert(.ready) }
         if notifyCycleDone { kinds.insert(.cycleDone) }

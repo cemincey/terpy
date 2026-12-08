@@ -1,3 +1,12 @@
+## v3.0.0 (build 25) - Know your chamber
+- Coach (Stats): names the one thing that cost you the most across your last counted cycles, and what to try next.
+- History search and filters, a peak-temperature spread, heat time this week, and personal records, all on Stats.
+- Race the ghost (Settings > Data): your best cycle replays as a dashed line while you run a live one; the screen says how far ahead or behind you are.
+- One-cycle ramp (Ramp): arm a preset for exactly the next cycle. It clears itself when the cycle ends, and a Faceoff round never runs it.
+- Chamber setup (Settings > Device): pearl, glass and cap. It only teaches the draw sensor what your chamber looks like; heat is untouched.
+- Diagnostics now ends in one plain next step instead of making you read the whole check.
+- Everything reads what you already recorded. Nothing here starts, changes or writes heat.
+
 ## v3.0.0 (build 24) - Chamber check and Compare
 - Chamber check (Settings > Advanced > Diagnostics): grade the cycle you just ran. It shows heat-up to ready, peak vs target, pulls, and how far the draw reading moves; grade a few and it tells you when the chamber has drifted.
 - Compare profiles (Settings > Data): two of your profiles side by side from your own counted sessions. Less overshoot and more pulls per cycle are bolded.
