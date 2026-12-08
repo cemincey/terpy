@@ -1,3 +1,14 @@
+## v3.0.0 (build 24) - Chamber check and Compare
+- Chamber check (Settings > Advanced > Diagnostics): grade the cycle you just ran. It shows heat-up to ready, peak vs target, pulls, and how far the draw reading moves; grade a few and it tells you when the chamber has drifted.
+- Compare profiles (Settings > Data): two of your profiles side by side from your own counted sessions. Less overshoot and more pulls per cycle are bolded.
+- Neither one starts, changes or writes heat. Both read recordings you already have.
+
+## v3.0.0 (build 23) - The room answers the session
+- The backdrop now follows the session: nearly still at idle, faster while heating, strongest during a pull.
+- One accent burst across the whole screen the moment the chamber reaches temperature.
+- A halo behind the big dial: a bloom that breathes, a sweep that turns faster as you pull, a ring that widens with the draw.
+- Static under Reduce Motion, Reduce Transparency, stepped themes and screenshots.
+
 ## v2.6.1 (build 22) - Every screen handles its own setup
 - No screen sends you to another screen to flip a switch. Heat caps are adjustable right on the Dab and Faceoff screens, with a warning when your profile is hotter than the cap.
 - Faceoff can disarm an armed ramp with one tap in the Ready bar, and loading the bot's preset takes the first-connect backup itself. No "reconnect and try again" detour.

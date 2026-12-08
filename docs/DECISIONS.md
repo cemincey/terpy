@@ -384,5 +384,6 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Visual direction (owner):** "kinetic everywhere"; no Calm/Arcade setting, so Reduce Motion is the only off-switch. Home stays readable but is no longer static.
 - **Feel 2.0 foundation:** `SessionMood` reduces phase + draw to drift/glow/spin; `SessionGlow` washes every `TScreen` backdrop; `ReadyBurst` fires once when the chamber hits temperature; `SessionAura` sits behind both hero dials and widens with the pull. All of it reads state only.
 - **Determinism:** Reduce Motion, Reduce Transparency, stepped themes and screenshot mode all render a still frame — no clock-driven pixels in a capture.
-- **Version:** 3.0.0 (build 23) supersedes the planned 2.6.2 / 23.
-- **Verification:** parse clean (174 files), three gates green, TerpyKit untouched. CI run `47944850898` green; `build-output/r15/Terpy-3.0.0-unsigned.ipa` verified — app and widget 3.0.0/23, 120 Hz flag, App Group, and `SessionMood` / `SessionGlow` / `SessionAura` / `ReadyBurst` in the host binary.
+- **Version:** 3.0.0 (build 24) supersedes the planned 2.6.2 / 23.
+- **Verification:** parse clean (177 files), three gates green, 731 TerpyKit tests / 1 skipped / 0 failures (8 new chamber-check tests). IPA pending.
+- **Next:** M3 (adaptive coach + history v2), M5 (Race the ghost), M6 (one-cycle ramp + accessory), M7 (diagnostics advice), M8 (Watch Stop).

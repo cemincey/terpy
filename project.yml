@@ -1,5 +1,5 @@
-# XcodeGen spec — the source of truth for the Xcode project. Never hand-edit Terpy.xcodeproj
-# (it is gitignored and regenerated with `xcodegen generate`). See TERPY_MASTER_PROMPT.md §5.1, §8/§9.
+# XcodeGen spec â€” the source of truth for the Xcode project. Never hand-edit Terpy.xcodeproj
+# (it is gitignored and regenerated with `xcodegen generate`). See TERPY_MASTER_PROMPT.md Â§5.1, Â§8/Â§9.
 name: Terpy
 options:
   bundleIdPrefix: com.terpy
@@ -29,7 +29,7 @@ targets:
       - Extensions/Shared             # snapshot, activity attributes, intents (also in TerpyWidgets)
     dependencies:
       - package: TerpyKit
-      - target: TerpyWidgets          # the ONE extension (§4: free account = 2 App IDs); embedded in PlugIns/
+      - target: TerpyWidgets          # the ONE extension (Â§4: free account = 2 App IDs); embedded in PlugIns/
     configFiles:                    # optional #include? of the gitignored Secrets.xcconfig (BLE key)
       Debug: Config/Terpy.xcconfig
       Release: Config/Terpy.xcconfig
@@ -40,9 +40,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app
         MARKETING_VERSION: "3.0.0"
-        CURRENT_PROJECT_VERSION: "23"
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon   # App/Resources/Assets.xcassets (Tagged "T", §8.4)
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Sage AppIcon-GrandaddyPurp AppIcon-Kief AppIcon-GoldLeaf AppIcon-ResinDrop AppIcon-LungsOfSteel AppIcon-Alchemy"   # N2 §3.4 alternates
+        CURRENT_PROJECT_VERSION: "24"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon   # App/Resources/Assets.xcassets (Tagged "T", Â§8.4)
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Sage AppIcon-GrandaddyPurp AppIcon-Kief AppIcon-GoldLeaf AppIcon-ResinDrop AppIcon-LungsOfSteel AppIcon-Alchemy"   # N2 Â§3.4 alternates
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/Terpy-Info.plist   # UIBackgroundModes bluetooth-central + TerpyAccessKeyHex
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -51,7 +51,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Config/Terpy.entitlements   # App Group; applied ad hoc in ipa.yml
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) TERPY_APP"   # intents act only in the app process
 
-  # M9: widgets, Live Activities (Heat/Session/Faceoff) and the Preheat control (§5.5). The only extension.
+  # M9: widgets, Live Activities (Heat/Session/Faceoff) and the Preheat control (Â§5.5). The only extension.
   TerpyWidgets:
     type: app-extension
     platform: iOS
@@ -68,7 +68,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.terpy.app.widgets
         MARKETING_VERSION: "3.0.0"     # keep equal to the app's
-        CURRENT_PROJECT_VERSION: "23"
+        CURRENT_PROJECT_VERSION: "24"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/TerpyWidgets-Info.plist   # NSExtension point + TerpyAppGroupID
         INFOPLIST_KEY_CFBundleDisplayName: Terpy
@@ -77,7 +77,7 @@ targets:
         SKIP_INSTALL: YES
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
 
-  # Demo-mode screenshot capture for every theme × appearance × key screen (§9.3, §10).
+  # Demo-mode screenshot capture for every theme Ã— appearance Ã— key screen (Â§9.3, Â§10).
   TerpyScreenshots:
     type: bundle.ui-testing
     platform: iOS
@@ -93,6 +93,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"            # XCTest UI code; keeps strict-concurrency noise out of a test-only target
         SWIFT_STRICT_CONCURRENCY: minimal
+
 
 
 

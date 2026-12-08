@@ -21,6 +21,8 @@ struct DiagnosticsView: View {
             TCard {
                 SettingsLinkRow(title: "Sensor check", detail: "Live draw-sensor bytes, decoded value, rate",
                                 systemImage: "sensor.fill", accessibilityID: "diagnostics.sensorCheck") { SensorCheckView() }
+                SettingsLinkRow(title: "Chamber check", detail: "Grade a finished cycle and watch the chamber drift",
+                                systemImage: "checklist", accessibilityID: "diagnostics.chamberCheck") { ChamberCheckView() }
             }
 
             TSectionLabel(text: "Check connection")

@@ -117,6 +117,8 @@ struct SettingsView: View {
             TCard {
                 SettingsLinkRow(title: "Stats & history", detail: "Sessions, charts, export", systemImage: "chart.bar.xaxis",
                                 accessibilityID: "settings.stats") { StatsView() }
+                SettingsLinkRow(title: "Compare profiles", detail: "Two profiles, your own sessions", systemImage: "arrow.left.arrow.right",
+                                accessibilityID: "settings.compare") { CompareView() }
                 SettingsLinkRow(title: "Care & maintenance", detail: "Cleaning, parts, battery, help", systemImage: "sparkles",
                                 accessibilityID: "settings.care") { CareView() }
                 SettingsLinkRow(title: "Data & privacy", detail: "Backup, restore, export, reset", systemImage: "externaldrive",
