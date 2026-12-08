@@ -22,6 +22,7 @@ Owner approved the whole 3.0 scope (Chamber check, Adaptive coach, Compare, Race
 - **Version:** 3.0.0 (build 25), app + widget.
 - **Verification (local):** `swiftc -parse` clean on 178 App/Extensions files; spacing, haptics and UI-contract gates pass; TerpyKit 748 tests / 1 skipped / 0 failures (17 new across `R15ChamberCheckTests` and `R15CoachGhostArmTests`).
 - **M8 Watch "Stop" not built:** it needs a new watchOS app target, a new signing path and more macOS minutes, and the plan marked it "only if approved". Everything else in the approved scope is in this build.
+- **M9 cut:** `ipa.yml` run `47956646477` green on `f346a74`. Final artifact `build-output/m9/Terpy-3.0.0-unsigned.ipa` (7.94 MB): `com.terpy.app` 3.0.0/25 and `com.terpy.app.widgets` 3.0.0/25 inside `PlugIns/TerpyWidgets.appex`, 120 Hz flag and App Group intact, widget embedded, and the host binary carries the R15 surfaces (one-cycle arm text and drop log, coach, ghost, history v2, draw-reading next step, chamber setup note, peak spread) with none of the stale R14 text.
 - **On-device, still open:** the R12/R13 draw thresholds and the R14 ramp guard remain unconfirmed on a real Proxy cycle with pearls; the feel layer and the new chamber setup need a look on the phone.
 
 ## Build 23 (shipped) — feel foundation

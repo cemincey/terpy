@@ -396,4 +396,4 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Diagnostics advice:** a failed link stage outranks everything (act), a quiet draw sensor is "not seen yet" (watch, not a fault), and a clean run says so (done).
 - **M8 Watch Stop deliberately not built:** a new watchOS target needs its own signing path and more macOS minutes, and the plan marked it opt-in. No code was started, so there is no half-built target to maintain.
 - **Version:** 3.0.0 (build 25), app + widget.
-- **Verification:** parse clean (178 files), three gates green, 748 TerpyKit tests / 1 skipped / 0 failures (17 new). IPA run pending.
+- **Verification:** parse clean (178 files), three gates green, 748 TerpyKit tests / 1 skipped / 0 failures (17 new). CI run `47956646477` green on `f346a74`; `build-output/m9/Terpy-3.0.0-unsigned.ipa` verified — app and widget 3.0.0/25, 120 Hz flag, App Group, widget appex, all R15 surfaces present, no stale R14 text.
