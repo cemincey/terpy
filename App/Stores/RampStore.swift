@@ -109,7 +109,7 @@ final class RampStore {
         guard enabled, driver == nil, !starting, let session = device.session, let key = device.profileDeviceKey else { return }
         // R15 M6: a one-cycle arm runs once and clears; a Faceoff round drops it so it can't leak.
         let decision = OneCycleArmPolicy.decide(arm: oneCycleArm, now: Date(),
-                                                isFaceoff: device.heat.cycle?.source == .faceoff || device.faceoffRoundActive,
+                                                isFaceoff: device.faceoffRoundActive,
                                                 slot: device.activeProfileID)
         var run: (id: String, name: String, curve: RampCurve)?
         var fromArm = false
@@ -301,7 +301,6 @@ final class RampStore {
             ?? Profile(name: chip.name, tempF: Double(chip.tempF), timeS: Double(chip.seconds), createdAt: Date())
         let k = RampPreset.clampIntensity(intensity)
         let curve = preset.curve(baseF: base.tempF, durationS: base.timeS, intensity: k, limits: profiles.limits)
-        guard curve.isValid else { return false }
         let arm = OneCycleRampArm(profileID: base.id, profileName: base.name, presetID: preset.id,
                                   curve: curve, slot: slot)
         oneCycleArm = arm
