@@ -3,9 +3,9 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The shell: three visible tabs (Dab · Studio · Play; Settings is a gear in each tab's header),
-/// one NavigationStack per tab and a themed tab bar. Live and Lights stay routes (deep links and
-/// the screenshot harness) but no longer take a tab of their own; Dab carries the live instrument.
+/// The shell: four visible tabs (Dab · Profiles · Stats · Play; Settings is a gear in each tab's
+/// header), one NavigationStack per tab and a themed tab bar. Live, Ramp and Lights stay routes (deep
+/// links and the screenshot harness); Ramp and Lights open the Profiles tab on their segment.
 struct ShellView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -24,13 +24,16 @@ struct ShellView: View {
             switch model.selectedTab {
             case .home: NavigationStack { HomeView().settingsDestination() }.id(token(.home))
             case .heat: NavigationStack { HeatView().settingsDestination() }.id(token(.heat))
-            case .ramp, .studio:
+            case .ramp, .lights, .studio:
+                // Profiles: Heat | Ramp | Lights in place. The legacy `ramp` / `lights` routes and a
+                // pending terpy://ramp import open their segment; one stack, so re-tap pops it.
                 NavigationStack {
-                    // A terpy://ramp import preview needs the Ramp screen itself; otherwise Studio is the hub.
-                    if model.pendingRampImport != nil { RampView().settingsDestination() }
-                    else { StudioView().settingsDestination() }
-                }.id(token(model.selectedTab))
-            case .lights: NavigationStack { LightsView().settingsDestination() }.id(token(.lights))
+                    ProfilesTabView(route: model.selectedTab,
+                                    importPending: model.pendingRampImport != nil,
+                                    remembers: !model.screenshotMode)
+                        .settingsDestination()
+                }.id(token(.studio))
+            case .stats: NavigationStack { StatsView().settingsDestination() }.id(token(.stats))
             case .faceoff: NavigationStack { FaceoffView().settingsDestination() }.id(token(.faceoff))
             }
         }

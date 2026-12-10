@@ -99,7 +99,7 @@ private struct CollectionUnlockedButton: View {
         .disabled(look == nil)
         .accessibilityLabel("\(item.name), \(item.rarity.rawValue) lighting look")
         .accessibilityValue(equipped ? "In use" : "")
-        .accessibilityHint("Loads it into the Lighting Studio")
+        .accessibilityHint("Loads it into Profiles, Lights")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

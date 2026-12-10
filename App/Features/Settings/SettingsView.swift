@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Settings (§7.10): the index. Theme, units and Demo live here; everything else is one level
-/// down (Stats, Device, Care, 1v1, Notifications, Background, Data & privacy, Advanced, About).
+/// down (Device, 1v1, Notifications, Background, Data & privacy, Advanced, About). Stats, Care,
+/// Compare and Race the ghost live on the Stats tab.
 struct SettingsView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
@@ -115,14 +116,7 @@ struct SettingsView: View {
 
             TSectionLabel(text: "Data")
             TCard {
-                SettingsLinkRow(title: "Stats & history", detail: "Sessions, charts, export", systemImage: "chart.bar.xaxis",
-                                accessibilityID: "settings.stats") { StatsView() }
-                SettingsLinkRow(title: "Compare profiles", detail: "Two profiles, your own sessions", systemImage: "arrow.left.arrow.right",
-                                accessibilityID: "settings.compare") { CompareView() }
-                SettingsLinkRow(title: "Race the ghost", detail: "Replay your best cycle live", systemImage: "flag.checkered",
-                                accessibilityID: "settings.ghostRace") { GhostRaceView() }
-                SettingsLinkRow(title: "Care & maintenance", detail: "Cleaning, parts, battery, help", systemImage: "sparkles",
-                                accessibilityID: "settings.care") { CareView() }
+                // Stats, Compare, Race the ghost and Care moved to the Stats tab.
                 SettingsLinkRow(title: "Data & privacy", detail: "Backup, restore, export, reset", systemImage: "externaldrive",
                                 accessibilityID: "settings.data") { DataPrivacyView() }
             }

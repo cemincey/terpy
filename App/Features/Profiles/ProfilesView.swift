@@ -7,6 +7,9 @@ import UniformTypeIdentifiers
 struct ProfilesView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    /// True on the Profiles tab root (Heat segment): gear instead of a back bar, and the tab's
+    /// `screen.studio` marker so `-screen studio` keeps resolving.
+    @Environment(\.profilesTabRoot) private var tabRoot
     @State private var importing = false
     @State private var reordering = false
     @State private var renaming: Profile?
@@ -21,29 +24,40 @@ struct ProfilesView: View {
         let p = theme.palette
         let celsius = model.units == .celsius
         let list = store.filtered
-        TScreen(id: "profiles", title: "Profiles", subtitle: "\(store.profiles.count) in your library", showsNavBar: true, mode: .laboratory) {
+        TScreen(id: tabRoot ? "studio" : "profiles", title: "Profiles", subtitle: "\(store.profiles.count) in your library",
+                showsNavBar: !tabRoot, showsGear: tabRoot, mode: .laboratory) {
             ProfileSlotRack()
             PresetShelf()
 
             HStack(spacing: Space.s) {
-                Image(systemName: "magnifyingglass").foregroundStyle(p.textSecondary)
-                TextField("Search names, tags, notes", text: $bindable.query)
-                    .font(theme.type.body)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("profileSearch")
-                if !store.query.isEmpty {
-                    Button { store.query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(p.textSecondary)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
+                HStack(spacing: Space.s) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(p.textSecondary)
+                    TextField("Search names, tags, notes", text: $bindable.query)
+                        .font(theme.type.body)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("profileSearch")
+                    if !store.query.isEmpty {
+                        Button { store.query = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(p.textSecondary)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                            .buttonStyle(TTapStyle()).accessibilityLabel("Clear search")
                     }
-                        .buttonStyle(TTapStyle()).accessibilityLabel("Clear search")
+                }
+                .padding(.horizontal, Space.m)
+                .frame(minHeight: 44)
+                .themedSurface(.control)
+
+                if tabRoot {
+                    // The tab root hides the navigation bar, so the library menu sits by the search.
+                    libraryMenu(store)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                        .accessibilityIdentifier("profiles.libraryActions")
                 }
             }
-            .padding(.horizontal, Space.m)
-            .frame(minHeight: 44)
-            .themedSurface(.control)
 
             ScrollView(.horizontal) {
                 HStack(spacing: Space.s) {
@@ -120,21 +134,10 @@ struct ProfilesView: View {
         // Results and Undo sit at the bottom, on screen however far the list is scrolled.
         .safeAreaInset(edge: .bottom, spacing: 0) { ProfileNoticeBanner(store: store) }
         .toolbar {
+            // Pushed: in the navigation bar. On the Profiles tab root the bar is hidden, so the same
+            // menu sits next to the search field instead.
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Menu {
-                    Button { newDraft = store.newProfile(); creating = true } label: { Label("New profile", systemImage: "plus") }
-                    Button { importing = true } label: { Label("Import JSON…", systemImage: "square.and.arrow.down.on.square") }
-                    if let data = try? store.exportData() {
-                        ShareLink(item: ProfileExportFile(data: data), preview: SharePreview("Terpy Profiles")) {
-                            Label("Export library", systemImage: "square.and.arrow.up")
-                        }
-                    }
-                    Button { reordering = true } label: { Label("Reorder", systemImage: "arrow.up.arrow.down") }
-                        .disabled(store.profiles.count < 2)
-                } label: {
-                    Image(systemName: "plus.circle.fill").font(theme.type.headline)
-                }
-                .accessibilityLabel("Library actions")
+                libraryMenu(store)
             }
         }
         .navigationDestination(isPresented: $creating) { ProfileEditorView(profile: newDraft, isNew: true) }
@@ -160,6 +163,24 @@ struct ProfilesView: View {
             }
         }
         .tSheet(isPresented: $reordering, title: "Reorder") { ProfileReorderList() }
+    }
+
+    /// New, import, export and reorder for the whole library.
+    private func libraryMenu(_ store: ProfileStore) -> some View {
+        Menu {
+            Button { newDraft = store.newProfile(); creating = true } label: { Label("New profile", systemImage: "plus") }
+            Button { importing = true } label: { Label("Import JSON…", systemImage: "square.and.arrow.down.on.square") }
+            if let data = try? store.exportData() {
+                ShareLink(item: ProfileExportFile(data: data), preview: SharePreview("Terpy Profiles")) {
+                    Label("Export library", systemImage: "square.and.arrow.up")
+                }
+            }
+            Button { reordering = true } label: { Label("Reorder", systemImage: "arrow.up.arrow.down") }
+                .disabled(store.profiles.count < 2)
+        } label: {
+            Image(systemName: "plus.circle.fill").font(theme.type.headline)
+        }
+        .accessibilityLabel("Library actions")
     }
 
     private func boundSlot(_ id: String, store: ProfileStore) -> Int? {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppTab: String, CaseIterable, Identifiable, Sendable {
-    case home, heat, ramp, lights, faceoff, studio
+    case home, heat, ramp, lights, faceoff, studio, stats
 
     var id: String { rawValue }
 
@@ -9,18 +9,25 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .home: "Dab"
         case .heat: "Live"
-        case .ramp, .studio: "Studio"
+        case .ramp, .studio: "Profiles"
         case .lights: "Lights"
         case .faceoff: "Play"
+        case .stats: "Stats"
         }
     }
 
-    /// V3 shell: three tabs. Studio replaces the old Tune hub. Live, Lights and the legacy `ramp`
-    /// route stay decodable so old links and the screenshot harness still resolve.
-    static var visibleCases: [AppTab] { [.home, .studio, .faceoff] }
+    /// Four tabs: Dab · Profiles · Stats · Play (Settings is the gear in each tab root's header).
+    /// The `studio` case is the Profiles tab (raw value kept so links and the screenshot harness
+    /// still resolve). Live, plus the legacy `ramp` and `lights` routes, stay decodable but hidden.
+    static var visibleCases: [AppTab] { [.home, .studio, .stats, .faceoff] }
 
-    /// The visible tab that owns this route. `ramp` is the pre-V3 raw value for Studio.
-    var tabBarEquivalent: AppTab { self == .ramp ? .studio : self }
+    /// The visible tab that owns this route. `ramp` and `lights` open the Profiles tab on their segment.
+    var tabBarEquivalent: AppTab {
+        switch self {
+        case .ramp, .lights: .studio
+        default: self
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -29,6 +36,7 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
         case .ramp, .studio: "slider.horizontal.3"
         case .lights: "lightbulb.max.fill"
         case .faceoff: "trophy.fill"
+        case .stats: "chart.bar.xaxis"
         }
     }
 }
@@ -56,7 +64,7 @@ struct TTabBar: View {
         .padding(Space.xs)
         .themedSurface(theme.surface == .sticker ? .control : .capsule, stickerShadow: theme.palette.accent2)
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isTabBar)   // VoiceOver announces "tab, n of 3"
+        .accessibilityAddTraits(.isTabBar)   // VoiceOver announces "tab, n of 4"
         .padding(.horizontal, Space.m)
         .padding(.bottom, Space.xs)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)   // tab bar stays compact, like the system one
@@ -64,7 +72,7 @@ struct TTabBar: View {
 
     private func item(_ tab: AppTab) -> some View {
         let p = theme.palette
-        // A legacy `ramp` selection (deep link or -screen ramp) lights the Studio tab.
+        // A legacy `ramp` / `lights` selection (deep link or -screen ramp|lights) lights the Profiles tab.
         let selected = tab == selection.tabBarEquivalent
         return Button {
             // The press style already ticks on touch-down. Re-tapping the active tab pops it to root.

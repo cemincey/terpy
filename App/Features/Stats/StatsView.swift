@@ -2,7 +2,7 @@ import Charts
 import SwiftUI
 import TerpyKit
 
-/// Stats & history (§7.9): summary, charts, best Rip Scores, 1v1 record per bot, calendar heat
+/// Stats tab root (§7.9): entries to Care, Compare and Race the ghost, then summary, charts, best Rip Scores, 1v1 record per bot, calendar heat
 /// map, device odometer next to Terpy's count, optional pacing / break tracker, session list,
 /// CSV/JSON export. Reads M4's cycle store through `StatsStore`; works in Demo mode.
 struct StatsView: View {
@@ -82,7 +82,18 @@ struct StatsView: View {
         let agg = stats.aggregator
         let summary = agg.summary(in: range)
         let unit = model.units
-        TScreen(id: "stats", title: "Stats & history", subtitle: model.device.isDemo ? "Demo history" : nil, showsNavBar: true, mode: .laboratory) {
+        TScreen(id: "stats", title: "Stats", subtitle: model.device.isDemo ? "Demo history" : "Sessions, history and care",
+                showsGear: true, mode: .laboratory) {
+            // The tools that read your own sessions, one tap from the tab root.
+            TCard {
+                SettingsLinkRow(title: "Care", detail: "Cleaning, parts, battery, help", systemImage: "sparkles",
+                                accessibilityID: "stats.care") { CareView() }
+                SettingsLinkRow(title: "Compare profiles", detail: "Two profiles, your own sessions", systemImage: "arrow.left.arrow.right",
+                                accessibilityID: "stats.compare") { CompareView() }
+                SettingsLinkRow(title: "Race the ghost", detail: "Replay your best cycle live", systemImage: "flag.checkered",
+                                accessibilityID: "stats.ghostRace") { GhostRaceView() }
+            }
+
             TSegmented(StatsStore.Span.allCases, selection: $span, groupLabel: "Date range") { $0.label }
 
             StatsSummaryCard(summary: summary, unit: unit)
