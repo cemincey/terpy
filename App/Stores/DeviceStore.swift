@@ -110,6 +110,12 @@ final class DeviceStore {
     private var pendingSelect: Task<Void, Never>?
     /// Slot selects not yet written. The Start confirmation waits (and says so) while this is > 0.
     private(set) var selectsPending = 0
+    /// R16: when the owner last picked a slot here. The idle slot poll ignores the device's answer
+    /// for a moment after, so the dial does not flip back while the select is still landing.
+    private var lastLocalSelectAt = Date.distantPast
+    /// R16: the device reports a selection outside its four slots (its own "Temp" selection).
+    /// Start still heats the profile on screen, because Start selects it first.
+    private(set) var deviceSelectionUnknown = false
     /// Bumped by every Stop tap: a Start still waiting for a slot select is dropped if Stop came
     /// first (review of N1 S5 — heat must never begin after the owner pressed Stop).
     private var startToken = 0
@@ -526,6 +532,8 @@ final class DeviceStore {
             syncDrawSampler(session: session, gen: gen)
             if events.contains(where: { if case .cycleEnded = $0 { return true } else { return false } }) {
                 await refreshProfiles(session)
+            } else if !dashboard.phase.isRunning, tickIndex % Self.slotPollEveryTicks == 0 {
+                await followDeviceSelection(session, gen: gen)
             }
             consecutiveTimeouts = 0
             if linkTroubleSent { linkTroubleSent = false; await session.setLinkTrouble(false) }
@@ -544,6 +552,37 @@ final class DeviceStore {
         }
         tickIndex += 1
         return true
+    }
+
+    // MARK: - Device-side slot changes (R16)
+
+    /// Idle ticks between reads of the device's active slot (700 ms ticks, so about every 2 s).
+    static let slotPollEveryTicks = 3
+    /// How long the device's answer is ignored after a slot pick made in Terpy.
+    static let localSelectHoldS: TimeInterval = 1.5
+
+    /// The profile can be changed with the device's own button, or by another app while Terpy was
+    /// away. Terpy used to read the active slot on connect and after a cycle only, so the dial
+    /// kept showing a profile the device had left. Read-only; one 1-byte read every ~2 s while idle.
+    private func followDeviceSelection(_ session: DeviceSession, gen: Int) async {
+        guard selectsPending == 0, Date().timeIntervalSince(lastLocalSelectAt) > Self.localSelectHoldS else { return }
+        do {
+            let active = try await session.readActiveProfile()
+            guard gen == generation, selectsPending == 0,
+                  Date().timeIntervalSince(lastLocalSelectAt) > Self.localSelectHoldS else { return }
+            if deviceSelectionUnknown { deviceSelectionUnknown = false }
+            guard active != activeProfileID else { return }
+            log.connectionEvent("device moved to slot \(active + 1) (was \(activeProfileID + 1) here)")
+            activeProfileID = active
+            heat.setBoostDelta(await session.readBoostDeltaF())
+        } catch let error as TerpyError {
+            // A missed read is not a slot change; the next idle tick asks again.
+            guard case .outOfRange = error, gen == generation, !deviceSelectionUnknown else { return }
+            deviceSelectionUnknown = true
+            log.connectionEvent("device is on a selection outside its four slots; Start will select slot \(activeProfileID + 1)")
+        } catch {
+            return
+        }
     }
 
     // MARK: - Fast draw sampler (R11)
@@ -773,7 +812,18 @@ final class DeviceStore {
                         seconds: Int((s.timeS ?? 0).rounded()),
                         colorHex: ProfileChip.slotColors[s.slot % ProfileChip.slotColors.count])
         }
-        if let active = try? await session.readActiveProfile() { activeProfileID = active }
+        do {
+            activeProfileID = try await session.readActiveProfile()
+            deviceSelectionUnknown = false
+        } catch let error as TerpyError {
+            // Unreadable: keep what is on screen. Start selects it before heating.
+            if case .outOfRange = error {
+                deviceSelectionUnknown = true
+                log.connectionEvent("device is on a selection outside its four slots; keeping slot \(activeProfileID + 1) on screen")
+            }
+        } catch {
+            // Same: keep what is on screen.
+        }
         heat.setBoostDelta(await session.readBoostDeltaF())
     }
 
@@ -894,9 +944,14 @@ final class DeviceStore {
                 return
             }
             do {
-                if let slot = try await session.startHeatCycle(UserHeatRequest(.tap)), slot != activeProfileID {
+                // R16: Start names the slot on screen. The session selects it on the device, then
+                // starts, so the temperature the owner is looking at is the one that heats.
+                let shown = activeProfileID
+                if let slot = try await session.startHeatCycle(UserHeatRequest(.tap), slot: shown), slot != activeProfileID {
+                    log.connectionEvent("start: asked for slot \(shown + 1), device reports slot \(slot + 1)")
                     activeProfileID = slot
                 }
+                deviceSelectionUnknown = false
                 noteProfileUsed(activeProfileID)
                 let ms = Int(Date().timeIntervalSince(tappedAt) * 1000)
                 log.connectionEvent("start: tap \u{2192} sent in \(ms) ms")
@@ -1014,14 +1069,17 @@ final class DeviceStore {
         guard let session, link.isConnected else { return }
         let previous = activeProfileID
         activeProfileID = id   // optimistic; reverted if refused
+        lastLocalSelectAt = Date()
         let before = pendingSelect
         selectsPending += 1
         let gen = generation
         pendingSelect = Task {
             defer { if gen == generation { selectsPending = max(0, selectsPending - 1) } }
             await before?.value
-            do { try await session.selectProfile(id) }
-            catch {
+            do {
+                try await session.selectProfile(id)
+                lastLocalSelectAt = Date()
+            } catch {
                 activeProfileID = previous
                 actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription
             }

@@ -5,7 +5,7 @@ Record here what the Proxy actually does, with captured BLE frames, as features 
 ## Open questions to answer on the Proxy (§13)
 - [ ] 1. Does the Proxy advertise the Lorax service UUID or manufacturer ID `0x0C03` (so CoreBluetooth can filter the scan)?
 - [ ] 2. Ramp executor: are mid-session `/p/app/thc/temp` and `/thc/time` writes honored? Cap/sign of `/p/app/tmpo`? Is `/p/app/htr/tcmd` reliable for verification?
-- [ ] 3. Do profile edits need a `/p/app/hcs` re-select to take effect?
+- [ ] 3. Do profile edits need a `/p/app/hcs` re-select to take effect? **R16 (2026-12-10): treated as yes.** Emberline and puffsn0w both re-select after a profile write, and every working app selects before Start. Terpy now does both; still unmeasured on the device (research 06 §1).
 - [ ] 4. Confirm the numeric `/p/app/stat/id` operating-state values.
 - [ ] 5. Proxy lighting byte layout (CBOR color/mood fields: particle states, `phcl`/`accl`, `intn`, 3DXL requirement).
 - [ ] 6. Scale and meaning of the draw sensor `/p/app/led/dif` (and `dia`) — for faceoff scoring calibration.
@@ -20,7 +20,7 @@ Record here what the Proxy actually does, with captured BLE frames, as features 
 - [ ] 13. **Backup window:** any path in the first-connect backup flagged `possiblyTruncated` (value ≥ 128 bytes, e.g. Proxy CBOR colors)? Then backups need offset reads.
 - [ ] 14. **Write-without-response:** does the command characteristic accept no-response writes, or does the session fall back to with-response (diagnostics shows no error either way; a slower link suggests fallback)?
 - [ ] 15. **Battery / charging encodings** on the Proxy (`/p/bat/soc` size, `/p/bat/chg/stat` values while charging vs not).
-- [ ] 16. **Profile select:** does writing `/p/app/hcs` while idle switch the device's active profile immediately (step 7)?
+- [ ] 16. **Profile select:** does writing `/p/app/hcs` while idle switch the device's active profile immediately (step 7)? R16: Start no longer depends on the answer (it selects, waits for the ack, then starts); a refused select with the device on another slot refuses the start.
 
 ## Open [UNCONFIRMED] Proxy assumptions — settled by the live test
 

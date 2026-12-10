@@ -595,18 +595,50 @@ public actor DeviceSession {
     /// Start a heat cycle. Requires a `UserHeatRequest`; checks the interlocks; writes `[7]` once
     /// (never retried). Throws `.interlock` with a plain reason if refused.
     @discardableResult
-    public func startHeatCycle(_ request: UserHeatRequest) async throws -> Int? {
+    public func startHeatCycle(_ request: UserHeatRequest, slot: Int? = nil) async throws -> Int? {
         // N1 S5: Start is high priority and could overtake a queued slot select, heating the old
         // slot while the card shows the new one. Let selects finish first; after the start write,
         // read back which slot is actually heating (nil if that read fails; Start is never retried).
         await waitForPendingSelects()
+        if let slot, !(0..<Paths.slotCount).contains(slot) { throw TerpyError.outOfRange("slot \(slot)") }
         let conditions = StartConditions(state: machine.lastState, lastTempC: machine.lastTempC,
                                          batteryPct: lastBatteryPct, charging: lastCharging ?? false)
         try Interlocks.checkStart(conditions)
-        log.log(.info, "start requested by \(request.source.rawValue)")
+        log.log(.info, "start requested by \(request.source.rawValue)\(slot.map { " on slot \($0 + 1)" } ?? "")")
+        // R16: select, then start. The device heats what it latched at its last select, so a start
+        // on its own heats a slot picked elsewhere or the values from before an edit. Both writes
+        // ride the high-priority lane in order, each acknowledged before the next is sent.
+        if let slot { try await assertSelection(slot) }
         try await sendMode(.start, priority: .high)
-        let slot = try? await readActiveProfile()
-        return slot
+        let heating = try? await readActiveProfile()
+        return heating
+    }
+
+    /// Put the device on `slot` before a start. A refused write is fine when the device is already
+    /// there; otherwise the start is refused, because it would heat a profile nobody is looking at.
+    private func assertSelection(_ slot: Int) async throws {
+        do {
+            try await writeShort(Paths.activeProfile, [UInt8(slot)], priority: .high)
+        } catch let error as TerpyError {
+            guard case .protocolError = error else { throw error }
+            let now = try? await readShort(Paths.activeProfile, maxLength: 1, priority: .high, attempts: 1).first
+            guard let now, Int(now) == slot else {
+                log.log(.warning, "start refused: select of slot \(slot + 1) failed (\(error)); device reports \(now.map { "\($0)" } ?? "nothing")")
+                throw TerpyError.interlock("the device didn't switch to profile \(slot + 1) — press its button once to wake it, then try again")
+            }
+            log.log(.info, "select of slot \(slot + 1) refused but the device is already on it")
+        }
+    }
+
+    /// R16: after a slot's values change, select it again if it is the active one, so the device
+    /// reloads it (what the official app does at the end of a profile save). Never while heating,
+    /// never switches to a different slot, and a failure is not an error: Start selects again.
+    public func reselectIfActive(slot: Int) async {
+        guard (0..<Paths.slotCount).contains(slot) else { return }
+        if let s = machine.lastDeviceState ?? machine.lastState, s.isHeating { return }
+        guard let active = try? await readActiveProfile(), active == slot else { return }
+        do { try await writeShort(Paths.activeProfile, [UInt8(slot)]) }
+        catch { log.log(.warning, "re-select of slot \(slot + 1) after an edit failed: \(error)") }
     }
 
     // MARK: Slot-select tracking (N1 S5)
@@ -698,6 +730,7 @@ public actor DeviceSession {
         try Interlocks.checkProfileWrite(state: machine.lastDeviceState ?? machine.lastState, lastTempC: machine.lastTempC)
         let f = try policy.clampTemperatureF(fahrenheit)
         try await writeVerifiedTemp(path: Paths.profile(slot, .temp), celsius: Temperature.fToC(f))
+        await reselectIfActive(slot: slot)
     }
 
     /// Profile slot duration â€” only in the proven time unit (Â§6.6).
@@ -712,6 +745,7 @@ public actor DeviceSession {
         guard let back = unit.decode(try await readShort(path, maxLength: 4)), abs(back - s) <= config.timeReadbackToleranceS else {
             throw TerpyError.protocolError(code: 22, context: "read-back of \(path)")
         }
+        await reselectIfActive(slot: slot)
     }
 
     private func writeVerifiedTemp(path: String, celsius: Double) async throws {

@@ -8,6 +8,12 @@ public protocol SlotIO: Sendable {
     /// Reads a field back. `raw == true` must return `.bytes` of the stored value; otherwise the
     /// decoded logical value (`.text`, `.tempF`, `.tempDeltaF`, `.seconds`, `.bytes` for color).
     func readBack(slot: Int, field: SlotField, raw: Bool) async throws -> SlotFieldValue
+    /// Called once after a slot's steps ran (a write, a failed write or a rollback).
+    func finish(slot: Int) async
+}
+
+extension SlotIO {
+    public func finish(slot: Int) async {}
 }
 
 public struct SlotStepResult: Sendable, Equatable {
@@ -48,6 +54,7 @@ public enum SlotSyncExecutor {
             return SlotWriteReport(slot: plan.slot, outcome: .nothingToWrite, results: [], rollbackSteps: [])
         }
         let r = await run(plan.steps, io: io)
+        await io.finish(slot: plan.slot)
         let attempted = Set(r.attemptedFields)
         let rollback = plan.rollbackSteps.filter { attempted.contains($0.field) }
         return SlotWriteReport(slot: plan.slot, outcome: r.outcome, results: r.results,
@@ -60,6 +67,7 @@ public enum SlotSyncExecutor {
             return SlotWriteReport(slot: report.slot, outcome: .nothingToWrite, results: [], rollbackSteps: [])
         }
         let r = await run(report.rollbackSteps, io: io)
+        await io.finish(slot: report.slot)
         return SlotWriteReport(slot: report.slot, outcome: r.outcome, results: r.results, rollbackSteps: [])
     }
 

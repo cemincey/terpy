@@ -1,6 +1,39 @@
 # Terpy — Status
 
-_Updated 2026-12-07 (R15 3.0 complete — coach, history v2, ghost, one-cycle ramp, chamber setup, diagnostics advice; R14 self-contained screens, R13 draw sensor independence)._
+_Updated 2026-12-10 (R16 heat start fixed locally, not yet built or on the phone; R15 3.0 complete)._
+
+## R16 — Start heats the profile on screen (v3.0.1, build 26) · 2026-12-10 · local only
+
+Owner report: Terpy "will usually heat to some random or older temperature"; Emberline works on the same Proxy. Research: `docs/research/06-device-control-emberline-puffco-2026-12.md`.
+
+### Root cause (confirmed against Emberline and a second open-source controller, not yet on the device)
+- **Start was sent alone.** The official app, Emberline and magikh0e's controller all write the slot (`/p/app/hcs`) and then start (`/p/app/mc` = 7). Terpy sent only the start, so the device heated whatever it latched at its last select.
+- **The active slot went stale.** It was read on connect and after a cycle only. A profile picked with the device button, or left by another app, stayed wrong on the dial ("random").
+- **Edits were never re-selected.** Emberline and puffsn0w re-select the slot after a profile write; Terpy did not, so an edit could keep heating the previous values ("older").
+- **An unknown selection showed as slot 4.** `readActiveProfile` clamped anything above 3.
+
+### What changed
+- `DeviceSession.startHeatCycle(_:slot:)` selects the slot, waits for the ack, then starts. Both writes use the high-priority lane in order. If the device refuses the select and is on another slot, Start is refused with a plain reason and no heat is sent.
+- `DeviceStore.startHeat()` passes the slot on screen. Faceoff, Shortcuts and the confirm overlay all go through it.
+- Every slot write ends with a re-select when it touched the active slot: `setProfileTemperature`, `setProfileTime` (Faceoff presets, Demo dial) and `SlotSyncExecutor` (`SlotIO.finish`, after a write, a failed write and a rollback). It never switches to a different slot and never runs while heating.
+- While idle, Terpy reads the device's active slot about every 2 s (one 1-byte read) and follows it. Answers are ignored for 1.5 s after a pick made in Terpy.
+- A selection outside the four slots is logged and no longer shown as slot 4.
+- No new heat path: still one Start, from a direct tap, with the same interlocks and clamps.
+
+### Verification
+- **Tested (Windows, TerpyKit):** 760 XCTest, 1 skipped, 0 failures. 12 new `R16HeatStartTests`; all 12 failed before the fix for the reported reasons (560 °F heated with 490 °F on screen; pre-edit temperature heated).
+- **Mock:** `MockPuffco` now latches a slot's values at select, can report an unknown selection and can refuse a select.
+- **Syntax / gates:** `swiftc -parse` clean on `App/Stores/DeviceStore.swift`; spacing, haptics and UI-contract gates pass.
+- **NOT verified:** the app target has not been compiled (no CI run yet) and nothing is on the phone. That the Proxy latches values at select is inferred from three working apps, not measured.
+
+### On-device check (2 minutes)
+1. Pick profile 2 in Terpy, press the Proxy's button to move it to another profile, wait 3 s: the dial should follow the device.
+2. Pick profile 1 in Terpy and hold to dab: the target on the dial during preheat should be profile 1's temperature.
+3. Edit profile 1's temperature, save, hold to dab: the new temperature heats.
+4. If Start is refused with "the device didn't switch to profile N", send the Diagnostics export.
+
+### Next (needs the owner's decisions, asked 2026-12-10)
+Tab layout, a direct temperature control on Dab, mid-cycle ±temp/±time, and the smaller device reads listed in research 06 §8.
 
 ## R15 — 3.0: Know your chamber + Feel 2.0 (v3.0.0, build 25) · 2026-12-07
 

@@ -139,6 +139,12 @@ public struct SessionSlotIO: SlotIO {
         }
     }
 
+    /// R16: the device heats what it latched at its last select, so a finished slot write (or a
+    /// rollback) re-selects the slot when it is the active one. Never switches slots.
+    public func finish(slot: Int) async {
+        await session.reselectIfActive(slot: slot)
+    }
+
     /// Reads one slot as a snapshot (decoded values + raw bytes per field).
     public func snapshot(slot: Int, at date: Date = Date()) async throws -> SlotSnapshot {
         var raw: [SlotField: [UInt8]] = [:]

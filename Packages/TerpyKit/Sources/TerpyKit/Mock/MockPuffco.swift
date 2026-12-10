@@ -80,6 +80,15 @@ public actor MockPuffco {
     public var charging = false
     public private(set) var profiles: [Profile]
     public private(set) var activeSlot: UInt8 = 0
+    /// R16: the values the heater will use, latched when a slot is selected (the official app,
+    /// Emberline and puffsn0w all re-select after an edit, so the device is modelled the same way).
+    private var working: Profile
+    /// R16: when false the heater reads the slot at start instead (the pre-R16 mock behaviour).
+    public private(set) var latchesProfileOnSelect = true
+    /// R16: a selection outside the four slots (the device's own "Temp" selection), as `hcs` reports it.
+    public private(set) var reportedSelection: UInt8?
+    /// R16: refuse `hcs` writes (a device that will not switch slots right now).
+    public private(set) var refusesSelect = false
     private var targetC: Double = 0
     private var totalS: Double = 0
     private var elapsedS: Double = 0
@@ -115,6 +124,7 @@ public actor MockPuffco {
             Profile(name: "High", tempC: Temperature.fToC(525), timeS: 30),
             Profile(name: "Peak", tempC: Temperature.fToC(560), timeS: 30),
         ]
+        self.working = self.profiles[0]
         store[Paths.deviceName] = Array("Proxy Mock".utf8)
         store[Paths.firmware] = [UInt8(ValueCodec.revisionNumber("AV")!)]
         store[Paths.firmwareAPI] = LE.u32(UInt32(3) << 16 | 1)
@@ -131,7 +141,15 @@ public actor MockPuffco {
     /// Wire the outbound notifications (MockTransport does this on connect).
     public func attach(_ sink: (@Sendable (PuffcoCharacteristic, [UInt8]) -> Void)?) { self.sink = sink }
 
-    public func setActiveSlot(_ slot: UInt8) { activeSlot = min(slot, 3) }
+    /// The device's own profile button: selects (and latches) a slot without the app knowing.
+    public func setActiveSlot(_ slot: UInt8) {
+        activeSlot = min(slot, 3)
+        working = profiles[Int(activeSlot)]
+        reportedSelection = nil
+    }
+    public func setLatchesProfileOnSelect(_ on: Bool) { latchesProfileOnSelect = on }
+    public func setReportedSelection(_ raw: UInt8?) { reportedSelection = raw }
+    public func setRefusesSelect(_ on: Bool) { refusesSelect = on }
     public func setBattery(_ pct: Double) { batteryPct = pct }
     public func setTemperature(_ c: Double) { tempC = c }
     public func setFaults(_ f: Faults) { faults = f }
@@ -267,7 +285,7 @@ public actor MockPuffco {
         case Paths.total: return LE.f32(Float(state.isHeating ? totalS : 0))
         case Paths.battery: return LE.f32(Float(batteryPct))
         case Paths.charging: return [charging ? 1 : 2]
-        case Paths.activeProfile: return [activeSlot]
+        case Paths.activeProfile: return [reportedSelection ?? activeSlot]
         case Paths.drawSensor:
             let v = drawLeftS > 0 ? drawIntensity : 0
             return drawEncoding == .f32 ? LE.f32(Float(v)) : LE.i32(Int32((v * 4096).rounded()))
@@ -302,8 +320,10 @@ public actor MockPuffco {
             modeHistory.append(v[0])
             return applyMode(v[0])
         case Paths.activeProfile:
-            guard let s = v.first, s < 4, !state.isHeating else { return DeviceStatus.invalidValue.code }
+            guard let s = v.first, s < 4, !state.isHeating, !refusesSelect else { return DeviceStatus.invalidValue.code }
             activeSlot = s
+            working = profiles[Int(s)]
+            reportedSelection = nil
             return 0
         case Paths.live(.temp):
             guard state.isHeating, let f = LE.f32(v) else { return DeviceStatus.invalidValue.code }
@@ -374,7 +394,7 @@ public actor MockPuffco {
     }
 
     private func startCycle() {
-        let p = profiles[Int(activeSlot)]
+        let p = latchesProfileOnSelect ? working : profiles[Int(activeSlot)]
         targetC = p.tempC
         totalS = p.timeS
         elapsedS = 0

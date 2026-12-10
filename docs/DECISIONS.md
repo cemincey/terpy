@@ -397,3 +397,14 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **M8 Watch Stop deliberately not built:** a new watchOS target needs its own signing path and more macOS minutes, and the plan marked it opt-in. No code was started, so there is no half-built target to maintain.
 - **Version:** 3.0.0 (build 25), app + widget.
 - **Verification:** parse clean (178 files), three gates green, 748 TerpyKit tests / 1 skipped / 0 failures (17 new). CI run `47956646477` green on `f346a74`; `build-output/m9/Terpy-3.0.0-unsigned.ipa` verified — app and widget 3.0.0/25, 120 Hz flag, App Group, widget appex, all R15 surfaces present, no stale R14 text.
+
+## 2026-12-10 - R16: select, then start
+- **Start names the slot.** `startHeatCycle(_:slot:)` writes `/p/app/hcs`, waits for the ack, then writes the start. _Why:_ Emberline, magikh0e's controller and (per their comments) the official app all do this; Terpy's start-only write heated whatever the device latched last. Evidence in `docs/research/06-device-control-emberline-puffco-2026-12.md`.
+- **A refused select stops the start, unless the device is already on that slot.** Emberline swallows the error and starts anyway. Terpy refuses: heating a profile that is not on screen is the fault being fixed, and §12.1 prefers no heat to wrong heat. _Risk:_ if the Proxy refuses `hcs` writes in a state where start would work, Start is blocked with a message. The Diagnostics log names the refusal; revisit if it happens on the device.
+- **Every slot write re-selects the active slot** (`reselectIfActive`, `SlotIO.finish`). It reads `hcs` first and only writes when the edited slot is the active one, so it cannot switch profiles. A failed re-select is logged, not surfaced: Start selects again.
+- **Idle slot poll:** one `hcs` read every third idle tick (~2 s), with a 1.5 s hold after a pick made in Terpy (Emberline's `hcsHold`). Read-only.
+- **Unknown selection:** `readActiveProfile` throws for a value above 3 or an empty read instead of clamping. `DeviceStore.deviceSelectionUnknown` records it; no UI yet, because Start selects the on-screen slot anyway.
+- **Mock default changed:** `MockPuffco.latchesProfileOnSelect` is true. The 748 existing tests pass unchanged with it on.
+- **Emberline is a reference only.** Its repo has no license file; nothing was copied. Behaviour and paths were read and re-implemented.
+- **Not changed, noted:** Emberline sends `mc` = 2 100 ms after Stop on a Proxy; Terpy keeps its 3× Stop burst. Emberline writes int32-scaled values on a Proxy unconditionally; Terpy keeps detecting the stored format.
+- **Version:** 3.0.1 (build 26), app + widget. Not built yet.

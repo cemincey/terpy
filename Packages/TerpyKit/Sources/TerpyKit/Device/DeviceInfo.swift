@@ -229,9 +229,15 @@ extension DeviceSession {
         return out
     }
 
-    /// Active slot (`/p/app/hcs`, 0–3).
+    /// Active slot (`/p/app/hcs`, 0–3). Throws when the device reports a selection outside its
+    /// four slots (its own "Temp" selection) or nothing at all: R16 stopped showing those as
+    /// slot 4 / slot 1, which put a temperature on screen that the device was not going to heat.
     public func readActiveProfile() async throws -> Int {
-        Int(min(try await readShort(Paths.activeProfile, maxLength: 1).first ?? 0, 3))
+        guard let raw = try await readShort(Paths.activeProfile, maxLength: 1).first else {
+            throw TerpyError.protocolError(code: 22, context: "empty \(Paths.activeProfile)")
+        }
+        guard Int(raw) < Paths.slotCount else { throw TerpyError.outOfRange("device selection \(raw)") }
+        return Int(raw)
     }
 
     /// Select the active slot. Refused while heating (the device ignores or rejects it mid-cycle).
