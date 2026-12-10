@@ -20,7 +20,7 @@ Owner decisions (2026-12-10): tabs become Dab · Profiles · Stats · Play; the 
 ### Verification
 - **Tested (Windows, TerpyKit):** 789 XCTest, 1 skipped, 0 failures, plus 24 swift-testing tests. 29 in `R16LiveNudgeTests` (8 of them cover the review's safety gaps and failed before the fix).
 - **Syntax / gates:** `swiftc -parse` clean on the 6 changed app files; spacing, haptics and UI-contract gates pass.
-- **CI:** see the build lines at the end of this section.
+- **CI:** commit `3a3b10d` pushed to `main`; IPA workflow run 48641700747 (`macos-15-intel`) passed, so the App code compiles. Artifact: `build-output/r16b/Terpy-unsigned-ipa/Terpy-3.1.0-unsigned.ipa` (8.5 MB); app and widget Info.plists both read 3.1.0 / 27.
 - **NOT verified:** nothing has run on the phone. [UNCONFIRMED] that the Proxy applies `tmpo` / `timo` mid-cycle (taken from Emberline's behaviour, not measured here). [UNCONFIRMED] that `/p/app/ttag` follows `tmpo`. [UNCONFIRMED] whether `timo` is readable on a Proxy (the code handles both). The new layouts have not been seen rendered (no screenshot run).
 
 ### On-device check (3 minutes)
