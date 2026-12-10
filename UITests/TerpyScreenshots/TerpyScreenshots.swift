@@ -53,7 +53,8 @@ final class TerpyScreenshots: XCTestCase {
               extra: ["-dab", "live"], suffix: "-live")
     }
 
-    /// V3: the Studio rack in the slice's required themes, plus one legacy theme and largest text.
+    /// Profiles tab root (Heat segment; `-screen studio`) in the slice's required themes, plus one
+    /// legacy theme and largest text. `ramp` / `lights` captures show the other two segments.
     @MainActor func testJ_Studio() {
         for theme in ["signal", "foundry", "alchemy"] {
             shoot(theme: theme, appearance: "dark", screen: "studio")
@@ -61,6 +62,17 @@ final class TerpyScreenshots: XCTestCase {
         shoot(theme: "vellum", appearance: "light", screen: "studio")
         shoot(theme: "glassware", appearance: "dark", screen: "studio")
         shoot(theme: "signal", appearance: "dark", screen: "studio",
+              extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
+              suffix: "-axxxl")
+    }
+
+    /// Stats tab root (Care / Compare / Race the ghost entries, coach, history), plus largest text.
+    @MainActor func testK_Stats() {
+        for theme in ["signal", "alchemy"] {
+            shoot(theme: theme, appearance: "dark", screen: "stats")
+        }
+        shoot(theme: "vellum", appearance: "light", screen: "stats")
+        shoot(theme: "signal", appearance: "dark", screen: "stats",
               extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
               suffix: "-axxxl")
     }

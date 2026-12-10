@@ -48,7 +48,7 @@ enum OnboardingStep: String, CaseIterable, Sendable {
 /// Launch arguments (used by `UITests/TerpyScreenshots`):
 /// `-demo` turns Demo mode on · `-screenshotMode` freezes demo values, disables animation and
 /// persistence · `-theme glassware|softClay|tagged|sage|grandaddyPurp` · `-appearance system|light|dark` ·
-/// `-screen welcome|themes|bluetooth|scan|home|heat|ramp|studio|lights|faceoff|settings` · `-variant <palette>` (themes with sub-palettes).
+/// `-screen welcome|themes|bluetooth|scan|home|heat|ramp|studio|lights|stats|faceoff|settings` · `-variant <palette>` (themes with sub-palettes).
 @MainActor
 @Observable
 final class AppModel {

@@ -115,7 +115,7 @@ enum CollectionActions {
             return "Loaded in Lights and sent to your lantern. Lights shows whether the device confirmed it."
         }
         let why = model.deviceAvailable ? "a cycle is running" : "your device isn't connected"
-        return "Loaded in the Lights studio only: \(why), so it isn't on the device."
+        return "Loaded in Lights (Profiles tab) only: \(why), so it isn't on the device."
     }
 
     /// Take the equipped item of a kind off. The theme goes back to its own look; an equipped app icon
