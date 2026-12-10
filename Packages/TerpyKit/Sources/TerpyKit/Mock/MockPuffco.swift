@@ -89,6 +89,11 @@ public actor MockPuffco {
     public private(set) var reportedSelection: UInt8?
     /// R16: refuse `hcs` writes (a device that will not switch slots right now).
     public private(set) var refusesSelect = false
+    /// R16: the live temperature offset (°C) and time offset (s) the device holds (`tmpo`, `timo`).
+    private var overrideC: Double = 0
+    private var timeOverrideS: Double = 0
+    /// R16: keep the offsets when a new cycle starts (worst case: another session's nudge lingers).
+    public private(set) var keepsOverrideAcrossCycles = false
     private var targetC: Double = 0
     private var totalS: Double = 0
     private var elapsedS: Double = 0
@@ -136,6 +141,7 @@ public actor MockPuffco {
         store[Paths.brightness] = [255, 255, 128, 255]
         store[Paths.chargeLimit] = LE.f32(100)
         store[Paths.boostOverride] = LE.f32(0)
+        store[Paths.timeOverride] = LE.f32(0)
     }
 
     /// Wire the outbound notifications (MockTransport does this on connect).
@@ -150,6 +156,7 @@ public actor MockPuffco {
     public func setLatchesProfileOnSelect(_ on: Bool) { latchesProfileOnSelect = on }
     public func setReportedSelection(_ raw: UInt8?) { reportedSelection = raw }
     public func setRefusesSelect(_ on: Bool) { refusesSelect = on }
+    public func setKeepsOverrideAcrossCycles(_ on: Bool) { keepsOverrideAcrossCycles = on }
     public func setBattery(_ pct: Double) { batteryPct = pct }
     public func setTemperature(_ c: Double) { tempC = c }
     public func setFaults(_ f: Faults) { faults = f }
@@ -333,6 +340,19 @@ public actor MockPuffco {
             guard state.isHeating, let f = LE.f32(v) else { return DeviceStatus.invalidValue.code }
             totalS = Double(f)
             return 0
+        case Paths.boostOverride:
+            // A delta on top of the profile: the running target moves by the change in offset.
+            guard let f = LE.f32(v), f.isFinite else { return DeviceStatus.invalidValue.code }
+            if state.isHeating { targetC += Double(f) - overrideC }
+            overrideC = Double(f)
+            store[path] = v
+            return 0
+        case Paths.timeOverride:
+            guard let f = LE.f32(v), f.isFinite else { return DeviceStatus.invalidValue.code }
+            if state.isHeating { totalS += Double(f) - timeOverrideS }
+            timeOverrideS = Double(f)
+            store[path] = v
+            return 0
         case LightingPaths.lanternColor:
             let behaviour = (v.first.map { (0xA0...0xBF).contains($0) } ?? false) ? lightingQuirks.cborLanternColor : lightingQuirks.legacyLanternColor
             switch behaviour {
@@ -395,8 +415,14 @@ public actor MockPuffco {
 
     private func startCycle() {
         let p = latchesProfileOnSelect ? working : profiles[Int(activeSlot)]
-        targetC = p.tempC
-        totalS = p.timeS
+        if !keepsOverrideAcrossCycles {
+            overrideC = 0
+            timeOverrideS = 0
+            store[Paths.boostOverride] = LE.f32(0)
+            store[Paths.timeOverride] = LE.f32(0)
+        }
+        targetC = p.tempC + overrideC
+        totalS = p.timeS + timeOverrideS
         elapsedS = 0
         state = .preheat
     }

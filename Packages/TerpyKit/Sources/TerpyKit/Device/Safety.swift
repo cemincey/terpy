@@ -149,8 +149,20 @@ public struct SafetyPolicy: Sendable, Equatable {
         }
 
         if p == Paths.boostOverride {
-            guard let f = LE.f32(value), f.isFinite, abs(Double(f) * 9 / 5) <= maxOverrideDeltaF + 0.01 else {
+            // A °C delta, float32 or int32 tenths (a Proxy uses the scaled integer). R16: the gate
+            // used to read float32 only, so an integer write was never range-checked.
+            let capC = maxOverrideDeltaF * 5 / 9 + 0.01
+            guard ValueCodec.dual(value, scale: 10, plausible: -capC...capC) != nil else {
                 throw TerpyError.outOfRange("temperature override over ±\(Int(maxOverrideDeltaF)) °F")
+            }
+            return
+        }
+
+        if p == Paths.timeOverride {
+            // Seconds added to the profile's time, in the device's proven unit; may be negative.
+            guard let unit = timeUnit else { throw TerpyError.unsafeWrite("time unit for this device isn't proven yet") }
+            guard let s = unit.decodeSigned(value), s.isFinite, abs(s) <= maxTimeS - minTimeS + 0.01 else {
+                throw TerpyError.outOfRange("time override over ±\(Int(maxTimeS - minTimeS)) s")
             }
             return
         }

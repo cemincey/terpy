@@ -97,13 +97,17 @@ final class QueueTests: XCTestCase {
         _ = try await rig.session.readBattery()
         _ = try await rig.session.poll()
         var f = MockPuffco.Faults()
-        f.dropReplies = 1
+        // R16: Start first reads the two offset paths (one attempt each, never retried), then
+        // sends the start. All three replies are dropped here.
+        f.dropReplies = 3
         await rig.mock.setFaults(f)
 
         let session = rig.session
         let t = Task { try await session.startHeatCycle(UserHeatRequest(.tap)) }
-        await eventually("timer armed") { rig.clock.sleeperCount == 1 }
-        rig.clock.advance(by: 2.0)
+        for n in 1...3 {
+            await eventually("timer \(n) armed") { rig.clock.sleeperCount == 1 }
+            rig.clock.advance(by: 2.0)
+        }
         await assertThrowsTerpy(try await t.value) { $0.isTimeout }
         let modes = await rig.mock.modeHistory
         XCTAssertEqual(modes, [7], "start must be sent exactly once")

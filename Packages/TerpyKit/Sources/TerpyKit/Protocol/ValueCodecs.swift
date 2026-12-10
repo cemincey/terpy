@@ -49,6 +49,24 @@ public enum TimeUnit: String, Sendable, Codable, CaseIterable, Equatable {
         guard raw <= Double(UInt32.max) else { return nil }
         return LE.u32(UInt32(raw.rounded()))
     }
+
+    /// R16: a time *offset* can be negative (`/p/app/timo`), so integer units read as int32.
+    public func decodeSigned(_ b: [UInt8]) -> Double? {
+        if isFloat {
+            guard let f = LE.f32(b), f.isFinite else { return nil }
+            return Double(f) / ticksPerSecond
+        }
+        guard let i = LE.i32(b) else { return nil }
+        return Double(i) / ticksPerSecond
+    }
+
+    public func encodeSigned(seconds: Double) -> [UInt8]? {
+        guard seconds.isFinite else { return nil }
+        let raw = seconds * ticksPerSecond
+        if isFloat { return LE.f32(Float(raw)) }
+        guard raw >= Double(Int32.min), raw <= Double(Int32.max) else { return nil }
+        return LE.i32(Int32(raw.rounded()))
+    }
 }
 
 public enum ValueCodec {
