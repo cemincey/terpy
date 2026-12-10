@@ -192,8 +192,8 @@ struct DabLiveBriefingLine: View {
     }
 }
 
-/// Pinned instrument dock: Stop + Boost, or Stop through cooldown. The shell's cycle strip hides
-/// while this is on screen, so Stop is never shown twice.
+/// Pinned instrument dock: the live ± steppers (R16) over Stop + Boost, or Stop through cooldown.
+/// The shell's cycle strip hides while this is on screen, so Stop is never shown twice.
 struct DabLiveDock: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
@@ -203,6 +203,7 @@ struct DabLiveDock: View {
         let heat = dev.heat
         VStack(spacing: Space.s) {
             if dev.phase.isRunning && dev.phase != .cooldown {
+                LiveNudgeRow()
                 StopBoostRow(boostBlockedReason: heat.boostBlockReason,
                              onStop: { dev.stopHeat(source: .userCard) },
                              onBoost: { dev.boost() })

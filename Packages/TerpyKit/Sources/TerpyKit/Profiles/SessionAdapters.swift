@@ -248,7 +248,8 @@ public struct SessionRampSink: RampReadbackSink {
         guard deltaF.isFinite else { throw TerpyError.outOfRange("boost offset") }
         let cap = min(session.policy.maxOverrideDeltaF, RampGovernorMemory.defaultBoostCapDownF)
         let d = min(max(deltaF, -cap), cap)
-        try await session.writeShort(Paths.boostOverride, LE.f32(Float(M5Units.deltaFToC(d))))
+        // R16: in the device's own number format (a Proxy stores int32 tenths, not float32).
+        try await session.writeTempOffset(deltaF: d)
     }
 
     public func requestBoost() async throws {

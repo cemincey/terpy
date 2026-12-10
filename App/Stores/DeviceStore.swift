@@ -99,7 +99,19 @@ final class DeviceStore {
     private var backoff = ReconnectBackoff()
     private var foreground = true
     private var generation = 0
-    private var pendingTempWrite: Task<Void, Never>?
+    /// R16 direct control: the active slot's new temperature / time, shown at once and written a
+    /// moment after the last tap (`commitPendingEdit`). Start and a slot select wait for it.
+    private var pendingEdit: ProfileEdit?
+    private var editDebounce: Task<Void, Never>?
+    private var editWrite: Task<Bool, Never>?
+    private var editWriteID = 0
+    /// R16: called after a direct edit is written and verified (slot, new °F, new seconds), so the
+    /// library profile bound to that slot stays in step. Set once at launch.
+    @ObservationIgnored var onSlotValuesWritten: ((Int, Double?, Double?) -> Void)?
+    /// R16: true while a ramp owns the temperature offset (set by the app shell); live ± is off then.
+    @ObservationIgnored var rampIsRunning: (() -> Bool)?
+    /// R16: a live nudge is being written; the ± buttons wait for it.
+    private(set) var liveNudgeBusy = false
     private var watchTask: Task<Void, Never>?
     private var stateWatchHandle: UInt16?
     private var stateWatchWanted = false
@@ -142,6 +154,16 @@ final class DeviceStore {
     static let backgroundStateWatch = true
 
     static let tempRangeF: ClosedRange<Double> = HeatLimits().minF...HeatLimits().maxF
+    /// R16: the cycle length a profile may ask for (same 15–120 s the write gate enforces).
+    static let timeRangeS: ClosedRange<Double> = ProfileLimits().minTimeS...ProfileLimits().maxTimeS
+    static let editDebounceDelay = Duration.milliseconds(450)
+
+    /// One direct edit waiting to be written: a slot and its new values (nil = unchanged).
+    struct ProfileEdit: Equatable, Sendable {
+        var slot: Int
+        var tempF: Double?
+        var seconds: Double?
+    }
 
     /// R12: the draw sensor is sampled fast enough that a 0.35 s sip is several samples, not a
     /// coin flip. Each read is awaited, so the real period is the read plus this pause.
@@ -262,8 +284,23 @@ final class DeviceStore {
         profiles.first { $0.id == activeProfileID } ?? profiles.first ?? ProfileChip(id: 0, name: "Profile 1", tempF: 500, seconds: 30, colorHex: ProfileChip.slotColors[0])
     }
 
-    /// Profile edits are written to the virtual device in Demo mode only; device writes arrive at M4/M5.
-    var canEditProfiles: Bool { source == .demo && !phase.isRunning }
+    /// R16: the dial and the ± buttons change the active slot directly, in Demo and on the device,
+    /// while no cycle runs. Every value is clamped here and again by the session, which writes it
+    /// with read-back and refuses while the chamber is hot.
+    var canEditProfiles: Bool {
+        guard !phase.isRunning else { return false }
+        switch source {
+        case .demo: return true
+        case .device: return link.isConnected
+        case .none: return false
+        }
+    }
+
+    /// The time buttons also need the device's proven time unit.
+    var canEditProfileTime: Bool { canEditProfiles && (frozen != nil || timeUnit != nil) }
+
+    /// The highest temperature the owner may set: the device limit or the never-exceed cap.
+    var tempCeilingF: Double { max(Self.tempRangeF.lowerBound, min(Self.tempRangeF.upperBound, heat.neverExceedF)) }
 
     // MARK: Source selection
 
@@ -531,6 +568,8 @@ final class DeviceStore {
                         sessionNow: session.now)
             syncDrawSampler(session: session, gen: gen)
             if events.contains(where: { if case .cycleEnded = $0 { return true } else { return false } }) {
+                // R16: a live nudge offset must not leak into the next cycle.
+                _ = await session.clearLiveOffsets()
                 await refreshProfiles(session)
             } else if !dashboard.phase.isRunning, tickIndex % Self.slotPollEveryTicks == 0 {
                 await followDeviceSelection(session, gen: gen)
@@ -812,6 +851,11 @@ final class DeviceStore {
                         seconds: Int((s.timeS ?? 0).rounded()),
                         colorHex: ProfileChip.slotColors[s.slot % ProfileChip.slotColors.count])
         }
+        // R16: an edit not yet written stays on screen; the device still holds the old value.
+        if let e = pendingEdit, let i = profiles.firstIndex(where: { $0.id == e.slot }) {
+            if let f = e.tempF { profiles[i].tempF = Int(f.rounded()) }
+            if let t = e.seconds { profiles[i].seconds = Int(t.rounded()) }
+        }
         do {
             activeProfileID = try await session.readActiveProfile()
             deviceSelectionUnknown = false
@@ -884,6 +928,7 @@ final class DeviceStore {
         drawSensorMode = .adaptive
         stopInFlight = false
         pendingSelect = nil
+        editWrite = nil
         selectsPending = 0
         drawReadingMissing = false
         heat.linkEnded()
@@ -900,7 +945,10 @@ final class DeviceStore {
     private func tearDown() {
         reconnectTask?.cancel()
         reconnectTask = nil
-        pendingTempWrite?.cancel()
+        editDebounce?.cancel()
+        editDebounce = nil
+        pendingEdit = nil
+        liveNudgeBusy = false
         queuedStopAt = nil
         tearDownSession()
         linkLostTask?.cancel()
@@ -933,9 +981,14 @@ final class DeviceStore {
         lastCycleStartAt = Date()
         heat.willStart(at: session.now)
         let select = pendingSelect
+        let edit = commitPendingEdit()   // R16: a temperature just dialled in is written first
         startToken += 1
         let token = startToken
         Task {
+            if let edit, await edit.value == false {
+                heat.startRefused("The change to this profile didn't save, so nothing was started.")
+                return
+            }
             // N1 S5: a slot select tapped just before Start lands first; then show what really heats.
             await select?.value
             // While we waited: Stop pressed, link changed or dropped → no Start, ever.
@@ -1067,6 +1120,9 @@ final class DeviceStore {
         noteProfileUsed(id)
         if frozen != nil { activeProfileID = id; return }
         guard let session, link.isConnected else { return }
+        // R16: an edit of the slot being left is written before the select, so its own re-select
+        // can't land after this one.
+        let edit = commitPendingEdit()
         let previous = activeProfileID
         activeProfileID = id   // optimistic; reverted if refused
         lastLocalSelectAt = Date()
@@ -1075,6 +1131,7 @@ final class DeviceStore {
         let gen = generation
         pendingSelect = Task {
             defer { if gen == generation { selectsPending = max(0, selectsPending - 1) } }
+            _ = await edit?.value
             await before?.value
             do {
                 try await session.selectProfile(id)
@@ -1086,32 +1143,160 @@ final class DeviceStore {
         }
     }
 
-    /// Demo only (see `canEditProfiles`): clamp, show, then write to the virtual device (debounced).
+    // MARK: R16 direct control (idle) and live nudges (running)
+
+    /// Set the active slot's temperature (the dial, the ± buttons). Clamped to the device range and
+    /// the owner's never-exceed cap, snapped to 5 °F, shown at once, written a moment later.
     func setActiveProfileTemp(_ f: Double) {
-        guard canEditProfiles, let i = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
-        let upper = min(Self.tempRangeF.upperBound, heat.neverExceedF)   // owner's never-exceed cap (M8)
-        let clamped = min(max(f, Self.tempRangeF.lowerBound), max(Self.tempRangeF.lowerBound, upper))
-        profiles[i].tempF = Int((clamped / 5).rounded() * 5)
-        let slot = activeProfileID
-        let value = Double(profiles[i].tempF)
-        pendingTempWrite?.cancel()
-        pendingTempWrite = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled, let self, let session = self.session else { return }
-            do { try await session.setProfileTemperature(slot: slot, fahrenheit: value) }
-            catch { self.actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription }
+        guard canEditProfiles, f.isFinite, let i = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
+        let clamped = min(max(f, Self.tempRangeF.lowerBound), tempCeilingF)
+        var snapped = (clamped / 5).rounded() * 5
+        if snapped > tempCeilingF { snapped -= 5 }
+        let value = Int(max(snapped, Self.tempRangeF.lowerBound))
+        guard value != profiles[i].tempF else { return }
+        actionError = nil
+        profiles[i].tempF = value
+        queueEdit(slot: activeProfileID, tempF: Double(value), seconds: nil)
+    }
+
+    /// Set the active slot's cycle length, clamped to 15–120 s.
+    func setActiveProfileSeconds(_ s: Double) {
+        guard canEditProfileTime, s.isFinite, let i = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
+        let value = Int(min(max(s, Self.timeRangeS.lowerBound), Self.timeRangeS.upperBound).rounded())
+        guard value != profiles[i].seconds else { return }
+        actionError = nil
+        profiles[i].seconds = value
+        queueEdit(slot: activeProfileID, tempF: nil, seconds: Double(value))
+    }
+
+    func stepActiveProfileTemp(byF delta: Double) { setActiveProfileTemp(Double(activeProfile.tempF) + delta) }
+    func stepActiveProfileSeconds(by delta: Double) { setActiveProfileSeconds(Double(activeProfile.seconds) + delta) }
+
+    private func queueEdit(slot: Int, tempF: Double?, seconds: Double?) {
+        if let p = pendingEdit, p.slot != slot { commitPendingEdit() }
+        var e = pendingEdit ?? ProfileEdit(slot: slot)
+        if let tempF { e.tempF = tempF }
+        if let seconds { e.seconds = seconds }
+        pendingEdit = e
+        editDebounce?.cancel()
+        editDebounce = Task { [weak self] in
+            try? await Task.sleep(for: DeviceStore.editDebounceDelay)
+            guard !Task.isCancelled else { return }
+            self?.commitPendingEdit()
         }
     }
 
-    func setActiveProfileSeconds(_ s: Double) {
-        guard canEditProfiles, let i = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
-        profiles[i].seconds = Int(s.rounded())
-        let slot = activeProfileID
-        let value = Double(profiles[i].seconds)
-        Task { [weak self] in
-            guard let self, let session = self.session else { return }
-            do { try await session.setProfileTime(slot: slot, seconds: value) }
-            catch { self.actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription }
+    /// Hand the waiting edit to the device now (writes run one after another). Returns the write
+    /// still running, if any; its value is false when the device did not take the change.
+    @discardableResult
+    private func commitPendingEdit() -> Task<Bool, Never>? {
+        editDebounce?.cancel()
+        editDebounce = nil
+        guard let edit = pendingEdit else { return editWrite }
+        pendingEdit = nil
+        if frozen != nil { return editWrite }
+        guard let session, link.isConnected else {
+            actionError = "Not saved: the link dropped."
+            return editWrite
+        }
+        let before = editWrite
+        let gen = generation
+        editWriteID += 1
+        let id = editWriteID
+        let task = Task { [weak self] () -> Bool in
+            // An earlier write that failed still counts against this one.
+            let prevOK = await before?.value ?? true
+            guard let self, gen == self.generation else { return false }
+            let ok = await self.writeProfileEdit(edit, session: session)
+            // A finished write is forgotten, so an old failure can't refuse a later Start.
+            if self.editWriteID == id { self.editWrite = nil }
+            return prevOK && ok
+        }
+        editWrite = task
+        return task
+    }
+
+    private func writeProfileEdit(_ edit: ProfileEdit, session: DeviceSession) async -> Bool {
+        let gen = generation
+        do {
+            if let f = edit.tempF { try await session.setProfileTemperature(slot: edit.slot, fahrenheit: f) }
+            if let s = edit.seconds { try await session.setProfileTime(slot: edit.slot, seconds: s) }
+            lastLocalSelectAt = Date()   // the session re-selected the slot; let that settle
+            // The device took it: show it, unless a newer edit for the slot is already waiting.
+            if gen == generation, pendingEdit?.slot != edit.slot,
+               let i = profiles.firstIndex(where: { $0.id == edit.slot }) {
+                if let f = edit.tempF { profiles[i].tempF = Int(f.rounded()) }
+                if let s = edit.seconds { profiles[i].seconds = Int(s.rounded()) }
+            }
+            onSlotValuesWritten?(edit.slot, edit.tempF, edit.seconds)
+            var what: [String] = []
+            if let f = edit.tempF { what.append("\(Int(f)) \u{00B0}F") }
+            if let s = edit.seconds { what.append("\(Int(s)) s") }
+            log.connectionEvent("direct edit: slot \(edit.slot + 1) set to \(what.joined(separator: ", ")), verified")
+            return true
+        } catch {
+            // The link was torn down and rebuilt meanwhile: this write belongs to the old session.
+            guard gen == generation else { return false }
+            let reason = (error as? TerpyError)?.userMessage ?? error.localizedDescription
+            log.connectionEvent("direct edit: slot \(edit.slot + 1) not saved: \(reason)")
+            actionError = "Not saved: \(reason)"
+            // Show what the device really holds; refreshProfiles keeps any newer waiting edit on top.
+            await refreshProfiles(session)
+            return false
+        }
+    }
+
+    /// Why the live ± buttons are off (plain language), or nil when they work.
+    var liveNudgeBlockReason: String? {
+        if frozen != nil { return nil }   // screenshot mode: the nudge functions no-op without a session
+        guard session != nil, link.isConnected else { return "Reconnect to adjust the running cycle." }
+        guard phase == .preheat || phase == .ready || phase == .active else { return "Works only while a cycle is heating." }
+        if stopInFlight { return "The cycle is stopping." }
+        if rampIsRunning?() == true { return "A ramp is setting the temperature." }
+        return nil
+    }
+
+    /// ±5 °F on the running cycle. The session clamps the total to `tempCeilingF` and the device
+    /// limit, writes the offset with read-back and refuses when no cycle is running.
+    func nudgeLiveTemperature(byF delta: Double) {
+        guard liveNudgeBlockReason == nil, !liveNudgeBusy, let session else { return }
+        actionError = nil
+        let ceiling = tempCeilingF
+        liveNudgeBusy = true
+        Task {
+            defer { liveNudgeBusy = false }
+            do {
+                let r = try await session.nudgeTemperature(byF: delta, ceilingF: ceiling)
+                if !r.changed {
+                    heat.showToast(.info, "At the limit", "The cycle stays at \(Int(r.total.rounded())) \u{00B0}F.")
+                } else {
+                    FeedbackCenter.send(.confirmed, heat: heat)
+                }
+                log.connectionEvent("live nudge: target \(Int(r.total.rounded())) \u{00B0}F (offset \(Int(r.offset.rounded())) \u{00B0}F)")
+            } catch {
+                actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription
+            }
+        }
+    }
+
+    /// ±10 s on the running cycle, total kept inside 15–120 s.
+    func nudgeLiveTime(byS delta: Double) {
+        guard liveNudgeBlockReason == nil, !liveNudgeBusy, let session else { return }
+        actionError = nil
+        liveNudgeBusy = true
+        Task {
+            defer { liveNudgeBusy = false }
+            do {
+                let r = try await session.nudgeTime(byS: delta)
+                if !r.changed {
+                    heat.showToast(.info, "At the limit", "The cycle stays at \(Int(r.total.rounded())) s.")
+                } else {
+                    FeedbackCenter.send(.confirmed, heat: heat)
+                }
+                log.connectionEvent("live nudge: cycle length \(Int(r.total.rounded())) s (offset \(Int(r.offset.rounded())) s)")
+            } catch {
+                actionError = (error as? TerpyError)?.userMessage ?? error.localizedDescription
+            }
         }
     }
 

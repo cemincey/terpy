@@ -1,6 +1,40 @@
 # Terpy — Status
 
-_Updated 2026-12-10 (R16 heat start fixed locally, not yet built or on the phone; R15 3.0 complete)._
+_Updated 2026-12-10 (R16: heat start fix in build 26; four tabs, direct control and live nudges in build 27; nothing verified on the phone yet)._
+
+## R16 — Four tabs, direct control, live nudges (v3.1.0, build 27) · 2026-12-10
+
+Owner decisions (2026-12-10): tabs become Dab · Profiles · Stats · Play; the dial and ± buttons change temperature and time directly with no review sheet; ±5 °F / ±10 s during a cycle, clamped.
+
+### What changed
+- **Four tabs.** `Dab · Profiles · Stats · Play`; Settings stays on the gear. Profiles holds Heat | Ramp | Lights as one pinned segment control (`ProfilesTabView`); the last segment is remembered. Stats is a tab root with Care, Compare and Race the ghost at the top (moved out of Settings → Data). Old routes (`-screen ramp`, `terpy://ramp`, `-screen lights`, `-screen studio`) still resolve.
+- **Dab Prep.** The four device slots are chips under the dial, in slot order: one tap switches, tapping the selected chip opens its editor. Below them, − / + steppers change the active slot's temperature (5 °F) and time (5 s). The dial is 270 pt (was 300) so Start stays above the fold. The last-session line opens Stats.
+- **Direct control (`DeviceStore`).** A step shows at once and is written 450 ms after the last tap through `setProfileTemperature` / `setProfileTime` (clamped, read-back verified, refused while heating or with a hot chamber, then the slot is re-selected). Start and a slot switch wait for a write still in flight; if it failed, Start is refused. A failed write shows "Not saved: …" and the chips reload from the device. The library profile bound to the slot is updated after a verified write.
+- **Live nudges.** The Live dock has ±5 °F and ±10 s. `DeviceSession.nudgeTemperature` / `nudgeTime` read the profile and the device's current offset, clamp the total (350 °F … min(never-exceed cap, 590 °F); 15–120 s; offset within ±60 °F), write `/p/app/tmpo` / `/p/app/timo` in the profile's own encoding and read it back. Refused when no cycle runs or Stop was requested; off while a ramp runs.
+- **Start clears a leftover offset, and is refused if it can't.** Before the start command, `tmpo` and `timo` are read and zeroed when non-zero (`clearLiveOffsets`), so an old nudge or another app's offset cannot shift the next cycle. When a known offset (one read non-zero, or one this session wrote) can't be cleared, Start throws an interlock instead of heating. Offsets are also zeroed when a cycle ends (`.cycleEnded` in `pollTick`).
+- **Nudge safety.** A nudge re-checks the device state just before the write; an up-nudge only gets the room left under the ceiling (a boost already applied counts); if the target then moves by a clearly different amount than asked (wrong number format), the offset is zeroed and the nudge fails ("undone"). `timo` that can't be read is treated as write-only and tracked by the session. The ± buttons are off while a ramp runs, and the toast says "At the limit" when a nudge changes nothing.
+- **Ramp offset format.** Ramps now write `tmpo` through `writeTempOffset(deltaF:)` in the device's own number format (float32 °C, or int32 tenths on a Proxy); before, they always wrote float32.
+- **Edit pipeline.** A failed earlier edit write now makes the later one report failure too; a failed write reloads the chips from the device (keeping any newer waiting edit on top); a verified write updates the chip; an edit made while the link is down shows "Not saved: the link dropped." instead of vanishing.
+- **Write gate.** `SafetyPolicy.validateWrite` now range-checks `tmpo` in both encodings (it read float32 only) and gates `timo` (proven time unit, ±105 s).
+
+### Verification
+- **Tested (Windows, TerpyKit):** 789 XCTest, 1 skipped, 0 failures, plus 24 swift-testing tests. 29 in `R16LiveNudgeTests` (8 of them cover the review's safety gaps and failed before the fix).
+- **Syntax / gates:** `swiftc -parse` clean on the 6 changed app files; spacing, haptics and UI-contract gates pass.
+- **CI:** see the build lines at the end of this section.
+- **NOT verified:** nothing has run on the phone. [UNCONFIRMED] that the Proxy applies `tmpo` / `timo` mid-cycle (taken from Emberline's behaviour, not measured here). [UNCONFIRMED] that `/p/app/ttag` follows `tmpo`. [UNCONFIRMED] whether `timo` is readable on a Proxy (the code handles both). The new layouts have not been seen rendered (no screenshot run).
+
+### On-device check (3 minutes)
+1. Tabs read Dab · Profiles · Stats · Play; Profiles shows Heat | Ramp | Lights.
+2. On Dab, tap another slot chip: the dial changes and the Proxy's light follows.
+3. Tap + on temperature twice, wait 1 s, hold to dab: preheat targets the new temperature. Open the Puffco app later: the slot holds the new value.
+4. During the cycle tap +5°: the target rises 5 °F. Tap +10 s: the countdown gains 10 s.
+5. Start the next cycle without nudging: it heats the profile's own temperature (offset cleared).
+6. If a stepper or nudge shows an error, send the Diagnostics export.
+
+### Left over
+- `App/Features/Shell/StudioView.swift` and `App/Features/Vault/JournalStubView.swift` are no longer shown anywhere. Not deleted (needs the owner's okay).
+- `HeatView` is still a hidden route. Boost on a Proxy still sends `mc` = 9 [UNCONFIRMED it works; Emberline uses the offsets instead].
+- A Faceoff round does not block the live nudges.
 
 ## R16 — Start heats the profile on screen (v3.0.1, build 26) · 2026-12-10 · local only
 
@@ -32,8 +66,8 @@ Owner report: Terpy "will usually heat to some random or older temperature"; Emb
 3. Edit profile 1's temperature, save, hold to dab: the new temperature heats.
 4. If Start is refused with "the device didn't switch to profile N", send the Diagnostics export.
 
-### Next (needs the owner's decisions, asked 2026-12-10)
-Tab layout, a direct temperature control on Dab, mid-cycle ±temp/±time, and the smaller device reads listed in research 06 §8.
+### Next
+Decided and built the same day: see the section above. Still open: the smaller device reads in research 06 §8.
 
 ## R15 — 3.0: Know your chamber + Feel 2.0 (v3.0.0, build 25) · 2026-12-07
 

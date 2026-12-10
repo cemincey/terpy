@@ -47,8 +47,13 @@ public enum LiveNudge {
 public struct LiveNudgeOutcome: Sendable, Equatable {
     public let total: Double
     public let offset: Double
-    public init(total: Double, offset: Double) {
+    /// The offset before this nudge. Equal to `offset` when the nudge changed nothing (at a limit).
+    public let previousOffset: Double
+    public init(total: Double, offset: Double, previousOffset: Double = 0) {
         self.total = total
         self.offset = offset
+        self.previousOffset = previousOffset
     }
+
+    public var changed: Bool { abs(offset - previousOffset) > 0.05 }
 }

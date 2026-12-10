@@ -99,6 +99,12 @@ public actor DeviceSession {
     public private(set) var diagnostics = Diagnostics()
     public private(set) var formats = FormatCache()
     public private(set) var machine: HeatStateMachine
+    /// R16: offset paths this session wrote a non-zero value to and has not seen back at zero.
+    /// Start is refused while one of them can't be confirmed cleared.
+    private var dirtyOffsets: Set<String> = []
+    /// R16: the time offset this session wrote, for a device whose `/p/app/timo` can't be read.
+    private var trackedTimeOffsetS: Double = 0
+    private static let offsetPaths = [Paths.boostOverride, Paths.timeOverride]
     public private(set) var lastBatteryPct: Double?
     public private(set) var lastCharging: Bool?
     public private(set) var limits: DeviceLimits?
@@ -387,6 +393,8 @@ public actor DeviceSession {
     /// `.unsafeWrite` / `.outOfRange` before anything is queued (Â§12.1).
     public func writeShort(_ path: String, _ value: [UInt8], flags: WriteFlags? = nil, priority: Priority = .normal) async throws {
         try policy.validateWrite(path: path, value: value, timeUnit: formats.timeUnit)
+        // R16: remembered before the write, because a write that timed out may still have landed.
+        if Self.offsetPaths.contains(path), value.contains(where: { $0 != 0 }) { dirtyOffsets.insert(path) }
         try await rawWrite(path, value, flags: flags, priority: priority)
     }
 
@@ -609,7 +617,12 @@ public actor DeviceSession {
         // on its own heats a slot picked elsewhere or the values from before an edit. Both writes
         // ride the high-priority lane in order, each acknowledged before the next is sent.
         if let slot { try await assertSelection(slot) }
-        await clearLeftoverOverrides()
+        // R16: an offset left on the device would shift this cycle away from the profile on screen,
+        // possibly over the cap. No heat while one is known to remain.
+        guard await clearLiveOffsets(priority: .high) else {
+            log.log(.warning, "start refused: a temperature or time offset could not be cleared")
+            throw TerpyError.interlock("an offset from the last cycle couldn't be cleared — reconnect, then try again")
+        }
         try await sendMode(.start, priority: .high)
         let heating = try? await readActiveProfile()
         return heating
@@ -631,29 +644,88 @@ public actor DeviceSession {
         }
     }
 
-    /// R16: a temperature or time offset left on the device (an earlier nudge, a ramp, another
-    /// app) would shift this cycle away from the profile on screen. Zero is all-zero bytes in every
-    /// encoding, so it is written as is. A path that can't be read is left alone.
-    private func clearLeftoverOverrides() async {
-        for path in [Paths.boostOverride, Paths.timeOverride] {
-            guard let b = try? await readShort(path, maxLength: 4, priority: .high, attempts: 1),
-                  b.count >= 4, b.contains(where: { $0 != 0 }) else { continue }
-            do {
-                try await rawWrite(path, [0, 0, 0, 0], flags: [], priority: .high)
-                log.log(.info, "start: cleared a leftover offset on \(path)")
-            } catch {
-                log.log(.warning, "start: couldn't clear the offset on \(path): \(error)")
+    /// R16: zero the temperature and time offsets (`tmpo`, `timo`) while no cycle runs. An offset
+    /// left by a nudge, a ramp or another app would shift the next cycle away from its profile. Zero
+    /// is all-zero bytes in every encoding. A path that answers "not found" to the read is zeroed
+    /// blind. Returns false when an offset is known to remain: one that was read non-zero, or one
+    /// this session wrote, and the zero could not be written or confirmed.
+    @discardableResult
+    public func clearLiveOffsets(priority: Priority = .normal) async -> Bool {
+        if let s = machine.lastDeviceState ?? machine.lastState, s.isHeating { return true }
+        var clean = true
+        var linkDown = false
+        for path in Self.offsetPaths {
+            var needsZero = false
+            var readNonZero = false
+            if !linkDown {
+                do {
+                    let b = try await readShort(path, maxLength: 4, priority: priority, attempts: 1)
+                    if b.contains(where: { $0 != 0 }) { needsZero = true; readNonZero = true }
+                } catch let error as TerpyError {
+                    if case .protocolError = error { needsZero = true } else { linkDown = true }
+                } catch {
+                    linkDown = true
+                }
             }
+            if linkDown {
+                // No answer at all: don't queue more traffic. Only an offset we wrote ourselves blocks.
+                if dirtyOffsets.contains(path) { clean = false }
+                continue
+            }
+            if needsZero {
+                do {
+                    try await rawWrite(path, [0, 0, 0, 0], flags: [], priority: priority)
+                    if readNonZero { log.log(.info, "cleared a leftover offset on \(path)") }
+                } catch {
+                    if readNonZero || dirtyOffsets.contains(path) {
+                        clean = false
+                        log.log(.warning, "couldn't clear the offset on \(path): \(error)")
+                    }
+                    continue
+                }
+            }
+            dirtyOffsets.remove(path)
+            if path == Paths.timeOverride { trackedTimeOffsetS = 0 }
         }
+        return clean
+    }
+
+    /// R16: write `/p/app/tmpo` in the device's own number format (float32 °C, or int32 tenths on a
+    /// Proxy). Ramps go through here; they used to write float32 whatever the device stores.
+    public func writeTempOffset(deltaF: Double) async throws {
+        guard deltaF.isFinite else { throw TerpyError.outOfRange("temperature offset") }
+        let format = await tempOffsetFormat()
+        guard let bytes = ValueCodec.encodeTemp(celsius: deltaF * 5 / 9, format: format) else {
+            throw TerpyError.outOfRange("temperature offset")
+        }
+        try await writeShort(Paths.boostOverride, bytes)
+    }
+
+    /// The format the active profile's temperature is stored in; the offset uses the same one.
+    private func tempOffsetFormat() async -> NumberFormat {
+        if let known = formats.numberFormats[Paths.boostOverride] { return known }
+        if let slot = try? await readActiveProfile(),
+           let b = try? await readShort(Paths.profile(slot, .temp), maxLength: 4),
+           let d = ValueCodec.profileTemp(b) {
+            formats.numberFormats[Paths.boostOverride] = d.format
+            return d.format
+        }
+        return formats.numberFormats[Paths.temp] ?? .f32
     }
 
     // MARK: - Live nudges (R16)
 
-    private func checkNudgeAllowed() throws {
+    /// A nudge needs a running cycle: the cached state first (no traffic when idle), then the
+    /// device's own answer, so a cycle that just ended on the device is not nudged.
+    private func checkNudgeAllowed(fresh: Bool) async throws {
         guard let s = machine.lastDeviceState ?? machine.lastState, s.isHeating else {
             throw TerpyError.interlock("this works only while a cycle is running")
         }
         if stopRequested { throw TerpyError.interlock("the cycle is stopping") }
+        guard fresh else { return }
+        guard let now = try? await readState(), now.isHeating else {
+            throw TerpyError.interlock("the cycle has ended")
+        }
     }
 
     private func liveSlot() async throws -> Int {
@@ -675,13 +747,18 @@ public actor DeviceSession {
         }
     }
 
+    /// A nudge is undone when the device's target moves this much more or less than was asked.
+    static let nudgeWildF: Double = 10
+
     /// Nudge the running cycle's temperature by `deltaF` (R16). Reads the active profile's own
-    /// temperature and the offset the device holds, works out the new offset (`LiveNudge`), writes
-    /// it and reads it back. The total never passes `ceilingF` or the device limit, the offset never
-    /// passes the policy limit, and nothing is written unless a cycle is running.
+    /// temperature, the offset the device holds and its current target; works out the new offset
+    /// (`LiveNudge`), writes it and reads it back. The total never passes `ceilingF` or the device
+    /// limit (a boost already applied counts), the offset never passes the policy limit, and
+    /// nothing is written unless the device says a cycle is running. If the target then moves by a
+    /// clearly different amount (wrong number encoding), the offset is zeroed and the call throws.
     @discardableResult
     public func nudgeTemperature(byF deltaF: Double, ceilingF: Double? = nil) async throws -> LiveNudgeOutcome {
-        try checkNudgeAllowed()
+        try await checkNudgeAllowed(fresh: true)
         let slot = try await liveSlot()
         let baseBytes = try await readShort(Paths.profile(slot, .temp), maxLength: 4, priority: .high)
         guard let base = ValueCodec.profileTemp(baseBytes) else {
@@ -691,32 +768,71 @@ public actor DeviceSession {
         guard let currentC = Self.decodeTempOffsetC(raw, format: base.format) else {
             throw TerpyError.protocolError(code: 22, context: "decode \(Paths.boostOverride)")
         }
+        formats.numberFormats[Paths.boostOverride] = base.format
+        let beforeC = (try? await readTargetC(priority: .high, attempts: 1)) ?? nil
         let baseF = Temperature.cToF(base.value)
         let cap = ceilingF.flatMap { $0.isFinite ? $0 : nil } ?? policy.limits.maxF
-        let offsetF = LiveNudge.tempOffsetF(baseF: baseF, currentOffsetF: currentC * 9 / 5, deltaF: deltaF,
-                                            minF: policy.limits.minF, ceilingF: min(cap, policy.limits.maxF),
+        let ceiling = min(cap, policy.limits.maxF)
+        let currentF = currentC * 9 / 5
+        var offsetF = LiveNudge.tempOffsetF(baseF: baseF, currentOffsetF: currentF, deltaF: deltaF,
+                                            minF: policy.limits.minF, ceilingF: ceiling,
                                             maxOffsetF: policy.maxOverrideDeltaF)
+        // The device's target can sit above profile + offset (a boost). An up-nudge gets only the
+        // room that is really left under the ceiling.
+        if offsetF > currentF, let beforeC {
+            let room = max(0, ceiling - Temperature.cToF(beforeC))
+            offsetF = min(offsetF, currentF + room)
+        }
         let offsetC = offsetF * 5 / 9
+        guard abs(offsetC - currentC) > 0.01 else {
+            let total = beforeC.map(Temperature.cToF) ?? (baseF + currentF)
+            return LiveNudgeOutcome(total: total, offset: currentF, previousOffset: currentF)
+        }
         guard let bytes = ValueCodec.encodeTemp(celsius: offsetC, format: base.format) else {
             throw TerpyError.outOfRange("temperature offset")
         }
-        try checkNudgeAllowed()
+        try await checkNudgeAllowed(fresh: false)
         try await writeShort(Paths.boostOverride, bytes, priority: .high)
         let back = try await readShort(Paths.boostOverride, maxLength: 4, priority: .high)
         guard let got = Self.decodeTempOffsetC(back, format: base.format),
               abs(got - offsetC) <= config.tempReadbackToleranceC else {
+            await undoTempOffset(reason: "the offset read back different")
             throw TerpyError.protocolError(code: 22, context: "read-back of \(Paths.boostOverride)")
         }
-        let total = baseF + got * 9 / 5
+        if abs(got) < 0.01 { dirtyOffsets.remove(Paths.boostOverride) }
+        let afterC = (try? await readTargetC(priority: .high, attempts: 1)) ?? nil
+        if let beforeC, let afterC {
+            let movedF = (afterC - beforeC) * 9 / 5
+            let askedF = (got - currentC) * 9 / 5
+            if abs(movedF - askedF) > Self.nudgeWildF || Temperature.cToF(afterC) > ceiling + 2 {
+                await undoTempOffset(reason: "target moved \(String(format: "%+.1f", movedF)) °F for a \(String(format: "%+.1f", askedF)) °F nudge")
+                throw TerpyError.interlock("the device didn't apply the change as sent, so it was undone")
+            }
+        }
+        let total = afterC.map(Temperature.cToF) ?? (baseF + got * 9 / 5)
         log.log(.info, "nudge: temperature offset \(String(format: "%+.1f", got * 9 / 5)) °F, target \(Int(total.rounded())) °F")
-        return LiveNudgeOutcome(total: total, offset: got * 9 / 5)
+        return LiveNudgeOutcome(total: total, offset: got * 9 / 5, previousOffset: currentF)
+    }
+
+    /// Zero the temperature offset after a nudge that did not behave. Zero bytes mean zero in
+    /// every encoding, which is the point: the encoding is what is in doubt.
+    private func undoTempOffset(reason: String) async {
+        do {
+            try await rawWrite(Paths.boostOverride, [0, 0, 0, 0], flags: [], priority: .high)
+            dirtyOffsets.remove(Paths.boostOverride)
+            log.log(.warning, "nudge undone (\(reason)); offset set back to zero")
+        } catch {
+            log.log(.error, "nudge could not be undone (\(reason)): \(error)")
+        }
     }
 
     /// Nudge the running cycle's length by `deltaS` (R16), the same way through `/p/app/timo`.
-    /// Needs the device's proven time unit; the total stays inside the policy's 15–120 s.
+    /// Needs the device's proven time unit; the total stays inside the policy's 15–120 s. On a
+    /// device whose `timo` can't be read, the offset this session wrote is used instead and the
+    /// write's own acknowledgement stands in for the read-back.
     @discardableResult
     public func nudgeTime(byS deltaS: Double) async throws -> LiveNudgeOutcome {
-        try checkNudgeAllowed()
+        try await checkNudgeAllowed(fresh: true)
         guard let unit = formats.timeUnit else {
             throw TerpyError.unsafeWrite("time unit for this device isn't proven yet")
         }
@@ -725,21 +841,38 @@ public actor DeviceSession {
         guard let baseS = unit.decode(baseBytes), baseS.isFinite, baseS > 0 else {
             throw TerpyError.interlock("the profile's time couldn't be read")
         }
-        let raw = try await readShort(Paths.timeOverride, maxLength: 4, priority: .high)
-        guard let current = unit.decodeSigned(raw), abs(current) <= 600 else {
-            throw TerpyError.protocolError(code: 22, context: "decode \(Paths.timeOverride)")
+        var readable = true
+        var current = trackedTimeOffsetS
+        do {
+            let raw = try await readShort(Paths.timeOverride, maxLength: 4, priority: .high)
+            guard let d = unit.decodeSigned(raw), abs(d) <= 600 else {
+                throw TerpyError.protocolError(code: 22, context: "decode \(Paths.timeOverride)")
+            }
+            current = d
+        } catch let error as TerpyError {
+            guard case .protocolError(let code, _) = error, code == DeviceStatus.pathNotFound.code else { throw error }
+            readable = false
         }
         let offset = LiveNudge.timeOffsetS(baseS: baseS, currentOffsetS: current, deltaS: deltaS,
                                            minS: policy.minTimeS, maxS: policy.maxTimeS)
-        guard let bytes = unit.encodeSigned(seconds: offset) else { throw TerpyError.outOfRange("time offset") }
-        try checkNudgeAllowed()
-        try await writeShort(Paths.timeOverride, bytes, priority: .high)
-        let back = try await readShort(Paths.timeOverride, maxLength: 4, priority: .high)
-        guard let got = unit.decodeSigned(back), abs(got - offset) <= config.timeReadbackToleranceS else {
-            throw TerpyError.protocolError(code: 22, context: "read-back of \(Paths.timeOverride)")
+        guard abs(offset - current) > 0.01 else {
+            return LiveNudgeOutcome(total: baseS + current, offset: current, previousOffset: current)
         }
-        log.log(.info, "nudge: time offset \(String(format: "%+.0f", got)) s, total \(Int((baseS + got).rounded())) s")
-        return LiveNudgeOutcome(total: baseS + got, offset: got)
+        guard let bytes = unit.encodeSigned(seconds: offset) else { throw TerpyError.outOfRange("time offset") }
+        try await checkNudgeAllowed(fresh: false)
+        try await writeShort(Paths.timeOverride, bytes, priority: .high)
+        var got = offset
+        if readable {
+            let back = try await readShort(Paths.timeOverride, maxLength: 4, priority: .high)
+            guard let d = unit.decodeSigned(back), abs(d - offset) <= config.timeReadbackToleranceS else {
+                throw TerpyError.protocolError(code: 22, context: "read-back of \(Paths.timeOverride)")
+            }
+            got = d
+        }
+        trackedTimeOffsetS = got
+        if abs(got) < 0.01 { dirtyOffsets.remove(Paths.timeOverride) }
+        log.log(.info, "nudge: time offset \(String(format: "%+.0f", got)) s, total \(Int((baseS + got).rounded())) s\(readable ? "" : " (not read back: write-only on this device)")")
+        return LiveNudgeOutcome(total: baseS + got, offset: got, previousOffset: current)
     }
 
     /// R16: after a slot's values change, select it again if it is the active one, so the device

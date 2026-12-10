@@ -1,13 +1,13 @@
 import SwiftUI
 import TerpyKit
 
-/// Dab Prep (V3 V2): the quiet state. Slim status, the one hero dial, the profile line, one
-/// full-width action, three look dots and one last-session line. Nothing else competes.
+/// Dab Prep: the quiet state. Slim status, the hero dial, the four slots as chips, the active
+/// slot's temperature and time as steppers (R16: changed in place, no review sheet), one
+/// full-width action, three look dots and one last-session line.
 struct DabPrepView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @State private var editProfile = false
-    @State private var quickProfiles = false
     @State private var showTimers = false
 
     var body: some View {
@@ -25,7 +25,8 @@ struct DabPrepView: View {
                 // One tight group so the whole Prep console fits a 6.1-inch screen at default type.
                 VStack(alignment: .leading, spacing: Space.m) {
                     heroDial(dev)
-                    DabHeader(onProfiles: { quickProfiles = true }, onEdit: { editProfile = true })
+                    DabProfileChips(onEdit: { editProfile = true })
+                    DabDirectControls()
                     DabContextStrip()
                     RampHintLine()
                     primaryActions
@@ -43,15 +44,15 @@ struct DabPrepView: View {
         .tSheet(isPresented: $editProfile, title: "Edit \(dev.activeProfile.name)", scrolls: true) {
             SlotQuickEditView { editProfile = false }
         }
-        .tSheet(isPresented: $quickProfiles, title: "Profile", scrolls: true) {
-            DabQuickProfiles { quickProfiles = false }
-        }
         .tSheet(isPresented: $showTimers, title: "Timers & reload", scrolls: true) {
             HeatTimersCard()
         }
     }
 
-    /// The one hero on the screen: the 300 pt dial. Long-press still opens the profile editor.
+    /// R16: 270 pt (was 300) so the chips and steppers fit above Start on a 6.1-inch screen.
+    static let dialDiameter: CGFloat = 270
+
+    /// The one hero on the screen: the dial. Long-press still opens the profile editor.
     @ViewBuilder private func heroDial(_ dev: DeviceStore) -> some View {
         let adjust: ((Double) -> Void)? = dev.canEditProfiles ? { dev.setActiveProfileTemp($0) } : nil
         TDial(
@@ -65,7 +66,7 @@ struct DabPrepView: View {
             useCelsius: model.units == .celsius,
             heaterKnown: model.deviceAvailable,
             animated: !model.screenshotMode,
-            diameter: 300,
+            diameter: Self.dialDiameter,
             onAdjust: adjust,
             onLongPress: { editProfile = true }
         )
@@ -75,12 +76,12 @@ struct DabPrepView: View {
                                                draw: dev.heat.drawLevel,
                                                drawing: dev.heat.isDrawing),
                         draw: dev.heat.drawLevel,
-                        diameter: 300,
+                        diameter: Self.dialDiameter,
                         animated: !model.screenshotMode)
         }
         // N3 Ready moment: the ring blooms once. Ring only (the readout stays clear), no touches.
         .overlay {
-            ReadyBloom(moment: model.deviceAvailable ? dev.heat.readyMoment : nil, diameter: 300,
+            ReadyBloom(moment: model.deviceAvailable ? dev.heat.readyMoment : nil, diameter: Self.dialDiameter,
                        fraction: Self.heatFraction(heaterF: dev.heaterF, targetF: dev.targetF),
                        tint: dev.activeProfile.color)
         }
@@ -170,49 +171,6 @@ struct DabPrepView: View {
     }
 }
 
-/// Profile + its editor in one place, directly above the action. The name side opens the quick
-/// profile/preset sheet; the pencil edits the active profile.
-struct DabHeader: View {
-    @Environment(\.theme) private var theme
-    @Environment(AppModel.self) private var model
-    var onProfiles: () -> Void
-    var onEdit: () -> Void
-
-    var body: some View {
-        let p = theme.palette
-        let dev = model.device
-        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            Button(action: onProfiles) {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text(dev.activeProfile.name)
-                        .font(theme.type.headline)
-                        .foregroundStyle(p.textPrimary)
-                    Text("\(CycleRecapCard.temp(Double(dev.activeProfile.tempF), celsius: model.units == .celsius)) · \(dev.activeProfile.seconds) s")
-                        .font(theme.type.caption)
-                        .foregroundStyle(p.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(TTapStyle())
-            .accessibilityLabel("\(dev.activeProfile.name) profile")
-            .accessibilityHint("Opens quick profiles")
-            .accessibilityIdentifier("home.profileTap")
-
-            Button(action: onEdit) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(theme.type.body.weight(.semibold))
-                    .foregroundStyle(p.accentText)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(TTapStyle())
-            .accessibilityLabel("Edit \(dev.activeProfile.name)")
-            .accessibilityIdentifier("home.editProfile")
-        }
-    }
-}
-
 /// Three one-tap looks, right where the dab starts. Dots, not chips in a card.
 struct PrepLookDots: View {
     @Environment(\.theme) private var theme
@@ -266,7 +224,7 @@ struct PrepLookDots: View {
     }
 }
 
-/// The one line of history Prep keeps: last cycle summary, opening the Journal.
+/// The one line of history Prep keeps: last cycle summary, opening the Stats tab.
 struct LastSessionLine: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
@@ -274,9 +232,9 @@ struct LastSessionLine: View {
     var body: some View {
         let p = theme.palette
         let last = model.device.sessions.recent.first
-        NavigationLink { JournalStubView() } label: {
+        Button { model.selectedTab = .stats } label: {
             HStack(spacing: Space.s) {
-                Image(systemName: "book.closed")
+                Image(systemName: "chart.bar.xaxis")
                     .foregroundStyle(p.accentText)
                     .accessibilityHidden(true)
                 Text(Self.line(last))
@@ -293,12 +251,12 @@ struct LastSessionLine: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         }
         .buttonStyle(TTapStyle())
-        .accessibilityHint("Opens the Journal")
+        .accessibilityHint("Opens Stats")
         .accessibilityIdentifier("home.lastSession")
     }
 
     static func line(_ cycle: RecordedCycle?) -> String {
-        guard let cycle else { return "Journal · no cycles yet" }
+        guard let cycle else { return "No cycles yet · Stats" }
         var parts = ["Last: \(cycle.drawCount) \(cycle.drawCount == 1 ? "pull" : "pulls")",
                      "\(Int(cycle.durationS.rounded())) s"]
         if let score = cycle.ripScore { parts.append("score \(Int(score.rounded()))") }
@@ -333,39 +291,5 @@ struct DabCareLine: View {
         .buttonStyle(TTapStyle())
         .accessibilityHint("Opens Care")
         .accessibilityIdentifier("home.care")
-    }
-}
-
-/// Quick presets live in the profile line now: tap the active profile, choose another.
-struct DabQuickProfiles: View {
-    @Environment(\.theme) private var theme
-    @Environment(AppModel.self) private var model
-    var onClose: () -> Void
-
-    var body: some View {
-        let dev = model.device
-        VStack(alignment: .leading, spacing: Space.l) {
-            Text("Switch profile")
-                .font(theme.type.headline)
-                .foregroundStyle(theme.palette.textPrimary)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: Space.s)], spacing: Space.s) {
-                ForEach(dev.orderedProfiles) { profile in
-                    TButton(profile.name, kind: .chip, isSelected: profile.id == dev.activeProfileID) {
-                        dev.selectProfile(profile.id)
-                        onClose()
-                    }
-                    .disabled(dev.phase.isRunning || !model.deviceAvailable)
-                }
-            }
-            if !model.deviceAvailable {
-                Text("Connect your device or turn on Demo to switch profiles.")
-                    .font(theme.type.caption)
-                    .foregroundStyle(theme.palette.textSecondary)
-            }
-            TButton("Open profile library", systemImage: "books.vertical", fullWidth: true) {
-                onClose()
-                model.selectedTab = .studio
-            }
-        }
     }
 }

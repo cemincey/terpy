@@ -97,14 +97,14 @@ final class QueueTests: XCTestCase {
         _ = try await rig.session.readBattery()
         _ = try await rig.session.poll()
         var f = MockPuffco.Faults()
-        // R16: Start first reads the two offset paths (one attempt each, never retried), then
-        // sends the start. All three replies are dropped here.
-        f.dropReplies = 3
+        // R16: Start first checks for a leftover offset (one read, never retried; a read with no
+        // answer ends the check), then sends the start. Both replies are dropped here.
+        f.dropReplies = 2
         await rig.mock.setFaults(f)
 
         let session = rig.session
         let t = Task { try await session.startHeatCycle(UserHeatRequest(.tap)) }
-        for n in 1...3 {
+        for n in 1...2 {
             await eventually("timer \(n) armed") { rig.clock.sleeperCount == 1 }
             rig.clock.advance(by: 2.0)
         }

@@ -408,3 +408,19 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Emberline is a reference only.** Its repo has no license file; nothing was copied. Behaviour and paths were read and re-implemented.
 - **Not changed, noted:** Emberline sends `mc` = 2 100 ms after Stop on a Proxy; Terpy keeps its 3× Stop burst. Emberline writes int32-scaled values on a Proxy unconditionally; Terpy keeps detecting the stored format.
 - **Version:** 3.0.1 (build 26), app + widget. Not built yet.
+
+## 2026-12-10 - R16: four tabs, direct control, live nudges
+- **Tabs (owner):** Dab · Profiles · Stats · Play. Profiles = Heat | Ramp | Lights as segments in one stack; Stats, Care, Compare and Race the ghost leave Settings. `AppTab.studio` keeps its raw value as the Profiles tab so links and the screenshot harness still resolve.
+- **Direct control (owner): no review sheet for temperature and time inside the caps.** The review sheet stays for names, colours, presets, sets and restores. _Why it is still safe:_ the same session calls do the write (clamp, interlock on heating / hot chamber, read-back, re-select); the only thing removed is the confirmation tap. No before-write backup is taken per step; the first-connect backup still exists.
+- **A failed direct write refuses the Start that follows it.** Heating a value that is not on screen is the fault R16 set out to fix.
+- **Live nudges (owner): ±5 °F / ±10 s, clamped.** This reverses R15's "no mid-cycle override". Design: offsets only (`tmpo` / `timo`), never a new heat command; total 350 °F … min(never-exceed, 590 °F) and 15–120 s; offset within ±60 °F; only while heating and not after Stop; read-back verified; off during a ramp. An up-nudge on a profile already over the cap changes nothing rather than pulling it down.
+- **Start zeroes a leftover offset.** Two one-attempt reads before the start command, and a write only when a value is non-zero. _Cost:_ two extra round trips per Start (a dropped reply costs one 2 s timeout each). _Why:_ an offset left by a nudge, a ramp or another app would silently shift the next cycle.
+- **Start is refused when a known offset can't be cleared** (review fix). "Known" = read non-zero, or written by this session. A path that answers "not found" is zeroed blind and never blocks. _Why:_ heating a profile plus a stuck offset is the same fault R16 set out to fix.
+- **Offsets are zeroed at cycle end** (`.cycleEnded` → `clearLiveOffsets`), so a nudge never outlives its cycle even if the next Start is from another app.
+- **A misbehaving nudge undoes itself.** If the target moves by more than 10 °F away from what was asked, or lands over the ceiling + 2 °F, the offset is zeroed and the nudge throws. Zero bytes are zero in every encoding, which is why that is the undo. Boost already applied counts against the ceiling.
+- **Ramp offsets use the device's number format** via `writeTempOffset(deltaF:)` (was always float32). Live ± is off while a ramp runs.
+- **Edit pipeline:** an earlier failed write fails the chain; failed writes reload from the device; an edit with the link down says so.
+- **[UNCONFIRMED]** that the Proxy applies `tmpo` / `timo` mid-cycle; that `/p/app/ttag` follows `tmpo`; whether `timo` is readable. All covered by the on-device check in STATUS.
+- **Not blocked during Faceoff.** A nudge in a round is the owner's own call; revisit if scores need protecting.
+- **Review:** Codex was not available in this session, so the cross-check was a second Claude reviewer (Opus, high) on the full diff.
+- **Version:** 3.1.0 (build 27), app + widget.

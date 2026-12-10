@@ -15,6 +15,7 @@ No slice may invent a spacing, type, motion, or geometry value outside this file
   `signal`, `foundry`, `vellum`.
 - Visible tabs today (R10): `Dab · Tune · Play` (`AppTab.visibleCases = [.home, .ramp, .faceoff]`);
   hidden routes: `heat`, `lights`.
+- R16 (2026-12-10) visible tabs: `Dab · Profiles · Stats · Play` (`[.home, .studio, .stats, .faceoff]`); supersedes the target below.
 - V3 visible tabs target: `Dab · Studio · Play · Vault` (`[.home, .studio, .faceoff, .vault]`);
   hidden routes remain `heat`, `ramp`, `lights` for deep links/screenshot harness.
 - Screenshot harness screens today: `welcome, themes, bluetooth, scan, claim, firstDab, home, heat,

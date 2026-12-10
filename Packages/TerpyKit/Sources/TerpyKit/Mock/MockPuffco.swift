@@ -94,6 +94,12 @@ public actor MockPuffco {
     private var timeOverrideS: Double = 0
     /// R16: keep the offsets when a new cycle starts (worst case: another session's nudge lingers).
     public private(set) var keepsOverrideAcrossCycles = false
+    /// R16: paths that answer "not found" to a read (a write-only offset) or refuse a write.
+    public private(set) var unreadablePaths: Set<String> = []
+    public private(set) var refusedWritePaths: Set<String> = []
+    /// R16: how far the running target moves per °C of offset. Not 1 = the device read the offset
+    /// in another number encoding than the one it was written in.
+    public private(set) var overrideGain: Double = 1
     private var targetC: Double = 0
     private var totalS: Double = 0
     private var elapsedS: Double = 0
@@ -157,6 +163,9 @@ public actor MockPuffco {
     public func setReportedSelection(_ raw: UInt8?) { reportedSelection = raw }
     public func setRefusesSelect(_ on: Bool) { refusesSelect = on }
     public func setKeepsOverrideAcrossCycles(_ on: Bool) { keepsOverrideAcrossCycles = on }
+    public func setUnreadablePaths(_ paths: Set<String>) { unreadablePaths = paths }
+    public func setRefusedWritePaths(_ paths: Set<String>) { refusedWritePaths = paths }
+    public func setOverrideGain(_ gain: Double) { overrideGain = gain }
     public func setBattery(_ pct: Double) { batteryPct = pct }
     public func setTemperature(_ c: Double) { tempC = c }
     public func setFaults(_ f: Faults) { faults = f }
@@ -281,6 +290,7 @@ public actor MockPuffco {
     // MARK: - Path store
 
     private func readPath(_ path: String) -> [UInt8]? {
+        if unreadablePaths.contains(path) { return nil }
         switch path {
         case Paths.state: return [state.raw]
         case Paths.temp, Paths.tempFallback, Paths.heaterCommand:
@@ -342,12 +352,14 @@ public actor MockPuffco {
             return 0
         case Paths.boostOverride:
             // A delta on top of the profile: the running target moves by the change in offset.
+            if refusedWritePaths.contains(path) { return DeviceStatus.invalidValue.code }
             guard let f = LE.f32(v), f.isFinite else { return DeviceStatus.invalidValue.code }
-            if state.isHeating { targetC += Double(f) - overrideC }
+            if state.isHeating { targetC += (Double(f) - overrideC) * overrideGain }
             overrideC = Double(f)
             store[path] = v
             return 0
         case Paths.timeOverride:
+            if refusedWritePaths.contains(path) { return DeviceStatus.invalidValue.code }
             guard let f = LE.f32(v), f.isFinite else { return DeviceStatus.invalidValue.code }
             if state.isHeating { totalS += Double(f) - timeOverrideS }
             timeOverrideS = Double(f)
@@ -421,7 +433,7 @@ public actor MockPuffco {
             store[Paths.boostOverride] = LE.f32(0)
             store[Paths.timeOverride] = LE.f32(0)
         }
-        targetC = p.tempC + overrideC
+        targetC = p.tempC + overrideC * overrideGain
         totalS = p.timeS + timeOverrideS
         elapsedS = 0
         state = .preheat

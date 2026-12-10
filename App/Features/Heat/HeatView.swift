@@ -2,7 +2,7 @@ import SwiftUI
 import TerpyKit
 
 /// Heat control (a hidden route in R10): hold-to-start / Stop / Boost, live telemetry (graph, phase,
-/// elapsed/remaining, draw), reload + session timers and the recorded cycles. Ramps are in Studio.
+/// elapsed/remaining, draw), reload + session timers and the recorded cycles. Ramps are in Profiles.
 /// The visible Dab tab carries the same live graph and details, so this screen remains for deep
 /// links and the screenshot harness, not for everyday use.
 struct HeatView: View {

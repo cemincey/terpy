@@ -166,6 +166,119 @@ final class R16LiveNudgeTests: XCTestCase {
         XCTAssertEqual(f, 490, accuracy: 0.6, "the cycle started with another session's offset still applied")
     }
 
+    func testStartIsRefusedWhenALeftoverOffsetCannotBeCleared() async throws {
+        let rig = try await makeRig()
+        await rig.mock.setKeepsOverrideAcrossCycles(true)
+        _ = try await rig.session.readBattery()
+        _ = try await rig.session.poll()
+        try await rig.session.writeShort(Paths.boostOverride, LE.f32(5))
+        await rig.mock.setRefusedWritePaths([Paths.boostOverride])
+
+        await assertThrowsTerpy(try await rig.session.startHeatCycle(UserHeatRequest(.tap), slot: 0)) { $0.isInterlock }
+        let modes = await rig.mock.modeHistory
+        XCTAssertFalse(modes.contains(7), "heat started with an offset still on the device")
+    }
+
+    func testStartClearsBlindWhenTheOffsetCannotBeRead() async throws {
+        let rig = try await makeRig()
+        await rig.mock.setKeepsOverrideAcrossCycles(true)
+        _ = try await rig.session.readBattery()
+        _ = try await rig.session.poll()
+        try await rig.session.writeShort(Paths.boostOverride, LE.f32(5))
+        await rig.mock.setUnreadablePaths([Paths.boostOverride, Paths.timeOverride])
+
+        try await rig.session.startHeatCycle(UserHeatRequest(.tap), slot: 0)
+        await rig.mock.setUnreadablePaths([])
+        let f = try await targetF(rig)
+        XCTAssertEqual(f, 490, accuracy: 0.6)
+    }
+
+    func testStartGoesAheadOnADeviceWithNoOffsetPaths() async throws {
+        let rig = try await makeRig()
+        _ = try await rig.session.readBattery()
+        _ = try await rig.session.poll()
+        await rig.mock.setUnreadablePaths([Paths.boostOverride, Paths.timeOverride])
+        await rig.mock.setRefusedWritePaths([Paths.boostOverride, Paths.timeOverride])
+
+        try await rig.session.startHeatCycle(UserHeatRequest(.tap), slot: 0)
+        let modes = await rig.mock.modeHistory
+        XCTAssertEqual(modes, [7])
+    }
+
+    func testOffsetsAreClearedOnceTheCycleHasEnded() async throws {
+        let rig = try await heating(keepOverride: true)
+        _ = try await rig.session.learnTimeUnit()
+        _ = try await rig.session.nudgeTemperature(byF: 5)
+        _ = try await rig.session.nudgeTime(byS: 10)
+        await rig.mock.pressButton()          // the cycle ends
+        try await tick(rig)
+
+        let clean = await rig.session.clearLiveOffsets()
+        XCTAssertTrue(clean)
+        let t = try await rig.session.readShort(Paths.boostOverride, maxLength: 4)
+        let s = try await rig.session.readShort(Paths.timeOverride, maxLength: 4)
+        XCTAssertEqual(t, [0, 0, 0, 0])
+        XCTAssertEqual(s, [0, 0, 0, 0])
+    }
+
+    func testClearingOffsetsLeavesARunningCycleAlone() async throws {
+        let rig = try await heating()
+        _ = try await rig.session.nudgeTemperature(byF: 5)
+        _ = await rig.session.clearLiveOffsets()
+        let f = try await targetF(rig)
+        XCTAssertEqual(f, 495, accuracy: 0.6)
+    }
+
+    // MARK: Review fixes: boost headroom, a stale state, a wrong encoding, a write-only offset
+
+    func testNudgeUpAfterABoostStaysUnderTheCeiling() async throws {
+        let rig = try await heating()          // 490 °F
+        try await rig.session.boost()
+        let boosted = try await targetF(rig)
+        XCTAssertGreaterThan(boosted, 491)
+        for _ in 0..<6 { _ = try await rig.session.nudgeTemperature(byF: 5, ceilingF: boosted + 7) }
+        let f = try await targetF(rig)
+        XCTAssertLessThanOrEqual(f, boosted + 7.6)
+        XCTAssertGreaterThanOrEqual(f, boosted + 4.4)
+    }
+
+    func testNudgeIsRefusedWhenTheDeviceAlreadyStoppedHeating() async throws {
+        let rig = try await heating()
+        await rig.mock.pressButton()          // stopped on the device; the session has not polled yet
+        await assertThrowsTerpy(try await rig.session.nudgeTemperature(byF: 5)) { $0.isInterlock }
+        let frames = await rig.mock.received
+        XCTAssertFalse(frames.contains { $0.opcode == .writeShort && String(decoding: $0.payload, as: UTF8.self).contains("tmpo") })
+    }
+
+    func testANudgeThatMovesTheTargetTheWrongAmountIsUndone() async throws {
+        let rig = try await heating()          // 490 °F
+        await rig.mock.setOverrideGain(10)    // the device reads the offset in another encoding
+        await assertThrowsTerpy(try await rig.session.nudgeTemperature(byF: 5)) { _ in true }
+        let f = try await targetF(rig)
+        XCTAssertEqual(f, 490, accuracy: 0.6, "a +5 °F nudge that moved the target ~50 °F was left in place")
+        let t = try await rig.session.readShort(Paths.boostOverride, maxLength: 4)
+        XCTAssertEqual(t, [0, 0, 0, 0])
+    }
+
+    func testTimeNudgeWorksWhenTheOffsetIsWriteOnly() async throws {
+        let rig = try await heating()          // 30 s profile
+        _ = try await rig.session.learnTimeUnit()
+        await rig.mock.setUnreadablePaths([Paths.timeOverride])
+        _ = try await rig.session.nudgeTime(byS: 10)
+        let out = try await rig.session.nudgeTime(byS: 10)
+        XCTAssertEqual(out.total, 50, accuracy: 0.6)
+        let total = try await rig.session.readTimeS(Paths.total)
+        XCTAssertEqual(total ?? 0, 50, accuracy: 0.6)
+    }
+
+    func testNudgeReportsTheOffsetItStartedFrom() async throws {
+        let rig = try await heating(slot: 3)   // 560 °F
+        let first = try await rig.session.nudgeTemperature(byF: 5, ceilingF: 562)
+        XCTAssertEqual(first.previousOffset, 0, accuracy: 0.1)
+        let second = try await rig.session.nudgeTemperature(byF: 5, ceilingF: 562)
+        XCTAssertEqual(second.previousOffset, second.offset, accuracy: 0.6, "at the ceiling a nudge changes nothing")
+    }
+
     // MARK: The write gate knows both encodings
 
     func testOverrideWritesAreCheckedInBothEncodings() throws {

@@ -15,6 +15,15 @@ struct TerpyApp: App {
         let lighting = model.device.lighting   // M6: start the lighting store so per-phase lighting follows heat on any tab
         // R7: a library profile's lightingPresetId loads when its slot becomes active.
         lighting.profilePresetID = { slot in ProfilesHub.store(for: model).boundProfile(slot: slot)?.lightingPresetId }
+        // R16: a direct edit on Dab keeps the library profile bound to that slot in step.
+        model.device.rampIsRunning = { ProfilesHub.ramps(for: model).active != nil }
+        model.device.onSlotValuesWritten = { slot, tempF, seconds in
+            let store = ProfilesHub.store(for: model)
+            guard var p = store.boundProfile(slot: slot) else { return }
+            if let tempF { p.tempF = tempF }
+            if let seconds { p.timeS = seconds }
+            _ = store.save(p)
+        }
         _model = State(initialValue: model)
     }
 
