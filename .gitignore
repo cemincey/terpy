@@ -6,6 +6,7 @@ DerivedData/
 build/
 *.xcarchive
 *.ipa
+*.ipa.enc
 Payload/
 
 # Secrets — never commit (see TERPY_MASTER_PROMPT.md §12.3)

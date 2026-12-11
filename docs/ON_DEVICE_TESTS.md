@@ -6,7 +6,7 @@ One pass through every device feature, in order, on your iPhone 17 Pro Max and P
 
 ## What you need
 - iPhone (Bluetooth on, charged), the Proxy charged above 50 % and cold, a few dabs' worth of material, swabs.
-- The IPA `Terpy-1.0.0-unsigned.ipa` (CI artifact `Terpy-unsigned-ipa`, or the v1.0.0 draft release). It must come from the `Unsigned IPA` workflow so it carries the unlock key.
+- The IPA `Terpy-1.0.0-unsigned.ipa` (CI artifact `Terpy-unsigned-ipa-encrypted`, decrypted by `scripts/fetch-ci-artifacts.ps1`). It must come from the `Unsigned IPA` workflow so it carries the unlock key.
 - Windows PC with Sideloadly, iTunes, iCloud (desktop versions) and the USB cable. See `docs/SIDELOAD.md`.
 - Time: about 60–90 min for phases 0–8 and 10 (plus a 15 min sunset-fade wait in phase 5). Phase 9 runs across one day.
 

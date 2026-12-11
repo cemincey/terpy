@@ -1,7 +1,8 @@
 name: Unsigned IPA
 # Manual dispatch or a `v*` tag — builds an ad-hoc-signed .ipa (app + TerpyWidgets extension) for sideloading. Run it only
 # for on-device test rounds (macOS minutes are 10x). Sideloadly/SideStore sign it on the owner's side (free Apple ID).
-# On a tag the IPA is also attached to a DRAFT release on this private repo (never published from CI).
+# The IPA holds the unlock key, so only an AES-256 encrypted copy is uploaded (IPA_PASSPHRASE secret). On a tag the encrypted
+# file is also attached to a DRAFT release (never published from CI).
 on:
   workflow_dispatch:
     inputs:
@@ -81,10 +82,26 @@ jobs:
           echo "IPA=$IPA" >> "$GITHUB_ENV"
           echo "--- IPA contents (PlugIns)"
           unzip -l "$IPA" | grep -E 'PlugIns/TerpyWidgets\.appex/(TerpyWidgets|Info\.plist|_CodeSignature/CodeResources)$'
+      - name: Encrypt the IPA (it carries the unlock key and this repo is public)
+        # Artifacts of a public repo can be downloaded by any signed-in GitHub user, and the IPA holds the
+        # unlock key in its Info.plist. Only the encrypted file is ever uploaded. Passphrase: IPA_PASSPHRASE
+        # secret; the same value lives in %USERPROFILE%\.terpy\ipa-passphrase.txt (scripts/fetch-ci-artifacts.ps1).
+        env:
+          IPA_PASSPHRASE: ${{ secrets.IPA_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${IPA_PASSPHRASE:-}" ]; then echo "::error::IPA_PASSPHRASE secret is not set; refusing to upload an IPA that holds the unlock key in the clear"; exit 1; fi
+          SSL="$(command -v /opt/homebrew/opt/openssl@3/bin/openssl || command -v /usr/local/opt/openssl@3/bin/openssl || command -v openssl)"
+          "$SSL" version
+          "$SSL" enc -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -salt -in "$IPA" -out "$IPA.enc" -pass env:IPA_PASSPHRASE
+          "$SSL" enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 -in "$IPA.enc" -pass env:IPA_PASSPHRASE | cmp - "$IPA"
+          rm -f "$IPA"
+          echo "ENC=$IPA.enc" >> "$GITHUB_ENV"
+          ls -l "$IPA.enc"
       - uses: actions/upload-artifact@v4
         with:
-          name: Terpy-unsigned-ipa
-          path: ${{ env.IPA }}
+          name: Terpy-unsigned-ipa-encrypted
+          path: ${{ env.ENC }}
           if-no-files-found: error
       - name: Attach to a DRAFT release (tags only)
         if: github.ref_type == 'tag'
@@ -94,7 +111,7 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$IPA" --clobber
+            gh release upload "$TAG" "$ENC" --clobber
           else
-            gh release create "$TAG" "$IPA" --draft --title "Terpy $TAG" --notes "Sideload build for the owner's live test (unsigned; sign with Sideloadly). Draft — not published."
+            gh release create "$TAG" "$ENC" --draft --title "Terpy $TAG" --notes "Encrypted sideload build (decrypt with scripts/fetch-ci-artifacts.ps1). Draft — not published."
           fi

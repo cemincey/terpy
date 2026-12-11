@@ -10,7 +10,7 @@ _Status: ✅ verified 2026-11-10 — Sideloadly installed the unsigned CI IPA an
 - iCloud desktop version: `winget install --id Apple.iCloud -e` (winget lists it as "iCloud (Legacy)").
 - Sideloadly: winget's `iOSGods.Sideloadly` failed its hash check (stale manifest), so the installer came straight from `https://sideloadly.io/SideloadlySetup64.exe`. It is **not code-signed**; the owner chose to run it (SmartScreen → More info → Run anyway).
 
-**Get the IPA**: `gh workflow run ipa.yml`, wait, then `./scripts/fetch-ci-artifacts.ps1 -Workflow ipa.yml -Name Terpy-unsigned-ipa` (or `gh run download <id> -n Terpy-unsigned-ipa -D .ci\<id>`). The plain unsigned IPA was accepted — no ad-hoc `codesign -s -` step needed.
+**Get the IPA**: `gh workflow run ipa.yml`, wait, then `./scripts/fetch-ci-artifacts.ps1 -Workflow ipa.yml -Name Terpy-unsigned-ipa-encrypted`. The script downloads the encrypted artifact and decrypts it to `.ci\<id>\Terpy-<version>-unsigned.ipa` with the passphrase in `%USERPROFILE%\.terpy\ipa-passphrase.txt` (the same value as the `IPA_PASSPHRASE` Actions secret). The repo is public, so the IPA is never uploaded in the clear: it carries the unlock key.
 
 **Install**
 1. iPhone: Settings → Privacy & Security → **Developer Mode** → On → Restart → after reboot tap **Turn On** + passcode. (If the option is missing, it appears after the first sideload attempt.)

@@ -424,3 +424,10 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Not blocked during Faceoff.** A nudge in a round is the owner's own call; revisit if scores need protecting.
 - **Review:** Codex was not available in this session, so the cross-check was a second Claude reviewer (Opus, high) on the full diff.
 - **Version:** 3.1.0 (build 27), app + widget.
+
+## 2026-12-11 — Public-repo privacy and security review
+
+- **Scope:** working tree plus all 226 commits on every remote branch and the `v1.0.0` tag. No tokens, private keys, signing material, device serials, IPs or phone numbers found in the tree or in history. `Config/Secrets.xcconfig` was never tracked.
+- **Found and fixed:** the owner's full name, local Windows paths (`C:\Users\<name>\...`), the owner's personal Cloudflare Workers host, and the personal commit email on every commit. History was rewritten (text scrubbed, commits re-attributed to the GitHub noreply address); the original is kept only as a local mirror outside the repo.
+- **IPA artifacts:** the IPA holds the Puffco unlock key in `Info.plist`. Artifacts of a public repo are downloadable by any signed-in GitHub user, so `ipa.yml` now uploads only an AES-256 (PBKDF2) encrypted copy and refuses to upload when the `IPA_PASSPHRASE` secret is missing. `scripts/fetch-ci-artifacts.ps1` decrypts with `%USERPROFILE%\.terpy\ipa-passphrase.txt`. Old IPA artifacts and the `v1.0.0` draft release (also carried the key) are deleted.
+- **Remaining by design:** the GitHub account name itself identifies the owner; bot avatars are Wikimedia Commons photos of real people with credits in `BotPhotoCredits.json`; docs describe the Puffco protocol reverse-engineering and the key-extraction script (the key is public in Puffco's own web client and is never committed).
