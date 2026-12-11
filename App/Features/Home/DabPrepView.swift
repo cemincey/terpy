@@ -7,7 +7,8 @@ import TerpyKit
 struct DabPrepView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
-    @State private var editProfile = false
+    /// The slot whose editor is open (any slot, selected or not); nil = closed.
+    @State private var editSlot: Int?
     @State private var showTimers = false
 
     var body: some View {
@@ -25,7 +26,7 @@ struct DabPrepView: View {
                 // One tight group so the whole Prep console fits a 6.1-inch screen at default type.
                 VStack(alignment: .leading, spacing: Space.m) {
                     heroDial(dev)
-                    DabProfileChips(onEdit: { editProfile = true })
+                    DabProfileChips(onEdit: { editSlot = $0 })
                     DabDirectControls()
                     DabContextStrip()
                     RampHintLine()
@@ -41,8 +42,9 @@ struct DabPrepView: View {
                 }
             }
         }
-        .tSheet(isPresented: $editProfile, title: "Edit \(dev.activeProfile.name)", scrolls: true) {
-            SlotQuickEditView { editProfile = false }
+        .tSheet(isPresented: Binding(get: { editSlot != nil }, set: { if !$0 { editSlot = nil } }),
+                title: "Edit \(dev.profiles.first { $0.id == editSlot }?.name ?? dev.activeProfile.name)", scrolls: true) {
+            SlotDirectEditView(slot: editSlot ?? dev.activeProfileID) { editSlot = nil }
         }
         .tSheet(isPresented: $showTimers, title: "Timers & reload", scrolls: true) {
             HeatTimersCard()
@@ -68,7 +70,7 @@ struct DabPrepView: View {
             animated: !model.screenshotMode,
             diameter: Self.dialDiameter,
             onAdjust: adjust,
-            onLongPress: { editProfile = true }
+            onLongPress: { editSlot = dev.activeProfileID }
         )
         // R15: the session's halo sits behind the dial and answers heat and pulls.
         .background {

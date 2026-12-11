@@ -10,7 +10,10 @@ struct CycleStrip: View {
 
     var body: some View {
         let dev = model.device
-        if dev.phase.isRunning && !model.inlineHeatActionsVisible {
+        // Dab Live carries its own Stop in the dock, so the strip stays out of its way there (also
+        // covers the frame between the Prep and Live screens, where the inline flag lags a beat).
+        let dabLiveOwnsStop = model.selectedTab == .home && !model.showSettings
+        if dev.phase.isRunning && !model.inlineHeatActionsVisible && !dabLiveOwnsStop {
             let p = theme.palette
             let cooling = dev.phase == .cooldown
             HStack(spacing: Space.m) {

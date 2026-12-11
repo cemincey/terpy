@@ -17,6 +17,9 @@ struct TDial: View {
     var heaterKnown = true
     var animated = true
     var diameter: CGFloat = 290
+    /// False when the countdown is already shown large beside the dial (Dab Live): the centre then
+    /// keeps only the boost count, so nothing crowds the ring ends at the bottom.
+    var showsTimer = true
     var onAdjust: ((Double) -> Void)?
     var onLongPress: (() -> Void)?
 
@@ -327,16 +330,21 @@ struct TDial: View {
                 .foregroundStyle(p.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            HStack(spacing: Space.m) {
-                Label(phase.isRunning ? timeString(timeRemaining) : "--:--", systemImage: "timer")
+            // Sits between the two ring ends at the bottom: kept narrower than the gap there
+            // (about half the diameter) and scaled down rather than allowed onto the ring.
+            HStack(spacing: Space.s) {
+                if showsTimer {
+                    Label(phase.isRunning ? timeString(timeRemaining) : "--:--", systemImage: "timer")
+                }
                 Label("\(boostCount)", systemImage: "bolt.fill")
             }
             .labelStyle(.titleAndIcon)
-            .font(theme.type.numeralsSmall)
+            .font(theme.type.caption.weight(.semibold))
             .monospacedDigit()
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
+            .minimumScaleFactor(0.6)
             .foregroundStyle(p.textPrimary)
+            .frame(maxWidth: diameter * 0.46)
             .padding(.top, Space.xs)
         }
         .frame(width: diameter * 0.62)

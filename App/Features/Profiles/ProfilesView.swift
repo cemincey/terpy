@@ -193,6 +193,8 @@ private struct ProfileSlotRack: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     @State private var pickFor: Int?
+    /// The slot being edited in place (tap a card). Editing never needs the slot selected.
+    @State private var editSlot: Int?
     @State private var dropTarget: Int?
 
     var body: some View {
@@ -217,11 +219,11 @@ private struct ProfileSlotRack: View {
             }
             HStack(spacing: Space.s) {
                 ForEach(dev.profiles) { chip in
-                    Button { if !store.profiles.isEmpty { pickFor = chip.id } } label: {
+                    Button { editSlot = chip.id } label: {
                         slotCard(chip, active: chip.id == dev.activeProfileID, celsius: celsius)
                     }
                     .buttonStyle(TTapStyle())
-                    .accessibilityHint(store.profiles.isEmpty ? "Add a profile first" : "Opens a profile picker to write this slot")
+                    .accessibilityHint("Edit this slot's temperature and time. It does not need to be selected.")
                     .overlay {
                         if dropTarget == chip.id {
                             RoundedRectangle(cornerRadius: theme.shape.cardRadius, style: .continuous)
@@ -238,6 +240,20 @@ private struct ProfileSlotRack: View {
                 }
             }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        }
+        .tSheet(isPresented: Binding(get: { editSlot != nil }, set: { if !$0 { editSlot = nil } }),
+                title: "Slot \((editSlot ?? 0) + 1)", scrolls: true) {
+            SlotDirectEditView(
+                slot: editSlot ?? 0,
+                onChooseFromLibrary: {
+                    let slot = editSlot
+                    editSlot = nil
+                    Task {
+                        // Let the editor finish dismissing before the picker presents.
+                        try? await Task.sleep(for: .milliseconds(450))
+                        pickFor = slot
+                    }
+                }) { editSlot = nil }
         }
         .confirmationDialog("Write which profile to slot \((pickFor ?? 0) + 1)?",
                             isPresented: Binding(get: { pickFor != nil }, set: { if !$0 { pickFor = nil } }),

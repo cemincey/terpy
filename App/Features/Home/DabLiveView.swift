@@ -22,6 +22,8 @@ struct DabLiveView: View {
                 timersRow
             }
         }
+        // The dock lifts itself above the tab bar, so the scroll margin for the bar is not added twice.
+        .environment(\.tabBarClearance, 0)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             DabLiveDock()
         }
@@ -51,6 +53,7 @@ struct DabLiveView: View {
                 heaterKnown: model.deviceAvailable,
                 animated: !model.screenshotMode,
                 diameter: ax ? 220 : 190,
+                showsTimer: false,   // the countdown is the big number beside the dial
                 onAdjust: adjust,
                 onLongPress: nil
             )
@@ -197,6 +200,7 @@ struct DabLiveBriefingLine: View {
 struct DabLiveDock: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    @Environment(\.tabBarHeight) private var tabBarHeight
 
     var body: some View {
         let dev = model.device
@@ -231,6 +235,9 @@ struct DabLiveDock: View {
                         .frame(height: max(theme.shape.hairline, 1)) // space-ok: hairline rule
                 }
         }
+        // Lifted above the tab bar (not painted under it): the bar's glass must not sit over Stop and
+        // Boost, which showed through it as a red smear. The solid band covers the dock only.
+        .padding(.bottom, tabBarHeight)
         .accessibilityElement(children: .contain)
     }
 }

@@ -62,11 +62,13 @@ struct DabStepper: View {
     }
 }
 
-/// The device's four slots, in slot order. One tap switches; tapping the selected one opens its editor.
+/// The device's four slots, in slot order. One tap switches; tapping the selected one opens its
+/// editor, and a long press (or the pencil on the selected chip) edits any slot without selecting it.
 struct DabProfileChips: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
-    var onEdit: () -> Void
+    /// Opens the slot editor for this slot id.
+    var onEdit: (Int) -> Void
 
     var body: some View {
         let dev = model.device
@@ -76,7 +78,7 @@ struct DabProfileChips: View {
             ForEach(chips) { chip in
                 let selected = chip.id == dev.activeProfileID
                 Button {
-                    if selected { onEdit() } else { dev.selectProfile(chip.id) }
+                    if selected { onEdit(chip.id) } else { dev.selectProfile(chip.id) }
                 } label: {
                     VStack(spacing: 0) {
                         Text(chip.name)
@@ -93,6 +95,12 @@ struct DabProfileChips: View {
                 }
                 .buttonStyle(TButtonStyle(kind: .chip, isSelected: selected))
                 .disabled(dev.phase.isRunning || !model.deviceAvailable)
+                // Edit any slot without selecting it (the device keeps its current selection).
+                .contextMenu {
+                    Button { onEdit(chip.id) } label: { Label("Edit \(chip.name)", systemImage: "slider.horizontal.3") }
+                    if !selected { Button { dev.selectProfile(chip.id) } label: { Label("Use this profile", systemImage: "checkmark.circle") } }
+                }
+                .accessibilityAction(named: "Edit profile") { onEdit(chip.id) }
                 .accessibilityLabel("\(chip.name), \(CycleRecapCard.temp(Double(chip.tempF), celsius: celsius)), \(chip.seconds) seconds")
                 .accessibilityHint(selected ? "Selected. Opens this profile's editor." : "Switches to this profile.")
                 .accessibilityAddTraits(selected ? .isSelected : [])

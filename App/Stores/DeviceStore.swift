@@ -1147,8 +1147,19 @@ final class DeviceStore {
 
     /// Set the active slot's temperature (the dial, the ± buttons). Clamped to the device range and
     /// the owner's never-exceed cap, snapped to 5 °F, shown at once, written a moment later.
-    func setActiveProfileTemp(_ f: Double) {
-        guard canEditProfiles, f.isFinite, let i = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
+    func setActiveProfileTemp(_ f: Double) { setProfileTemp(slot: activeProfileID, f) }
+
+    /// Set the active slot's cycle length, clamped to 15–120 s.
+    func setActiveProfileSeconds(_ s: Double) { setProfileSeconds(slot: activeProfileID, s) }
+
+    func stepActiveProfileTemp(byF delta: Double) { stepProfileTemp(slot: activeProfileID, byF: delta) }
+    func stepActiveProfileSeconds(by delta: Double) { stepProfileSeconds(slot: activeProfileID, by: delta) }
+
+    /// Any slot, selected or not: the value shows at once and is written to that slot a moment later
+    /// (verified by read-back). Writing a slot never switches the device to it; the session only
+    /// re-selects a slot that was already the active one.
+    func setProfileTemp(slot: Int, _ f: Double) {
+        guard canEditProfiles, f.isFinite, let i = profiles.firstIndex(where: { $0.id == slot }) else { return }
         let clamped = min(max(f, Self.tempRangeF.lowerBound), tempCeilingF)
         var snapped = (clamped / 5).rounded() * 5
         if snapped > tempCeilingF { snapped -= 5 }
@@ -1156,21 +1167,38 @@ final class DeviceStore {
         guard value != profiles[i].tempF else { return }
         actionError = nil
         profiles[i].tempF = value
-        queueEdit(slot: activeProfileID, tempF: Double(value), seconds: nil)
+        queueEdit(slot: slot, tempF: Double(value), seconds: nil)
     }
 
-    /// Set the active slot's cycle length, clamped to 15–120 s.
-    func setActiveProfileSeconds(_ s: Double) {
-        guard canEditProfileTime, s.isFinite, let i = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
+    func setProfileSeconds(slot: Int, _ s: Double) {
+        guard canEditProfileTime, s.isFinite, let i = profiles.firstIndex(where: { $0.id == slot }) else { return }
         let value = Int(min(max(s, Self.timeRangeS.lowerBound), Self.timeRangeS.upperBound).rounded())
         guard value != profiles[i].seconds else { return }
         actionError = nil
         profiles[i].seconds = value
-        queueEdit(slot: activeProfileID, tempF: nil, seconds: Double(value))
+        queueEdit(slot: slot, tempF: nil, seconds: Double(value))
     }
 
-    func stepActiveProfileTemp(byF delta: Double) { setActiveProfileTemp(Double(activeProfile.tempF) + delta) }
-    func stepActiveProfileSeconds(by delta: Double) { setActiveProfileSeconds(Double(activeProfile.seconds) + delta) }
+    func stepProfileTemp(slot: Int, byF delta: Double) {
+        guard let chip = profiles.first(where: { $0.id == slot }) else { return }
+        setProfileTemp(slot: slot, Double(chip.tempF) + delta)
+    }
+
+    func stepProfileSeconds(slot: Int, by delta: Double) {
+        guard let chip = profiles.first(where: { $0.id == slot }) else { return }
+        setProfileSeconds(slot: slot, Double(chip.seconds) + delta)
+    }
+
+    /// A library profile saved while it is bound to a device slot: push its temperature and time to
+    /// that slot straight away, no slot picking and no review sheet. False when the device can't
+    /// take it right now (no link, a cycle running); the library copy is saved either way.
+    @discardableResult
+    func applyLibraryValues(slot: Int, tempF: Double, seconds: Double) -> Bool {
+        guard canEditProfiles, profiles.contains(where: { $0.id == slot }) else { return false }
+        setProfileTemp(slot: slot, tempF)
+        setProfileSeconds(slot: slot, seconds)
+        return true
+    }
 
     private func queueEdit(slot: Int, tempF: Double?, seconds: Double?) {
         if let p = pendingEdit, p.slot != slot { commitPendingEdit() }

@@ -60,6 +60,7 @@ struct ShellView: View {
         // scrolling screen also reads this clearance (`.clearsTabBar()`) and adds it as a bottom
         // content margin, so it can always scroll fully above the bar.
         .environment(\.tabBarClearance, tabBarHeight + Space.l)
+        .environment(\.tabBarHeight, tabBarHeight)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Pinned above the content on every tab: error banner, live-cycle strip (Stop), tab bar.
             VStack(spacing: Space.s) {
@@ -83,6 +84,10 @@ extension EnvironmentValues {
     /// Bottom space a scrolling screen needs so its last element clears the floating tab bar.
     /// 0 outside the tab shell (sheets, full-screen covers, onboarding).
     @Entry var tabBarClearance: CGFloat = 0
+    /// Height of everything pinned at the bottom (tab bar and any banner above it). Content that
+    /// pins its own bottom bar inside a tab (the Dab Live dock) lifts itself by this much, because
+    /// the shell's safe-area inset does not reach inside the per-tab NavigationStacks.
+    @Entry var tabBarHeight: CGFloat = 0
 }
 
 /// Adds the tab-bar clearance as a bottom scroll-content margin.

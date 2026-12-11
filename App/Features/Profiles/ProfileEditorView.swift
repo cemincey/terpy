@@ -207,6 +207,23 @@ struct ProfileEditorView: View {
         return v.adjustments.map { "\($0.field.rawValue.capitalized) \($0.requested) → \($0.applied)" }
     }
 
+    /// A profile that already lives in a device slot is written there on Save: no slot picking, no
+    /// review sheet. Temperature and time go through the same clamped, read-back-verified edit path
+    /// as the Dab steppers; name, colour and boost still use "Save and write to a slot…".
+    private func writeToBoundSlot(_ store: ProfileStore, id: String) {
+        guard !isNew, let stored = store.profile(id: id),
+              let slot = (0..<store.limits.slotCount).first(where: { store.boundProfile(slot: $0)?.id == id }) else { return }
+        let dev = model.device
+        guard let chip = dev.profiles.first(where: { $0.id == slot }) else { return }
+        let changed = Double(chip.tempF) != stored.tempF || Double(chip.seconds) != stored.timeS
+        guard changed else { return }
+        if dev.applyLibraryValues(slot: slot, tempF: stored.tempF, seconds: stored.timeS) {
+            dev.heat.showToast(.success, "Saved to slot \(slot + 1)", "\(stored.name) now holds \(Int(stored.tempF)) \u{00B0}F for \(Int(stored.timeS)) s.")
+        } else {
+            dev.heat.showToast(.info, "Saved to your library", "Slot \(slot + 1) wasn't updated: connect the device and stop any cycle, then save again.")
+        }
+    }
+
     private func save(_ store: ProfileStore) -> Bool {
         var p = draft
         p.tags = ProfileLibraryOps.cleanTags(tagsText.split(separator: ",").map(String.init))
@@ -224,6 +241,7 @@ struct ProfileEditorView: View {
         // The form now matches what was saved, so closing needs no discard prompt.
         saved = draft
         savedTags = tagsText
+        writeToBoundSlot(store, id: p.id)
         return true
     }
 }

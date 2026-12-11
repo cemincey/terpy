@@ -1,6 +1,15 @@
 # Terpy — Status
 
-_Updated 2026-12-10 (R16: heat start fix in build 26; four tabs, direct control and live nudges in build 27; nothing verified on the phone yet)._
+_Updated 2026-12-11 (R16b UI fixes, local only; R16: heat start fix in build 26; four tabs, direct control and live nudges in build 27; nothing verified on the phone yet)._
+
+## R16b — UI fixes from the build 27 screenshot · 2026-12-11 · local only, not compiled
+
+Owner report (screenshot of Dab Live): timer and boost row crowd the dial ring, profiles are hard to change and only write when selected, and the glass at the bottom shows a red smear.
+
+- **Dial.** The centre's timer + boost row is capped to about half the dial width (`TDial`) and `showsTimer: false` on Dab Live (the countdown is already the big number beside the dial), so nothing touches the ring ends.
+- **Bottom glass.** Root cause: the Live dock (`DabLiveDock`) was drawn *behind* the tab bar (the shell's bottom inset doesn't reach inside the per-tab stacks), so its red Stop and Boost showed through the glass. The dock now lifts itself by the new `tabBarHeight` environment value, and its solid band covers only the dock. The shell's Stop strip no longer shows on Dab while the dock is up (the old `inlineHeatActionsVisible` flag was reset by Prep's `onDisappear` after Live's `onAppear`).
+- **Profiles.** Any slot can be edited without selecting it: `DeviceStore.setProfileTemp(slot:)` / `setProfileSeconds(slot:)` (same clamp, debounce and read-back as before; the session only re-selects a slot that was already active). New `SlotDirectEditView` (− / + for temperature and time, writes as you tap, no review sheet) opens from a long press on a Dab chip, from the selected chip, from the dial long-press, and from a tap on a slot card in Profiles. "Replace with a library profile…" keeps the review flow. Saving a library profile that is bound to a slot now writes its temperature and time to that slot (`applyLibraryValues`) and says so in a toast.
+- **NOT verified:** `swiftc -parse` clean on every touched file and the three gate scripts pass, but the app target has not been compiled (no CI run) and nothing has been seen rendered or on the phone. SlotQuickEditView (recap suggestions, hidden Heat route) is unchanged.
 
 ## R16 — Four tabs, direct control, live nudges (v3.1.0, build 27) · 2026-12-10
 
