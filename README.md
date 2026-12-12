@@ -86,3 +86,7 @@ Terpy is at **v3.1.0**. It runs on the author's own Puffco Proxy; other models a
 ## Disclaimer
 
 Terpy is an independent personal project. It is **not affiliated with, endorsed by, or supported by Puffco**. "Puffco" and "Proxy" are trademarks of their owners and are used here only to describe compatibility. You use it at your own risk, on a device you own. For adults of legal age only.
+
+## License
+
+[MIT](LICENSE). The bundled bot photos are credited in `App/Resources/Faceoff/Photos/BotPhotoCredits.json` and keep their own licenses.
