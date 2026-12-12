@@ -1,6 +1,6 @@
 # Sideloading Terpy to your iPhone (Windows, free Apple ID)
 
-Full context in TERPY_MASTER_PROMPT.md §9.3–§9.4. Free Apple ID limits: a signed app lasts **7 days**, max **3 sideloaded apps**, 10 App IDs per 7 days. No Push, no iCloud entitlement.
+Full context in docs/spec/01-core.md §9.3–§9.4. Free Apple ID limits: a signed app lasts **7 days**, max **3 sideloaded apps**, 10 App IDs per 7 days. No Push, no iCloud entitlement.
 
 _Status: ✅ verified 2026-11-10 — Sideloadly installed the unsigned CI IPA and Terpy launched on the owner's iPhone._
 

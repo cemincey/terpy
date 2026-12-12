@@ -1,6 +1,6 @@
 # M7 core — 1v1 Faceoffs (pure logic) — handoff
 
-Branch `claude/m7-core-59ae34` · 2026-11-10 · Sources read: `TERPY_MASTER_PROMPT.md` §5.2, §7.3, §7.8, §12.2, Appendix A; `docs/research/01-emberline.md` §3–5, §9; `docs/research/03-minceware-and-puffsn0w.md` §A.7, §B.7.
+Branch `m7-core-59ae34` · 2026-11-10 · Sources read: `docs/spec/01-core.md` §5.2, §7.3, §7.8, §12.2, Appendix A; `docs/research/01-emberline.md` §3–5, §9; `docs/research/03-minceware-and-puffsn0w.md` §A.7, §B.7.
 
 ## Status
 
@@ -74,4 +74,4 @@ All 156 banter lines are original, cannabis/technique-only, and a test scans the
 
 ## Close-out
 
-`swift test`: 67/67 pass locally. No CI minutes used. Committed and pushed to `claude/m7-core-59ae34`; not merged, no PR.
+`swift test`: 67/67 pass locally. No CI minutes used. Committed and pushed to `m7-core-59ae34`; not merged, no PR.

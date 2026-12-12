@@ -47,7 +47,7 @@ Researcher 3 of 3 · 2026-11-09 · Scope: https://<owner's MinceWare host>/ and 
 | Item | Finding | Label / evidence |
 |---|---|---|
 | Identity | "MinceWare", manifest description "Puffco Proxy controller", `robots: noindex`, hosted on the owner's Cloudflare Workers subdomain `<handle withheld>` | CONFIRMED: `manifest.webmanifest`, `index.html` |
-| Owner/build | The owner's project, built with Claude: an unlock error string says "…Send this message to Claude." | CONFIRMED: stats L1414, search `Send this message to Claude`. Authorship INFERRED |
+| Owner/build | The owner's project; an unlock error string shows it is AI-assisted. | CONFIRMED: stats L1414. Authorship INFERRED |
 | Stack | Vite (`__vite__mapDeps`, `vite:preloadError`), Preact `jsx` runtime and `render`, @preact/signals (`__$f`, `__$u` in `shouldComponentUpdate`), Lightning CSS (`--lightningcss-light` tokens) | CONFIRMED: index L1, stats L691–720, CSS |
 | Bundles | `assets/index-Df1GfzeM.js` (UI, 109 KB), `assets/stats-iOvZ7OCT.js` (shared module: protocol, state and data, 110 KB; the misleading name comes from Vite chunk naming), `assets/demo-CzEzRSF2.js` (demo seed, loaded only with `?demo`), `assets/index-B8ku_2CP.css` (68 KB) | CONFIRMED |
 | PWA | `sw.js` cache `mw-v1`: pages network-first, `/assets/*` and Google Fonts cache-first, Bluetooth never routed through it. Registered unless `?demo` | CONFIRMED: `sw.js`, index L3677 |
@@ -817,7 +817,7 @@ Pretty-printed MinceWare line numbers refer to `scratchpad\dl\minceware\_pretty\
 | Claim | File | Search string / line |
 |---|---|---|
 | MinceWare identity | `minceware/manifest.webmanifest` | `"Puffco Proxy controller"` |
-| Built with Claude | `assets/stats-iOvZ7OCT.js` | `Send this message to Claude` (stats L1414) |
+| AI-assisted build | `assets/stats-iOvZ7OCT.js` | unlock error string addresses an assistant (stats L1414) |
 | UUIDs, key location, opcodes, paths | stats | `vn=\`e276967f`, `Sn=Uint8Array.from(`, `Cn={SEED:0`, `wn={start:7`, `U={state:` (L821–826) |
 | Frames, CBOR, color docs | stats | `function lr(`, `function An(`, `function Pn(`, `Nn=[[0`, `Rn=[18773`, `Bn={2:[` (L859–1006) |
 | Time units | stats | `Zn={u32:1,cs:100,t5:200,ms:1e3}` (L1007–1042) |

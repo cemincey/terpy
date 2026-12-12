@@ -151,7 +151,7 @@ struct OpusPaletteTests {
         }
     }
 
-    /// The Terpy floors (TERPY_V2_PROMPT.md §4.3) before the CRT overlay: ink ≥ 7, ink-72 ≥ 4.5, alarm ≥ 4.5.
+    /// The Terpy floors (docs/spec/03-v2.md §4.3) before the CRT overlay: ink ≥ 7, ink-72 ≥ 4.5, alarm ≥ 4.5.
     @Test func floorsBeforeTheOverlay() {
         for p in OpusPalette.all {
             #expect(p.inkOnBase >= 7, "\(p.name) ink \(p.inkOnBase)")

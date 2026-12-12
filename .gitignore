@@ -9,7 +9,7 @@ build/
 *.ipa.enc
 Payload/
 
-# Secrets — never commit (see TERPY_MASTER_PROMPT.md §12.3)
+# Secrets — never commit (see docs/spec/01-core.md §12.3)
 Config/Secrets.xcconfig
 
 # CI artifacts pulled to Windows
@@ -20,6 +20,5 @@ Config/Secrets.xcconfig
 *.swp
 build-output/
 
-# Local agent worktrees and Windows folder metadata
-.claude/
+# Windows folder metadata
 desktop.ini

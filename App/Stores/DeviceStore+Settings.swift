@@ -79,7 +79,7 @@ extension DeviceStore {
             r.clockDriftS = Double(dev) - Date().timeIntervalSince1970.rounded(.down)
         }
         // Fault log: one packed read of `entr` ([epoch u32][code u8]…). The begn/end/sel cursor
-        // protocol is not modelled yet [UNCONFIRMED] — see docs/handoff/M8.md.
+        // protocol is not modelled yet [UNCONFIRMED] — see docs/PROTOCOL_NOTES.md.
         if let b = await read(Paths.faultEntry, 64) {
             r.faults = FaultLogDecoder.recent(FaultLogDecoder.decodeEntries(b))
         }

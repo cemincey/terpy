@@ -367,7 +367,7 @@ final class BackgroundServices: TerpyIntentHandler {
         return log.url
     }
 
-    // MARK: Hook points for later integrations (see docs/handoff/M9.md)
+    // MARK: Hook points for later integrations (see docs/DECISIONS.md)
 
     /// M7: attach the Rip Score of the cycle that just ended and the current rank. Called by
     /// `SessionStore.onRipScore` once the score is on the stored cycle (`attached: true`).

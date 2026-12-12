@@ -63,7 +63,7 @@
 ## v3.0 V0 (docs) - baseline and contract
 - Terpy 3.0 V0 planning baseline/contract only (no app/UI code, no CI).
 - Recorded baseline: v2.4.4 (build 16), 712 XCTest/1 skipped/0 failures, 286 Swift files parse clean, spacing+haptics gates green, 9 themes unchanged.
-- Added docs/V3_DESIGN.md (V3 token/geometry/motion/accessibility/routing contract). docs/V3_PLAN.md and TERPY_V3_PROMPT.md were already committed.
+- Added docs/design/V3_DESIGN.md (V3 token/geometry/motion/accessibility/routing contract). docs/design/V3_PLAN.md and docs/spec/04-v3.md were already committed.
 - No screenshot run in V0; baseline screen capture is folded into V1 screenshot run (build-output/v3-v1/screenshots/).
 
 # Terpy — update notes
@@ -209,7 +209,7 @@ one short first run, and one feedback path that cannot drift.
   uses the instrument layout instead of the old gradient.
 
 **Not in this build:** the old Live screen is kept as a hidden route for one release; widget and
-Live Activity layouts are unchanged beyond face, marks and rules. See `docs/R10_ONE_SURFACE.md`.
+Live Activity layouts are unchanged beyond face, marks and rules. See `docs/design/R10_ONE_SURFACE.md`.
 
 **Not verified yet:** the IPA and 57 screenshots built in CI; nothing has run on hardware. The
 first-dab demo has not been watched, and the three tabs have not been used for a real cycle.
@@ -246,7 +246,7 @@ dab, and three themes that change the instrument rather than the tint.
 - The emergency banner is written once and shown from the shell on every tab.
 
 **Not in this build:** a literal Home/Heat merge, a three-screen onboarding, alternate icons for
-the new themes, and redesigned widget layouts. See `docs/R9_AESTHETIC.md`.
+the new themes, and redesigned widget layouts. See `docs/design/R9_AESTHETIC.md`.
 
 **Not verified:** compiled and rendered in CI (53 screenshots), but not run on hardware. The images were not eyeballed; only their palettes and card surfaces were checked. Contrast is computed, not measured. Haptics, sound and the Ready transition are unverified.
 
@@ -276,7 +276,7 @@ This release is about the reason to open Terpy instead of the Puffco app: one ac
 - A failed connection now mentions the Puffco app holding the link.
 - Start logs how long the tap took to send, in Diagnostics.
 
-**Not in this build:** ride-along 1v1, a scripted first-run demo, tab restructuring. See `docs/R8_FEEL.md`.
+**Not in this build:** ride-along 1v1, a scripted first-run demo, tab restructuring. See `docs/design/R8_FEEL.md`.
 
 **Not verified:** compiled on CI only. Nothing has been rendered or run on the phone. The advice thresholds and heat-up estimate are tuned on synthetic cycles.
 

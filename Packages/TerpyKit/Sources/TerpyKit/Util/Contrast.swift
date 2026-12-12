@@ -1,7 +1,7 @@
 import Foundation
 
 /// WCAG 2 contrast on sRGB hex colours (0xRRGGBB). Used to record and test the Alchemy palettes
-/// against the floors in TERPY_V2_PROMPT.md §4.3 (ink 7:1, ink-72 4.5:1, alarm 4.5:1).
+/// against the floors in docs/spec/03-v2.md §4.3 (ink 7:1, ink-72 4.5:1, alarm 4.5:1).
 public enum Contrast: Sendable {
     private static func channel(_ v: Double) -> Double {
         v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)

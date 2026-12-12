@@ -1,7 +1,7 @@
 import SwiftUI
 import TerpyKit
 
-// Engine tokens added in v2 R3 (TERPY_V2_PROMPT.md §4.1) so a theme can be a duotone, hairline,
+// Engine tokens added in v2 R3 (docs/spec/03-v2.md §4.1) so a theme can be a duotone, hairline,
 // stepped, dithered instrument (Alchemy / OPUS MAGNUM) with no `if theme == .alchemy` in any
 // feature view. Every token defaults to "off", so the five existing themes are unchanged.
 // Feature views read these tokens through `Theme` and the components below, never a theme id.

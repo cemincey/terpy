@@ -1,6 +1,6 @@
 # Terpy — Decisions
 
-Append-only log of choices, with date and why. The locked decisions D1–D8 live in TERPY_MASTER_PROMPT.md §2; this file records build-time choices made while executing milestones.
+Append-only log of choices, with date and why. The locked decisions D1–D8 live in docs/spec/01-core.md §2; this file records build-time choices made while executing milestones.
 
 ## 2026-11-10 — M0 scaffolding defaults
 - **Repo `terpy`, visibility = PRIVATE** (owner, 2026-11-10). Local git initialized and the scaffold committed; remote created + pushed once `gh` is installed. _Why:_ keeps the code private; ~200 free macOS CI min/mo is enough at this cadence (§9.2).
@@ -31,13 +31,13 @@ Append-only log of choices, with date and why. The locked decisions D1–D8 live
 - **Operating-state values are research 03's best guess** (§13 #4); unknown raw values are kept as `.unknown(raw)` and block Start.
 
 ## 2026-11-10 — M5/M6/M7 pure-logic cores (built in parallel, merged to `main`)
-Full rationale per item lives in `docs/handoff/M5-core.md`, `M6-core.md`, `M7-core.md`; the headline choices:
+Full rationale per item lives in `docs/milestones/M5-core.md`, `M6-core.md`, `M7-core.md`; the headline choices:
 - **Parallel build.** M5/M6/M7 logic built as TerpyKit-only branches alongside M1, each in its own folder with non-colliding names; merged after a combined `swift test` (241/0). _Why:_ owner asked for speed; logic needs no device. Integration (device adapters + UI) stays sequential after M3/M4.
 - **M5:** own `ProfileLimits` (to be built from M1's per-device limits at integration); names limited by UTF-8 bytes; ramp ceiling = min(warn, max, 590) so Max Vapor clamps to 560 at the default warn; within-tolerance fields skipped to save flash; governor counts consecutive failures; ramps have no start action.
 - **M6:** brightness writes index [2] only (official app) instead of MinceWare's `[v,0,0,0]`; Proxy = chamber 4/5; inhale-reactive key 10 is a Terpy extension; stealth/lantern mutually exclusive; no host-timed loops. Golden bytes derived by hand (running the MinceWare JS was blocked) — confirm on device.
 - **M7:** component formulas defined (spec gave weights only); smoothness uses a baseline frozen at pull start; pull-warn fallback 0.85; heat normalization touches only adherence points; daily cap on net gains +150; only gate-passing matches are rated; ties within 0.5 decided on smoothness. All tuning numbers live in `ScoringConfig` / `BotTuning` [UNCONFIRMED until real Proxy sessions].
 
-## 2026-11-10 — M2 theme/shell choices (merged 2026-11-11; detail in `docs/handoff/M2.md`)
+## 2026-11-10 — M2 theme/shell choices (merged 2026-11-11; detail in `docs/milestones/M2.md`)
 - **`accentText` token** per theme (contrast-checked text accent: `#9E3F16` light clay, `#B04A0C` light glass) because Kiln Orange / Ember fail 4.5:1 as text on light backgrounds.
 - **Custom tab bar** instead of `TabView` (needed for clay/sticker/spray styles; costs system re-tap/minimize behaviours).
 - **Screenshots by relaunch with launch args**, not taps; `screenshots.yml` also triggers on `.github/screenshots.trigger` changes behind a free Linux gate job.
@@ -63,22 +63,22 @@ Full rationale per item lives in `docs/handoff/M5-core.md`, `M6-core.md`, `M7-co
 - **Screenshot mode** still freezes a canned Demo snapshot (no session) and keeps the M2 sample scan list, so shots stay deterministic.
 
 ## 2026-11-11 — M8 core (care, persistence, stats) merged to `main`
-Detail in `docs/handoff/M8-core.md`. Headlines: backup dates stored as reference-date numbers for bit-exact round-trips (exports use ISO 8601); migrations run on the raw JSON tree, one step per version, newer files refused; tolerant per-field decoding; replace-mode restore always keeps local first-connect slot backups; restore preview diffs current → result-of-apply; only counted, non-care sessions feed stats; pacing/break features return nil unless switched on, with neutral copy; Warm Q-tip timing [UNCONFIRMED].
+Detail in `docs/milestones/M8-core.md`. Headlines: backup dates stored as reference-date numbers for bit-exact round-trips (exports use ISO 8601); migrations run on the raw JSON tree, one step per version, newer files refused; tolerant per-field decoding; replace-mode restore always keeps local first-connect slot backups; restore preview diffs current → result-of-apply; only counted, non-care sessions feed stats; pacing/break features return nil unless switched on, with neutral copy; Warm Q-tip timing [UNCONFIRMED].
 
-## 2026-11-11 — M4 heat control and M9 background (merged to `main`; detail in `docs/handoff/M4.md`, `M9.md`)
+## 2026-11-11 — M4 heat control and M9 background (merged to `main`; detail in `docs/milestones/M4.md`, `M9.md`)
 - **M4:** ~700 ms hold-to-start (UI pre-checks the same interlocks the session enforces); Boost gated by the warn limit (560 °F default), not 590; 4 s optimistic timeouts; Stop stays visible through cooldown; recorder source rules (≤8 s after Terpy's Start = terpy, otherwise deviceButton/unknown); telemetry blob v1 (5 bytes/point, ≤1,200 points); Demo history in memory only; 1 s state WATCH only while backgrounded; notification permission asked on the first Start; timers use wall-clock time.
 - **M9:** one widget extension (one kind, four families); App Group resolved at runtime (profile → `ALTAppGroups` → `TerpyAppGroupID`); Session activity replaces the Heat Cycle activity while on; provisional permission for the signing reminder; Shortcuts = Stop heat, Puffco battery, Preheat (confirms in app). "Start Flavor" / "Start a faceoff" intents deferred to M10.
 - **Open wiring (do in the integration pass):** M9 still infers cycles from the phase stream — switch it to M4's `HeatStore` events (`subscribe`), pass `cycleStarted: source == .app`, and add M7's `startFaceoff`/`noteRipScore` hooks after M7 merges.
 
-## 2026-11-11 — M6 Lighting Studio and M7 Faceoffs (merged to `main`; detail in `docs/handoff/M6.md`, `M7.md`)
+## 2026-11-11 — M6 Lighting Studio and M7 Faceoffs (merged to `main`; detail in `docs/milestones/M6.md`, `M7.md`)
 - **M6:** lava/confetti docs (603–660 B) are split into offset chunks, truncate flag on the first only, and not read back [UNCONFIRMED on Proxy]; per-phase lighting writes `ltrn/colr` once per phase change; sunset fade runs in-app (foreground only); live preview debounced 300 ms, never while heating; lighting presets in their own SwiftData store; auto-off default 2 h.
 - **M7:** persona presets map to M5 built-ins (+ `balanced-hot` 540 °F, `hot-cloud` 585 °F); Bot's Rules writes temp+time to the active slot only after confirm, only idle, only with a first-connect backup; draw sampled by an extra `readDraw()` at 5 Hz; match UI is a full-screen cover with Stop on it; `Personas.json` shipped (kit test pins it to the embedded copy); faceoff data in its own `Faceoff.store`.
 - **Merge fix:** two `CycleRecorder` types (TerpyKit's, used by M4; M9's app-side one) clashed — M9's renamed `BackgroundCycleLog`.
 
-## 2026-11-11 — M8 screens (merged to `main`; detail in `docs/handoff/M8.md`)
+## 2026-11-11 — M8 screens (merged to `main`; detail in `docs/milestones/M8.md`)
 One session store (M8 reads M4's `CycleEntity` through `CycleSessionRepository`); care data is one JSON file in every backup; restore never writes device settings (owner taps in Settings → Device) and refuses in Demo/mid-cycle; first-connect backups survive reinstall and are never deleted; auto-backup one file per day, never pruned; hold-to-start always on; never-exceed stored (≤590 °F) — enforcement in M5's editor pending; Advanced console limited to safe opcodes, `/p/app/mc` and `/p/app/bt/delb` never writable there, hard-blocked paths hidden.
 
-## 2026-11-11 — M5 integration (merged to `main`; detail in `docs/handoff/M5.md`)
+## 2026-11-11 — M5 integration (merged to `main`; detail in `docs/milestones/M5.md`)
 Slot/ramp adapters live in TerpyKit so the write → read-back → verify path is tested on Windows; time/boost-time written only in a proven unit (else the write throws) [UNCONFIRMED: `btim` shares `time`'s unit on the Proxy]; three layers of interlocks; ramps start at Ready/Active, never during preheat, base `ttag` read once; "ramp follows the slot" = per-device slot bindings from verified writes; ramp boosts reuse the Boost button's warn check; emergency stop cancels the ramp; profiles in their own `Profiles.store`; presets touch flash only via "Write to slot…".
 
 ## 2026-11-11 — M10 hardening + release (v1.0.0)
@@ -114,7 +114,7 @@ Slot/ramp adapters live in TerpyKit so the write → read-back → verify path i
 
 
 ## 2026-11-18 — N1 stability (v1.0.1)
-Audit findings from `TERPY_V1_1_PROMPT.md` §2, each confirmed against the code before fixing (a failing test, or the traced path below). None were dropped.
+Audit findings from `docs/spec/02-v1.1.md` §2, each confirmed against the code before fixing (a failing test, or the traced path below). None were dropped.
 - **Draw meter, candidate A confirmed by test.** `ValueCodec.dual` treated every small int32 as ambiguous (its bits are also a denormal float), so integer-encoded `led/dif` values always decoded nil and both meters showed 0. Fix: a float under 1e-6 is not a real reading (`minMeaningfulFloat`), and the first non-zero decode fixes the format per link (`FormatCache`). The same bug hit the boost delta `btmp`: integer-encoded deltas read as 0, so the boost ceiling check under-counted. Candidate B (reads constant, WATCH only) is **not** switched on without evidence; the Sensor check screen has a WATCH toggle so the owner's screenshot settles it. `DrawNormalizer.Config` defaults are unchanged until real frames arrive (Q6).
 - **S1** transports now hand each session a fresh event stream (`makeEventStream()`, `TransportEventHub`) and finish the old one; `disconnect()` cancels the pump. Test: 5 reconnects on one `MockTransport`, no timeouts or late replies, old sessions deallocate; a stale session never sees the live one's replies.
 - **S2** `handleFailure` checks the generation before touching the peripheral; teardown is a chained task the next `start` awaits; `CoreBluetoothTransport.disconnect()` waits (≤ 3 s) for `didDisconnect`. "Restore originals" re-reads slots instead of calling `retry()`.
@@ -128,11 +128,11 @@ Audit findings from `TERPY_V1_1_PROMPT.md` §2, each confirmed against the code 
 - **U1–U6**: the Stats strip opens `StatsView` (placeholder deleted) and its labels say what they are; one `Haptics` service reads the setting (`scripts/check-haptics.ps1` fails on any direct generator call); Home shows a Care row only when something is due; Lights offers Retry / Demo and "Try again"; unusable unlock kinds read "arrives in an update".
 - **CI:** the macOS `App build` job is removed from `ci.yml`. Its two cancelled runs (43481022427, 43483589922) could not be inspected (`gh` isn't signed in on this machine) [UNCONFIRMED cause]; the workflow has `concurrency: cancel-in-progress`, so a later push to `main` cancelling it is the likely reason, not a timeout. `ipa.yml` compiles the same app plus the widget extension and is the compile gate.
 - **Version** `MARKETING_VERSION` 1.0.1, build 4 (app and widget build numbers now match). Tag `v1.0.1` waits for the owner.
-- **Review pass (Claude Opus, high; Codex wasn't reachable from this session):** no compile errors found in the App diff. It found five logic bugs, all fixed. (1) A Start waiting for a slot select could still be sent after the owner pressed Stop. Every Stop now bumps a start token, and the delayed Start re-checks the token, the session and the link before writing. (2) Removing a part cleared every care notification; now it clears only that part's. (3) The faceoff "no reading" timer is reset each round. (4) An adopted Heat activity ends only after 5 s of steady connected-idle, not on the first sample of a reconnect. (5) The ramp's stop-requested early return respects `runID`/`pendingEnd`. Also: a Stop tapped while connecting is queued and sent right after unlock, and select counting is tied to the session generation. Not changed: a teardown can still cancel a newer pending connect on the same peripheral. It recovers on the next connect; noted for N2.
+- **Review pass (independent reviewer, high effort):** no compile errors found in the App diff. It found five logic bugs, all fixed. (1) A Start waiting for a slot select could still be sent after the owner pressed Stop. Every Stop now bumps a start token, and the delayed Start re-checks the token, the session and the link before writing. (2) Removing a part cleared every care notification; now it clears only that part's. (3) The faceoff "no reading" timer is reset each round. (4) An adopted Heat activity ends only after 5 s of steady connected-idle, not on the first sample of a reconnect. (5) The ramp's stop-requested early return respects `runID`/`pendingEnd`. Also: a Stop tapped while connecting is queued and sent right after unlock, and select counting is tied to the session generation. Not changed: a teardown can still cancel a newer pending connect on the same peripheral. It recovers on the next connect; noted for N2.
 
 ## 2026-11-19 — N2–N5 built together (owner: "work to N5, test at v1.4")
-- **How it was built:** three parallel workflows of independent pieces, each agent in its own git worktree, merged by the integrator (this session), with an Opus-high review of the whole N2–N5 diff and a fix pass. Codex wasn't reachable, so review was Claude-only. Agent mix: Opus medium for the theme engine, Economy core, moments and House UI; Sonnet medium for Progression core, N3 core, icons, the Sage/Purp themes, stores and backup, progression screens and cosmetics.
-- **Deviations from TERPY_V1_1_PROMPT.md, owner-driven:** no per-milestone releases (v1.1.0–v1.3.0 skipped; straight to **v1.4.0, build 5**); one IPA at the end instead of one per milestone; the N2/N3 screenshot runs are deferred to after the owner's v1.4 device test (the owner asked to test everything at v1.4). The v1.0.1 smoke test was not run before N2.
+- **How it was built:** three parallel batches of independent pieces, each in its own git worktree, merged in one integration pass, with a high-effort review of the whole N2–N5 diff and a fix pass.
+- **Deviations from docs/spec/02-v1.1.md, owner-driven:** no per-milestone releases (v1.1.0–v1.3.0 skipped; straight to **v1.4.0, build 5**); one IPA at the end instead of one per milestone; the N2/N3 screenshot runs are deferred to after the owner's v1.4 device test (the owner asked to test everything at v1.4). The v1.0.1 smoke test was not run before N2.
 - **Deferred:** Victory lights (§4.5): they need proof on the device that the previous lighting can be read back and restored. Not built.
 - **Review fixes (2026-11-19):**
   - A link-loss abandon now actually refunds the stake: when the grace period expires with a wager open, the app abandons the match, and a per-match marker is kept.
@@ -147,19 +147,19 @@ Audit findings from `TERPY_V1_1_PROMPT.md` §2, each confirmed against the code 
 - **CI runner:** macOS arm64 runners (`macos-latest`) repeatedly ended "cancelled" after 15 min with "The job was not acquired by Runner … capacity constraints". This is also the real cause of the 2026-11-13 cancellations noted in N1, so the N1 [UNCONFIRMED] guess (concurrency cancel) was wrong. `ipa.yml` now takes a `runner` input; `macos-15-intel` worked, after a step that selects the newest installed Xcode 26 (that image defaults to Xcode 16.4, which has no iOS 26 SDK). The v1.4 IPA was built with Xcode 26.3 on Intel.
 
 ## 2026-11-26 — v2 intake (R0): D1–D8
-Source: `TERPY_V2_PROMPT.md` §1. The owner answered the open questions (v1.4 has been run on the real Proxy and "runs well"; camera/microphone light sync can wait) and did not object to any default, so D1–D8 are recorded as the defaults below. **Not explicitly confirmed**; revisit any of them when the owner says so. D1 only bites at R2, D3 at R3/R4, D5–D8 at R5/R6.
+Source: `docs/spec/03-v2.md` §1. The owner answered the open questions (v1.4 has been run on the real Proxy and "runs well"; camera/microphone light sync can wait) and did not object to any default, so D1–D8 are recorded as the defaults below. **Not explicitly confirmed**; revisit any of them when the owner says so. D1 only bites at R2, D3 at R3/R4, D5–D8 at R5/R6.
 - **D1** Ramp page: tabs become Home · Heat · Ramp · Lights · 1v1; Settings moves to a gear button in every screen header.
-- **D2** No issue list or screenshots from the owner yet. R1 starts with a code audit (`docs/UX_AUDIT.md`); the one R1 screenshot run goes to finding the visual faults if the owner sends nothing.
+- **D2** No issue list or screenshots from the owner yet. R1 starts with a code audit (the UX audit); the one R1 screenshot run goes to finding the visual faults if the owner sends nothing.
 - **D3** Alchemy ships a palette picker over the nine `palettes.json` palettes; default Citrinitas; Albedo is the light mode.
 - **D4** Device LED swatches and profile colours stay true colour inside a framed swatch only.
-- **D5** Server features are not built online; offline equivalents where sensible; the rest go to `docs/RECOMMENDATIONS.md` with cost.
+- **D5** Server features are not built online; offline equivalents where sensible; the rest go to the recommendations list with cost.
 - **D6** Public-quality bar; distribution, accounts and anything public unchanged.
 - **D7** Peak-only features sit behind model detection, are tested on `MockPuffco`, and are badged "Untested on this model".
 - **D8** Consumption-keyed competitor stats shown as plain stats at most; never rewarded.
 - **Repo state at R0:** `main` @ `ead4895`, level with `origin/main` (not fetched); Windows `swift test` 557 tests, 1 skipped, 0 failures; `D:\Research\Alchemical` is mounted. v1.4 device test: owner says it runs well (no step list or exports sent).
 
 ## 2026-11-27 — R1 approved ("your call" on Q1–Q5)
-Source: `docs/UX_AUDIT.md` §6. The owner delegated Q1–Q5, so the recommendations stand. **Not explicitly confirmed**; revisit on request.
+Source: the UX audit §6. The owner delegated Q1–Q5, so the recommendations stand. **Not explicitly confirmed**; revisit on request.
 - **Q1 rhythm:** screen margin 16, section gap 24, card padding 16 (compact 12), row gap 12, title/caption gap 4, label→card gap 12. Tokens live in `Theme.space` (4·8·12·16·24·32). `scripts/check-spacing.ps1` fails on new literals in `App/Features`.
 - **Q2 start gesture:** hold-to-start everywhere except the preheat confirmation overlay (already a confirm step; gets the block reason and a bigger Cancel). Stop stays one tap everywhere.
 - **Q3 cycle strip:** slim strip directly above the tab bar, only while a cycle runs, Stop as the full-height right-hand control.
@@ -204,7 +204,7 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Arming is no longer silent** (R1 audit): the presets note says when it replaced a profile's ramp or created a library profile, with Undo; `RampStore.clearArmedRecord(forProfile:)` clears the "Armed: <preset>" record whenever a ramp is edited, removed or restored by hand (fixes the stale badge). Arm rules unchanged: disabled while a cycle runs, never writes the device or starts heat, clamped.
 - **Cycle strip** adds "· Ramp" to its phase label while a ramp runs.
 - **Live marker is approximate** [UNCONFIRMED]: position = curve length minus time remaining. The setpoint text is the device's live target. On-device step 187 settles it.
-- **Docs:** ON_DEVICE_TESTS steps 31, 35, 37, 40, 105 reworded for the Ramp tab, header note about the gear, new Phase 15 (steps 180–189); SMOKE_TEST gets a "where things are" line; `docs/UPDATE_NOTES.md` added. Screenshot test lists `ramp` (the next screenshot run will include it). **No screenshot run was spent on R2** (prompt: one in R1, one in R4).
+- **Docs:** ON_DEVICE_TESTS steps 31, 35, 37, 40, 105 reworded for the Ramp tab, header note about the gear, new Phase 15 (steps 180–189); SMOKE_TEST gets a "where things are" line; `CHANGELOG.md` added. Screenshot test lists `ramp` (the next screenshot run will include it). **No screenshot run was spent on R2** (prompt: one in R1, one in R4).
 - **Not done:** R2 has had no device test and its screens were never rendered; first type-check is CI (below).
 
 ## 2026-11-27 — R2 merged; R3 theme engine
@@ -221,7 +221,7 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Free accessories:** Ruled Instrument dial, Dither Dissolve win effect and the Alchemy icon are level-0 starters (never capsule-eligible, never earned by consumption), merged into existing archives on load, restore and reload.
 - **Fonts:** all three families bundled unmodified with their OFL texts; registered through CoreText in the app and (Plex Mono only) in the widget extension. Cormorant is limited to Ritual titles; no serif in a control.
 - **Art:** one public-domain plate (Atalanta fugiens, Emblem XXI) and a hand-drawn sigil, run through the project's Atkinson pipeline with the canonical `transmute.py` equivalent noted in the asset manifest (the script's own dependencies were unavailable offline; recorded). No attribution needed.
-- **Screenshots:** the one R4 run allowed by the prompt was dispatched and then cancelled at the owner's request; he will test himself. The screenshot test file was rewritten for R4 and includes a contrast-probe screen and an Albedo/Appearance regression, unused so far.
+- **Screenshots:** the one R4 run allowed by the brief was dispatched and then cancelled at the owner's request; he will test himself. The screenshot test file was rewritten for R4 and includes a contrast-probe screen and an Albedo/Appearance regression, unused so far.
 - **Sound:** mechanical character is a recipe adapter over the existing `SoundRecipe` API; core `SoundCue` untouched; Windows probe confirmed bounded, finite, deterministic output. Not listened to.
 - **Not done / open:** no rendered verification of anything in R4; measured contrast; keeping tab state alive (still deferred from R1). Version 1.7.0 (7) set in `project.yml`; no tag.
 
@@ -237,7 +237,7 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - Early stop: Terpy has one automatic stop (safety). Most likely cause is device-side (Q21). No time write added; wait for the capture.
 
 ## 2026-12-04 - R8 "Feel" release
-- **Scope:** the 20-item UX review, built as one release (v2.2.0, build 10). Full status table in `docs/R8_FEEL.md`.
+- **Scope:** the 20-item UX review, built as one release (v2.2.0, build 10). Full status table in `docs/design/R8_FEEL.md`.
 - **No queued or delayed heat start.** The review asked for a start queued through the connect; that would let heat begin after the owner stopped looking, so it was rejected under §12.1. The disconnected state now says what is happening and offers Retry; the Start tap stays the only start.
 - **"Dab" shortcut opens the confirmation, never heat.** `DabIntent` mirrors `PreheatInTerpyIntent`; the owner still taps Start.
 - **Recap persists until dismissed or the next cycle.** The 8 s auto-dismiss hid the only actionable moment. It carries one `CycleAdvice` line and an optional "Tune" button.
@@ -248,7 +248,7 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Version 2.2.0 (10).** 683 XCTest, 1 skipped, 0 failures; parse clean on 159 files; spacing and haptics gates pass. Not rendered or run on hardware.
 
 ## 2026-12-04 - R9 "Instrument" release
-- **Scope:** aesthetic rehaul, flow cleanup, feedback vocabulary and three new themes, shipped as one release (v2.3.0, build 11). Full record in `docs/R9_AESTHETIC.md`.
+- **Scope:** aesthetic rehaul, flow cleanup, feedback vocabulary and three new themes, shipped as one release (v2.3.0, build 11). Full record in `docs/design/R9_AESTHETIC.md`.
 - **Shell:** the brief's fallback, not the full restructure. Four visible tabs (Dab - Live - Tune - Play); Lights is a route and a Tune row. `AppTab` raw values are unchanged so deep links, the screenshot harness and old snapshots keep working.
 - **Theme choice moved after the first dab.** Onboarding no longer contains the theme step (`OnboardingStep.allCases` excludes it, the case stays for the harness). A one-time Home card appears after the first recorded cycle; existing owners with a stored theme never see it.
 - **New capability token, not a theme check:** `SurfaceStyle.ruled` (paper: small radius, hairline edge, bottom rule, margin rule). Signal and Foundry reuse `.plate` with their own `PlateStyle`; Vellum uses `.ruled`. Every switch over `SurfaceStyle` was updated.
@@ -256,17 +256,17 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Feedback is one table:** `FeedbackPlanner` (TerpyKit, 15 events) decides haptic/sound/banner; `FeedbackCenter` applies it. `HeatStore` no longer owns ad-hoc haptics for commands; Ready and cycle-saved go through the same table. Emergency banner is written once.
 - **Haptics default stays Subtle.** The brief recommended Full; changing an existing owner's default is a surprise, so Full stays one tap away.
 - **Alternate icons deferred** for the three themes (no icon art; primary T used, which the brief allows). Widget palettes match the themes; widget layouts were not redesigned.
-- **Not done:** literal Home/Heat merge and a three-screen onboarding. Reasons in `docs/R9_AESTHETIC.md` §4.
+- **Not done:** literal Home/Heat merge and a three-screen onboarding. Reasons in `docs/design/R9_AESTHETIC.md` §4.
 - **Verification:** 692 XCTest, 1 skipped, 0 failures; parse clean on 162 files; spacing and haptics gates pass; contrast computed (Signal 17.7/8.1/17.7/6.3, Foundry 12.4/6.5/6.6/5.3, Vellum light 16.2/7.0/8.3/6.9, dark 13.4/7.1/5.9/5.1). Screenshot run 47471671330 green (53 images); images checked by palette presence, not eyeballed. IPA run 47470021615 green.
 
 ## 2026-12-05 - R10 "One surface" release
-- **Scope:** finish the shape R9 exposed: one dab surface, a real first run, an enforced feedback path and widget/Live Activity parity (v2.4.0, build 12). Full record in `docs/R10_ONE_SURFACE.md`.
+- **Scope:** finish the shape R9 exposed: one dab surface, a real first run, an enforced feedback path and widget/Live Activity parity (v2.4.0, build 12). Full record in `docs/design/R10_ONE_SURFACE.md`.
 - **Three tabs:** Dab - Tune - Play. `AppTab.visibleCases` is explicit; `.heat` and `.lights` remain as hidden routes so deep links, old backups and the screenshot harness still resolve. `HeatView` is not deleted this release.
 - **Live folded into Dab.** The graph/meter, session, recap and theme invite were already there; R10 adds Timers & reload (one disclosure), Recent cycles, demo controls and the device-button/link-lost/timing rows. Copy that pointed at Live now points at Dab.
 - **First run:** Welcome -> Claim -> First dab. Claim merges the Bluetooth explainer, permission, scan, connection state, name and device facts. First dab is a local scripted walkthrough that never touches `DeviceStore`, `UserHeatRequest` or BLE; finishing it only applies the chosen source. The theme question stays after the first saved cycle.
 - **Feedback is now enforced:** `.dialStep`, `.firmTouch` and `.confirmed` were added; every direct `Haptics` call outside `Haptics.swift`, `FeedbackCenter.swift` and `MomentFeedback.swift` was removed. `check-haptics.ps1` now fails on raw service calls, not only raw generators. Hold-to-start sends the planner's four detents; the long-press gesture remains the only start gate.
 - **Widget capability tokens, not theme ids:** `WidgetPalette` gained `face` (mono/condensed/serif/system), `marks` and `rules`. Signal is mono+marks; Foundry is condensed without marks; Vellum is serif with rules and now uses the plate layout. Old snapshots decode unchanged.
-- **Not done:** deleting `HeatView`, a literal single-screen onboarding, and new widget/Live Activity information architecture. Reasons in `docs/R10_ONE_SURFACE.md` §3.
+- **Not done:** deleting `HeatView`, a literal single-screen onboarding, and new widget/Live Activity information architecture. Reasons in `docs/design/R10_ONE_SURFACE.md` §3.
 - **Verification:** 693 XCTest, 1 skipped, 0 failures; parse clean on 162 files; spacing and stricter haptics gates pass. IPA run 47476007024 green (2.4.0 build 12); screenshot run 47476866134 green (57 images, including claim and firstDab).
 
 ## 2026-12-05 - R11 draw meter fix
@@ -308,7 +308,7 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Slice:** V3 V0 only. No V1 code started in this session. No CI triggered.
 - **Baseline recorded:** v2.4.4 (build 16), 712 XCTest/1 skipped/0 failures, 286 Swift files parse clean, spacing+haptics gates green, 9 themes unchanged, visible tabs Dab/Tune/Play (home,ramp,faceoff) with hidden heat/lights routes.
 - **Comparison baseline capture:** do not spend a separate V0 screenshot run. Fold current real-screen baseline into V1 screenshot run; artifact name uild-output/v3-v1/screenshots/ (existing screen names as baseline) plus the V1 primitives preview in the same run.
-- **Contract:** docs/V3_DESIGN.md defines the V3 token/geometry/motion/accessibility/routing rules. New V3 spacing/type/motion values must be added there (and to theme/Space tokens when applicable); feature-view exceptions require // space-ok: / // ui-ok:.
+- **Contract:** docs/design/V3_DESIGN.md defines the V3 token/geometry/motion/accessibility/routing rules. New V3 spacing/type/motion values must be added there (and to theme/Space tokens when applicable); feature-view exceptions require // space-ok: / // ui-ok:.
 - **Guardrails reaffirmed:** no new heat/BLE/protocol path, no auto-start, no theme removal, no 	heme.id branches in feature views, system fonts only, procedural dither only.
 
 ## 2026-12-07 - V3 V1 layout primitives and UI contract gate
@@ -380,7 +380,7 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Verification:** parse clean, three UI gates green, 723 TerpyKit tests unchanged. CI run `47926859781` green; `build-output/r14/Terpy-2.6.1-unsigned.ipa` verified (2.6.1/22 app + widget appex, App Group, 120 Hz flag, all R14 strings, no stale "Settings → Advanced" or "House is off in Settings" text).
 
 ## 2026-12-07 - R15: 3.0 scope approved; Feel 2.0 opens the release
-- **Scope (owner):** Chamber check, Adaptive coach, Compare, Race the ghost, One-cycle ramp, Session history v2, Accessory model, Diagnostics advice, Watch Stop (opt-in stretch) — **no mid-cycle override** (still needs its own safety design). Full plan in `docs/R15_3.0_PLAN.md`.
+- **Scope (owner):** Chamber check, Adaptive coach, Compare, Race the ghost, One-cycle ramp, Session history v2, Accessory model, Diagnostics advice, Watch Stop (opt-in stretch) — **no mid-cycle override** (still needs its own safety design). Full plan in `docs/design/R15_3.0_PLAN.md`.
 - **Visual direction (owner):** "kinetic everywhere"; no Calm/Arcade setting, so Reduce Motion is the only off-switch. Home stays readable but is no longer static.
 - **Feel 2.0 foundation:** `SessionMood` reduces phase + draw to drift/glow/spin; `SessionGlow` washes every `TScreen` backdrop; `ReadyBurst` fires once when the chamber hits temperature; `SessionAura` sits behind both hero dials and widens with the pull. All of it reads state only.
 - **Determinism:** Reduce Motion, Reduce Transparency, stepped themes and screenshot mode all render a still frame — no clock-driven pixels in a capture.
@@ -422,7 +422,7 @@ Built in two parallel git worktrees with disjoint file ownership (R1b: 1v1, Hous
 - **Edit pipeline:** an earlier failed write fails the chain; failed writes reload from the device; an edit with the link down says so.
 - **[UNCONFIRMED]** that the Proxy applies `tmpo` / `timo` mid-cycle; that `/p/app/ttag` follows `tmpo`; whether `timo` is readable. All covered by the on-device check in STATUS.
 - **Not blocked during Faceoff.** A nudge in a round is the owner's own call; revisit if scores need protecting.
-- **Review:** Codex was not available in this session, so the cross-check was a second Claude reviewer (Opus, high) on the full diff.
+- **Review:** an independent second reviewer (high effort) read the full diff.
 - **Version:** 3.1.0 (build 27), app + widget.
 
 ## 2026-12-11 — Public-repo privacy and security review

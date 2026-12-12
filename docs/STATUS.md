@@ -80,7 +80,7 @@ Decided and built the same day: see the section above. Still open: the smaller d
 
 ## R15 — 3.0: Know your chamber + Feel 2.0 (v3.0.0, build 25) · 2026-12-07
 
-Owner approved the whole 3.0 scope (Chamber check, Adaptive coach, Compare, Race the ghost, One-cycle ramp, Session history v2, Accessory model, Diagnostics advice, Watch Stop as an opt-in stretch) **minus mid-cycle override**, plus a visual overhaul: "kinetic everywhere", no intensity setting, Reduce Motion is the only escape. Plan: `docs/R15_3.0_PLAN.md`.
+Owner approved the whole 3.0 scope (Chamber check, Adaptive coach, Compare, Race the ghost, One-cycle ramp, Session history v2, Accessory model, Diagnostics advice, Watch Stop as an opt-in stretch) **minus mid-cycle override**, plus a visual overhaul: "kinetic everywhere", no intensity setting, Reduce Motion is the only escape. Plan: `docs/design/R15_3.0_PLAN.md`.
 
 - **One mood, every screen.** `SessionMood` (calm / warming / ready / drawing / cooling) maps the heat phase and the live draw to three numbers: backdrop drift, accent wash, halo spin. It reads state only; heat, time and the device are untouched.
 - **The room answers the session.** `ThemedBackdrop` gains a `SessionGlow` wash (radial accent, breathing at 30 Hz) behind every `TScreen`, so the colour and speed of the room follow idle → heat → ready → pull → cool. `ReadyBurst` fires one 1.1 s radial burst across the whole screen when the chamber reaches temperature.
@@ -196,7 +196,7 @@ Owner approved the whole 3.0 scope (Chamber check, Adaptive coach, Compare, Race
 - **Themes (9, unchanged):** glassware, softClay, tagged, sage, grandaddyPurp, alchemy, signal, foundry, vellum.
 - **Visible tabs today:** Dab · Tune · Play (`AppTab.visibleCases = [.home, .ramp, .faceoff]`). Hidden routes: `heat`, `lights`. V3 target visible tabs: Dab · Studio · Play · Vault (`[.home, .studio, .faceoff, .vault]`), with `heat/ramp/lights` kept as hidden routes.
 - **Real-screen baseline (comparison):** current screenshot-harness screens `welcome, themes, bluetooth, scan, claim, firstDab, home, heat, ramp, lights, faceoff, settings` plus the existing `contrast`/palette captures. **No V0 screenshot run.** The baseline capture is folded into V1's screenshot run; artifact name: `build-output/v3-v1/screenshots/` (baseline = existing screen names above) plus `primitives` preview in the same run. Do not spend a separate V0 run.
-- **Contract:** `docs/V3_DESIGN.md` added (spacing/type/geometry/color/motion/haptics/accessibility/routing tokens and rules). `docs/V3_PLAN.md` and `TERPY_V3_PROMPT.md` were already committed.
+- **Contract:** `docs/design/V3_DESIGN.md` added (spacing/type/geometry/color/motion/haptics/accessibility/routing tokens and rules). `docs/design/V3_PLAN.md` and `docs/spec/04-v3.md` were already committed.
 - **Verification:** docs only. Tests/gates not re-run this session; baseline values recorded from STATUS/repo state.
 
 ## R11d — Soft pulls count, heat-up is never a rip (v2.4.4, build 16) · built, waiting for a real Proxy cycle
@@ -314,7 +314,7 @@ stopped seeing later pulls. The heat path already used the direct detector; Face
 
 ## R11 — Draw meter fix (v2.4.1, build 13) · built, waiting for a real cycle
 
-The owner reported the draw meter did not measure draws. Full record: `docs/R11_DRAW.md`.
+The owner reported the draw meter did not measure draws. Full record: `docs/design/R11_DRAW.md`.
 
 ### What should now work
 - The Proxy's `led/dif` is sampled about 5.5 times a second while a cycle runs, not once per slow
@@ -339,7 +339,7 @@ The owner reported the draw meter did not measure draws. Full record: `docs/R11_
 ## R10 — "One surface" (v2.4.0, build 12) · shipped
 
 R9 gave the app a visual system. R10 finishes the shape it exposed. Full record:
-`docs/R10_ONE_SURFACE.md`.
+`docs/design/R10_ONE_SURFACE.md`.
 
 ### What should now work
 - **Three tabs: Dab · Tune · Play.** The old Live screen is folded into **Dab**; scroll past the
@@ -395,7 +395,7 @@ R9 gave the app a visual system. R10 finishes the shape it exposed. Full record:
 ## R9 — "Instrument" (v2.3.0, build 11) · not yet on the phone
 
 An aesthetic rehaul, a shorter flow, one feedback vocabulary and three new themes. Full record:
-`docs/R9_AESTHETIC.md`; palettes: `docs/THEMES.md`.
+`docs/design/R9_AESTHETIC.md`; palettes: `docs/THEMES.md`.
 
 ### What should now work
 - **Nine themes.** Signal (1-bit dither, dark), Foundry (stamped industrial, dark), Vellum (paper
@@ -441,7 +441,7 @@ An aesthetic rehaul, a shorter flow, one feedback vocabulary and three new theme
 
 ## R8 — "Feel" release (v2.2.0, build 10) · not yet on the phone
 
-The 20-item UX review, built as one release. Full status table: `docs/R8_FEEL.md`.
+The 20-item UX review, built as one release. Full status table: `docs/design/R8_FEEL.md`.
 
 ### What should now work
 - **Home above the fold:** compact profile header with a pencil (the old full-width "Edit" row is gone), the action directly under the dial, and presets ordered by last use.
@@ -469,7 +469,7 @@ The 20-item UX review, built as one release. Full status table: `docs/R8_FEEL.md
 
 ### Next
 - Owner: sideload the v2.2.0 IPA, run the normal smoke test plus the recap/advice path on a real cycle and a device-button cycle. Send the Diagnostics export if the new text looks wrong.
-- **R9 brief is written:** `docs/R9_AESTHETIC_PROMPT.md` — aesthetic rehaul, flow cleanup, haptics/feedback contract, and three new themes (Signal, Foundry, Vellum). Slice 0 is an audit + design contract; no UI changes until the owner approves it.
+- **R9 brief is written:** the R9 brief — aesthetic rehaul, flow cleanup, haptics/feedback contract, and three new themes (Signal, Foundry, Vellum). Slice 0 is an audit + design contract; no UI changes until the owner approves it.
 
 ---
 
@@ -515,13 +515,13 @@ R4 (Alchemy) was already merged to `main` (8531499); the R4 section below that s
 
 ### Next
 - Owner: sideload, run `ON_DEVICE_TESTS.md` Phase 20 (230–239, timer and pulls first), Phase 18 (220–229), R6-B (210–219). Send a Sensor check cycle capture and the diagnostics export.
-- See `docs/RECOMMENDATIONS.md` for deferred and refused items.
+- See the recommendations list for deferred and refused items.
 
 ---
 
 ## v2 R4 — Alchemy (v1.7.0, build 7) · branch `r4` · not merged · not yet on the phone
 
-Alchemy is the sixth theme: nine OPUS MAGNUM palettes, bundled Cormorant/Cinzel/IBM Plex Mono, a ruled instrument dial, plate controls (inverting buttons, ledger sliders, ✓/✕ toggles, stepped hold fill), glyph set, dither dissolve moments, dry mechanical sound cues, themed widgets and Live Activities, Alchemy app icon, three free starter accessories (Ruled Instrument, Dither Dissolve, Alchemy icon). No heat, Bluetooth, safety or protocol code changed. Details: `docs/THEMES.md`, DECISIONS 2026-11-27 (R4), `docs/UPDATE_NOTES.md`.
+Alchemy is the sixth theme: nine OPUS MAGNUM palettes, bundled Cormorant/Cinzel/IBM Plex Mono, a ruled instrument dial, plate controls (inverting buttons, ledger sliders, ✓/✕ toggles, stepped hold fill), glyph set, dither dissolve moments, dry mechanical sound cues, themed widgets and Live Activities, Alchemy app icon, three free starter accessories (Ruled Instrument, Dither Dissolve, Alchemy icon). No heat, Bluetooth, safety or protocol code changed. Details: `docs/THEMES.md`, DECISIONS 2026-11-27 (R4), `CHANGELOG.md`.
 
 ### Verification record (R4) — what each claim rests on
 - **Compiled:** IPA run `45963543256` on `22a1c3f` (macos-15-intel) green. Two earlier archives failed on real compile errors (a dangling `.animation` in `TToggleStyle`, a type-check timeout in the dial, a missing `theme` in `RampView`) and were fixed; this is the first time all of R4 type-checks.
@@ -561,7 +561,7 @@ R2 merged and pushed as `88b8486`. The Ramp tab and Settings gear still need the
 ### What should now work
 - Tabs Home · Heat · Ramp · Lights · 1v1; Settings is the gear at the top right of each tab and opens inside that tab.
 - Heat has no ramp setup (one line links to Ramp). The Ramp page: status, curve with live marker, presets, my ramps, slot bindings, reset learning. Arming says what it did and offers Undo.
-- Details: DECISIONS 2026-11-27 (R2), `docs/UPDATE_NOTES.md`.
+- Details: DECISIONS 2026-11-27 (R2), `CHANGELOG.md`.
 
 ### Verification record (R2)
 - `swiftc -parse` clean on all Swift files, `check-spacing.ps1` and `check-haptics.ps1` exit 0; TerpyKit untouched. **CI IPA green on the first compile** (run 45954170827, `r2`, `macos-15-intel`, 6.8 MB, `com.terpy.app` 1.6.0 (6), iOS 26.0 min, widget extension embedded, unlock key present). Sideload `build-output/r2/Terpy-unsigned-ipa/Terpy-1.6.0-unsigned.ipa`. Not rendered, not on hardware, no screenshot run (R1 had the one).
@@ -585,7 +585,7 @@ v1.4.0 runs well on the owner's Proxy (owner, 2026-11-27). R1 sits on top of it;
 - **Honest states with buttons** on Heat, Stats, Presets, lobby, pre-round, Quests, House; preheat confirmation shows the block reason; settings guards while a cycle runs; slot-write sheet can't be closed mid-write.
 - **Care/Data/Collection:** results beside the control with Undo; 44 pt rows, steppers and fields; non-colour cues; accessibility-size layouts.
 - **Widgets / Live Activities:** dominant Stop, computed label contrast, unit carried, stale gating, Demo marker, Faceoff Stop.
-- Full list and the rest of the reasoning: `docs/UX_AUDIT.md`, DECISIONS 2026-11-27 (three entries).
+- Full list and the rest of the reasoning: the UX audit, DECISIONS 2026-11-27 (three entries).
 
 ### Verification record (R1)
 - All Swift files in `App/` and `Extensions/` pass `swiftc -parse` (syntax only); `check-spacing.ps1` and `check-haptics.ps1` exit 0. TerpyKit was not touched (557 tests unchanged, not re-run this session).
@@ -640,7 +640,7 @@ v1.4.0 runs well on the owner's Proxy (owner, 2026-11-27). R1 sits on top of it;
 ### Verification record (N1)
 - Windows `swift test`: 398 tests, 0 failures (N1 adds `N1StabilityTests`, `N1RecorderResumeTests`, `N1BackupTests`, `N1ReminderTests`).
 - `scripts/check-haptics.ps1`: passes.
-- App code: reviewed (Claude Opus, high): no compile errors found; 5 logic bugs fixed (DECISIONS).
+- App code: independently reviewed: no compile errors found; 5 logic bugs fixed (DECISIONS).
 - CI on `a2e384b`: `kit` green (run 44365829049). Screenshots on the push ran only its free Linux gate (run 44365828976; the macOS job was skipped — it runs only when `.github/screenshots.trigger` changes). Unsigned IPA green (run 44373675385, artifact `Terpy-unsigned-ipa`, 3.7 MB). The IPA was not downloaded or inspected this session.
 - Not on hardware. The owner runs `docs/SMOKE_TEST.md`; the draw meter must move on the real Proxy before N1 is done.
 
@@ -648,7 +648,6 @@ v1.4.0 runs well on the owner's Proxy (owner, 2026-11-27). R1 sits on top of it;
 - Diagnostics export + Sensor check screenshots during a pull (smoke steps 6, 7, 15) → decide §2.1 candidate B, answer Q6, retune `DrawNormalizer.Config` if needed.
 - Anything else that misbehaved on the Proxy ("mostly works").
 - Tag `v1.0.1` (owner approves the push).
-- Vault: no Terpy note in the MASTER vault index; offer `/vault-update new Terpy`.
 
 ## Next: N2 — Themes (Sage, Grandaddy Purp) — after the owner's v1.0.1 smoke test.
 
@@ -760,9 +759,9 @@ Done criteria met: golden-vector, auth (fixture key), queue and state-machine te
   - `Heat/HeatStateMachine`: `OperatingState`, `HeatPhase`, events, `CycleSummary` (≥ 20 s and ≥ 450 °F to count), `Interlocks`, emergency stop.
   - `Util/`: `TerpyClock` (`SystemClock`, `ManualClock`), `SeededRNG`, `LogSink` (+ ring buffer), `Temperature`/`HeatLimits`.
   - `Mock/MockPuffco`: Lorax protocol incl. auth, path store, watches, first-order thermal model, draw dip, battery drain, device button, faults (dropped/corrupt/failed replies, silent temperature, runaway heater) + `MockTransport` (connect failures, link drop, no-response write rejection).
-- **M5 core** (`Profiles/`, `Heat/Ramp*`): profile model + validation/clamp report, 8 built-in presets, slot-sync planner/executor with diff, backup, read-back rules and rollback offer, slot sets, `RampCurve`, MinceWare parametric shapes, pacer, adaptive governor, `RampEngine` (`RampSink`/`SlotIO` adapters wired at M5 integration). Handoff: `docs/handoff/M5-core.md`.
-- **M6 core** (`Lighting/`): CBOR codec, legacy 8-byte encoder, Proxy color/gradient docs + 7 moods incl. lava/confetti particles, brightness/lantern/stealth planners, per-phase lighting, 10 looks, presets, sunset-fade planner. Handoff: `docs/handoff/M6-core.md`.
-- **M7 core** (`Faceoff/`): draw normalizer, puff counter, temp-dip detector, quality gate, Rip Score + `ScoringConfig`, round engine, bot engine + 13 personas (156 original lines), match modes, Daily Challenge, Elo/ranks/daily cap, ladder/unlocks. Handoff: `docs/handoff/M7-core.md`.
+- **M5 core** (`Profiles/`, `Heat/Ramp*`): profile model + validation/clamp report, 8 built-in presets, slot-sync planner/executor with diff, backup, read-back rules and rollback offer, slot sets, `RampCurve`, MinceWare parametric shapes, pacer, adaptive governor, `RampEngine` (`RampSink`/`SlotIO` adapters wired at M5 integration). Handoff: `docs/milestones/M5-core.md`.
+- **M6 core** (`Lighting/`): CBOR codec, legacy 8-byte encoder, Proxy color/gradient docs + 7 moods incl. lava/confetti particles, brightness/lantern/stealth planners, per-phase lighting, 10 looks, presets, sunset-fade planner. Handoff: `docs/milestones/M6-core.md`.
+- **M7 core** (`Faceoff/`): draw normalizer, puff counter, temp-dip detector, quality gate, Rip Score + `ScoringConfig`, round engine, bot engine + 13 personas (156 original lines), match modes, Daily Challenge, Elo/ranks/daily cap, ladder/unlocks. Handoff: `docs/milestones/M7-core.md`.
 - **Tests:** 241 total after the M5/M6/M7 merge (Windows, 0 failures). M1's set (67): `GoldenVectorTests` 18, `AuthTests` 9, `QueueTests` 11, `SafetyTests` 9, `StateMachineTests` 10, `HeatCycleTests` 6, `TerpyKitTests` 4.
 - **Scripts:** `scripts/extract-protocol-constants.ps1` (written, **not yet run**); `Config/Secrets.example.xcconfig` now uses `PUFFCO_ACCESS_KEY_HEX` / secret `PUFFCO_ACCESS_KEY`.
 
@@ -784,7 +783,7 @@ Done criteria met: golden-vector, auth (fixture key), queue and state-machine te
 - ~~Key setup~~ → `PUFFCO_ACCESS_KEY` secret set 2026-11-11 (fingerprint sha256:91242fa8).
 
 ### M2 — Theme system + component kit + app shell ✅ DONE (merged 2026-11-11)
-- Three themes (Glassware default w/ Liquid Glass + material fallback, Soft Clay, Tagged dark-only with bundled OFL fonts), 10 themed components, custom 5-tab shell, Home per §7.2, onboarding UI (no CoreBluetooth yet), Demo mode via app-side `DemoDeviceSource` (not yet `MockPuffco`), `UITests/TerpyScreenshots` + `screenshots.yml`, `docs/THEMES.md`. Full record: `docs/handoff/M2.md`.
+- Three themes (Glassware default w/ Liquid Glass + material fallback, Soft Clay, Tagged dark-only with bundled OFL fonts), 10 themed components, custom 5-tab shell, Home per §7.2, onboarding UI (no CoreBluetooth yet), Demo mode via app-side `DemoDeviceSource` (not yet `MockPuffco`), `UITests/TerpyScreenshots` + `screenshots.yml`, `docs/THEMES.md`. Full record: `docs/milestones/M2.md`.
 - Verified: screenshot run 2 (42922428757) — 49 shots inspected by the M2 session; CI app build green (42923745037). Open: Tagged at AX XXXL dial/tab fix was not re-shot; the app no longer imports TerpyKit (Demo → MockPuffco wiring is M3 work); iOS 18–25 fallback unshot (simulator is iOS 26).
 - Screenshot cost ≈ 11–12 macOS min/run (×10 billed). On `main`, App/Theme/Features changes run it automatically.
 
@@ -792,7 +791,7 @@ Done criteria met: golden-vector, auth (fixture key), queue and state-machine te
 - M5/M6/M7 cores merged to `main` (owner-approved). M2 merged 2026-11-11.
 - Next after M2: **M3** (BLE on the Proxy), **M4** (heat control), then M5/M6/M7 *integration* (adapters + UI) — sequential, each with an on-device round.
 
-- **M8 core merged 2026-11-11** (`Care/`, `Persistence/`, `Stats/`): reminders, parts/maintenance log, fault-code decoder, device-settings models, versioned backup + migrations + restore preview, repository protocols, stats aggregation, CSV/JSON export. 297 tests on Windows. Handoff: `docs/handoff/M8-core.md`. M8 *screens* still to build.
+- **M8 core merged 2026-11-11** (`Care/`, `Persistence/`, `Stats/`): reminders, parts/maintenance log, fault-code decoder, device-settings models, versioned backup + migrations + restore preview, repository protocols, stats aggregation, CSV/JSON export. 297 tests on Windows. Handoff: `docs/milestones/M8-core.md`. M8 *screens* still to build.
 - **M4 + M9 merged 2026-11-11.** M4: hold-to-start/stop/boost, `HeatStore` cycle events, `SessionStore` + SwiftData recording, reload/session timers, Ready/Done notifications. M9: `TerpyWidgets` extension (widgets, Heat/Session/Faceoff Live Activities, Stop/Boost intents, Control), App Group at runtime, signing-expiry countdown, ad-hoc signed extension in `ipa.yml`. 314 tests on Windows. Device steps now in `ON_DEVICE_TESTS.md`.
 - **Still to wire:** M9 ⇄ M4 heat events, M7 → M9 faceoff activity + Rip Score, M7 → M4 `CycleEntity.ripScore`, M8 sessions ↔ M4 `CycleEntity` (see handoffs).
 - **M6 + M7 merged 2026-11-11.** M6: Lighting Studio (color/gradient + live preview, 7 moods, brightness, lantern/stealth, looks, per-phase lighting, presets, sunset fade; large particle docs chunked by offset). M7: 1v1 lobby, roster/ladder, pre-round/countdown/live split screen/results, calibration, rating + unlocks, Ghost, Daily, own `Faceoff.store`. 332 tests on Windows; combined app compile on `main` green after renaming M9's app-side `CycleRecorder` → `BackgroundCycleLog`.

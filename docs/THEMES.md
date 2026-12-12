@@ -1,6 +1,6 @@
 # Terpy — Themes
 
-Written spec for the nine themes (TERPY_MASTER_PROMPT.md §8; Sage and Grandaddy Purp: TERPY_V1_1_PROMPT.md §3; Signal, Foundry and Vellum: R9). **Keep in sync with code:**
+Written spec for the nine themes (docs/spec/01-core.md §8; Sage and Grandaddy Purp: docs/spec/02-v1.1.md §3; Signal, Foundry and Vellum: R9). **Keep in sync with code:**
 tokens live in `App/Theme/Theme.swift` (types), `App/Theme/Themes.swift` (values),
 `App/Theme/Surfaces.swift` (surface drawing), `App/Theme/Backdrop.swift` (backdrops, Sage's leaf shadows, Tagged decoration) and `App/Theme/AlternateIcons.swift` (app icons).
 
@@ -192,7 +192,7 @@ Sage and Purp figures recomputed 2026-11-18 from the final values in `Themes.swi
 shadows only darken the mesh, so they cannot lower these ratios.
 
 Glass surfaces are translucent, so their real contrast depends on the backdrop; the screenshot run is
-the check (see `docs/handoff/M2.md`).
+the check (see `docs/milestones/M2.md`).
 
 ## Alchemy (v2 R4) · OPUS MAGNUM I.1 · 1.7.0
 

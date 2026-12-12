@@ -1,5 +1,5 @@
 # Extract the Lorax BLE access key from the official Puffco web client into Config\Secrets.xcconfig
-# (gitignored). TERPY_MASTER_PROMPT.md §12.3: the key never enters git, chat or docs. This script
+# (gitignored). docs/spec/01-core.md §12.3: the key never enters git, chat or docs. This script
 # prints only the key's byte length and a short SHA-256 fingerprint — never the value.
 #
 # It downloads the web client's JavaScript as TEXT and regex-matches one constant; nothing

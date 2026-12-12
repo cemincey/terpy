@@ -1,6 +1,6 @@
 # M8 core — Care, Persistence, Stats (pure logic) — handoff
 
-Branch `claude/m8-core-cfd1fa` · 2026-11-11 · Sources read: `TERPY_MASTER_PROMPT.md` §5.2, §6.7, §7.3, §7.9, §7.10, §11, §12; `docs/research/02-puffco-official-protocol.md` (§3–6 path table, device care); `docs/research/03-minceware-and-puffsn0w.md` §B (fault codes 0–17); `docs/handoff/M7-core.md`. Vault not read (self-contained package work).
+Branch `m8-core-cfd1fa` · 2026-11-11 · Sources read: `docs/spec/01-core.md` §5.2, §6.7, §7.3, §7.9, §7.10, §11, §12; `docs/research/02-puffco-official-protocol.md` (§3–6 path table, device care); `docs/research/03-minceware-and-puffsn0w.md` §B (fault codes 0–17); `docs/milestones/M7-core.md`. Vault not read (self-contained package work).
 
 ## Status
 

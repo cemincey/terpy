@@ -1,6 +1,6 @@
 # M5 core: profiles, presets, slot sync, ramps (handoff)
 
-Branch `claude/m5-core-78f222`, built 2026-11-10. This is pure logic in `Packages/TerpyKit`. No device I/O, no UI.
+Branch `m5-core-78f222`, built 2026-11-10. This is pure logic in `Packages/TerpyKit`. No device I/O, no UI.
 Verified with `swift test` on Windows (Swift 6.4.2): **82 tests, 0 failures** (59 new M5 tests plus the existing ones). No compiler warnings in M5 files.
 
 ## What exists

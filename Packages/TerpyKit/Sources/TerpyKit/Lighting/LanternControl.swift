@@ -1,5 +1,5 @@
 // LanternControl.swift — brightness array, lantern cmd/colr/time, stealth (pure planners).
-// Paths and rules: master prompt §6.7/§7.7, report 02 §4, report 03 §A.5.
+// Paths and rules: core spec §6.7/§7.7, report 02 §4, report 03 §A.5.
 // Nothing here touches heat: lighting writes never include /p/app/mc (§12.1).
 import Foundation
 

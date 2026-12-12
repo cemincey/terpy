@@ -1,6 +1,6 @@
 # M6 core — Lighting (handoff)
 
-Branch `claude/m6-core-e5d287` · 2026-11-10 · `swift test` on Windows (Swift 6.4.2): **37 tests, 0 failures** (33 new lighting tests + 4 existing).
+Branch `m6-core-e5d287` · 2026-11-10 · `swift test` on Windows (Swift 6.4.2): **37 tests, 0 failures** (33 new lighting tests + 4 existing).
 
 ## What was built
 All in `Packages/TerpyKit/Sources/TerpyKit/Lighting/`, Foundation only. No other folder or `Package.swift` was touched.

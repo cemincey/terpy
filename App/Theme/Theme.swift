@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import TerpyKit
 
-// Theme tokens (TERPY_MASTER_PROMPT.md §8.1). Feature views read colors, fonts, shapes and
+// Theme tokens (docs/spec/01-core.md §8.1). Feature views read colors, fonts, shapes and
 // motion only from `Theme` via `@Environment(\.theme)` — never hard-coded values.
 
 enum ThemeID: String, CaseIterable, Identifiable, Sendable {

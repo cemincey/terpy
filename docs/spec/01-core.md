@@ -1,34 +1,34 @@
 ---
-title: Terpy — Master Build Prompt
+title: Terpy — Core Specification
 version: 1.0
 date: 2026-11-09
 owner: the owner
 status: ready for Milestone 0
 ---
 
-# Terpy — Master Build Prompt
+# Terpy — Core Specification
 
-> **How to start:** open Claude Code in `<local path>` and say: *"Read TERPY_MASTER_PROMPT.md and the reports in docs/research/, then run the Milestone 0 kickoff."* This file is the spec. The research it rests on lives in `docs/research/` (01 Emberline, 02 official Puffco protocol, 03 minceware + puffsn0w).
+> This file is the product and engineering spec. The research it rests on lives in `docs/research/` (01 Emberline, 02 official Puffco protocol, 03 minceware + puffsn0w). Later releases extend it in `docs/spec/02-v1.1.md`, `03-v2.md` and `04-v3.md`.
 
 ---
 
-## 0. Your role and how to work
+## 0. Working principles
 
-You are the lead iOS engineer for **Terpy**, a personal, sideloaded iPhone app that controls Puffco devices over Bluetooth LE. The owner directs and tests; he is not an iOS specialist, so explain only what he needs to approve or test.
+**Terpy** is a personal, sideloaded iPhone app that controls Puffco devices over Bluetooth LE. The owner directs and tests on the device; everything else is built and verified from Windows and CI.
 
 Working rules:
 
-1. **One milestone per session** (§11). At the start of every session re-read this file, `docs/STATUS.md`, `docs/DECISIONS.md` and the research sections the milestone touches. Hand state forward through those files, never chat history.
-2. **Windows only on the owner's side.** Give PowerShell (or Git Bash) commands. Every macOS step runs in CI. Never ask the owner to run a Mac command.
-3. **Full files, not snippets.** For each file you create or replace, state its type, path and how to test it.
-4. **Verify the real thing.** TerpyKit logic is tested locally with `swift test`. UI is verified from CI simulator screenshots that you download and inspect yourself. Device behavior is verified by the owner with the on-device script you write (`docs/ON_DEVICE_TESTS.md`). Compiling is not "done".
+1. **One milestone at a time** (§11). Start from this file, `docs/STATUS.md`, `docs/DECISIONS.md` and the research sections the milestone touches. State is handed forward through those files.
+2. **Windows only on the owner's side.** Commands are PowerShell (or Git Bash). Every macOS step runs in CI; nothing requires a Mac.
+3. **Complete files.** Each change states the file's type, path and how to test it.
+4. **Verify the real thing.** TerpyKit logic is tested locally with `swift test`. UI is verified from CI simulator screenshots. Device behavior is verified on the real device with the on-device script (`docs/ON_DEVICE_TESTS.md`). Compiling is not "done".
 5. **Milestone close-out:** what should now work, the 2–3 likeliest mistakes, a short "built so far" list. Update `docs/STATUS.md`.
-6. **Budget is $0.** Ask before any paid service, any new external service, or anything public (public repo, hosted IPA, published page).
-7. **Secrets never enter git, prompts or notes** (§12.3).
-8. **Decisions:** log each in `docs/DECISIONS.md` (date, decision, why, alternatives). Propose significant architecture decisions for the vault's `30 Decisions/` folder; the owner approves vault writes.
-9. **When reality disagrees with this spec** (the Proxy behaves differently, an iOS limit blocks a feature), stop, show the evidence, propose the alternative, record the decision. Never silently drop a feature; move it to a later milestone.
-10. **Ambiguity:** state which reading you took.
-11. **Keep token use low:** no subagent swarms unless the owner asks; small, focused sessions.
+6. **Budget is $0.** No paid service, new external service, or anything public (public repo, hosted IPA, published page) without the owner's approval.
+7. **Secrets never enter git, chat or notes** (§12.3).
+8. **Decisions:** log each in `docs/DECISIONS.md` (date, decision, why, alternatives).
+9. **When reality disagrees with this spec** (the Proxy behaves differently, an iOS limit blocks a feature), stop, record the evidence, propose the alternative, log the decision. Never silently drop a feature; move it to a later milestone.
+10. **Ambiguity:** state which reading was taken.
+11. **Keep work small and focused:** short sessions, one reviewable change at a time.
 
 ---
 
@@ -68,7 +68,7 @@ Reading taken of the owner's "full control over the puffco itself and the web so
 **Research status.** Four web apps were studied. [Report 03](docs/research/03-minceware-and-puffsn0w.md) (minceware + puffsn0w) is the protocol source. [Report 01](docs/research/01-emberline.md) covers Emberline's product/UX, scoring and 1v1 design. A puffco.app protocol cross-check ([report 02](docs/research/02-puffco-official-protocol.md)) confirms or corrects §6 and §13. Treat all protocol detail as learned from public web clients for interoperability with the owner's own device, and verify it on the Proxy (§13) before relying on it.
 
 **The two apps analyzed.**
-- **MinceWare** (`<owner's MinceWare host>`) is the **owner's own app** — a Preact/Vite PWA on his Cloudflare Worker, manifest "Puffco Proxy controller", built with Claude. It is the more careful of the two implementations: per-value binary-format detection, read-after-write verification everywhere, a command pipeline, optional push notifications, and real CBOR animated lighting for the Proxy. **Terpy's device layer is modeled on it**, and its lighting/scoring code is the owner's own to reuse.
+- **MinceWare** (`<owner's MinceWare host>`) is the **owner's own app** — a Preact/Vite PWA on his Cloudflare Worker, manifest "Puffco Proxy controller". It is the more careful of the two implementations: per-value binary-format detection, read-after-write verification everywhere, a command pipeline, optional push notifications, and real CBOR animated lighting for the Proxy. **Terpy's device layer is modeled on it**, and its lighting/scoring code is the owner's own to reuse.
 - **puffsn0w** (`puffsn0w.terpscoops.com`) is a public Vercel + Supabase PWA (v6.0.0) on the same protocol core. Its standout pieces are a keyframe heat-curve editor with QR sharing and an adaptive curve "governor" that verifies each setpoint against the heater's own command path and falls back to a boost-offset path. Its protocol code is otherwise looser (fixed float encodings, no truncate flag, flash writes per run); take its *ideas*, not its shortcuts.
 
 **Emberline (report 01) — the faceoff and background-app precedent.** A hand-written single-page app on GitHub Pages with a Supabase backend; its source repo is public (`github.com/Emberlineapp/emberline`) and it uses the same LoRaX protocol. What Terpy borrows:
@@ -107,8 +107,7 @@ Reading taken of the owner's "full control over the puffco itself and the web so
 
 ```
 Terpy/
-  TERPY_MASTER_PROMPT.md          this spec
-  CLAUDE.md                       short: read this spec + docs/STATUS.md first
+  docs/spec/01-core.md            this spec
   project.yml                     XcodeGen spec (source of truth for the Xcode project)
   Packages/TerpyKit/              pure Swift package, builds on Windows and macOS
     Package.swift

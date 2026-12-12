@@ -1,6 +1,6 @@
 # 04b - What Terpy actually has (code audit)
 
-Scope: `App/`, `Extensions/`, `Packages/TerpyKit/Sources`. `.claude/worktrees` ignored.
+Scope: `App/`, `Extensions/`, `Packages/TerpyKit/Sources`. Local worktree copies ignored.
 Rule: **HAS** = wired and reachable in UI (View -> store -> TerpyKit). **PARTIAL** = core or a fragment exists but the user-facing path is incomplete. **MISSING** = nothing found (grep for the obvious terms returned no hits).
 Read-only audit. Nothing was built or run, so every verdict comes from reading code. Line numbers are from this checkout.
 

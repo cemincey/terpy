@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The five themes (§8.2–8.4; Sage and Grandaddy Purp: TERPY_V1_1_PROMPT.md §3.2–3.3). Values mirror docs/THEMES.md — change both together.
+// The five themes (§8.2–8.4; Sage and Grandaddy Purp: docs/spec/02-v1.1.md §3.2–3.3). Values mirror docs/THEMES.md — change both together.
 // Every text/background pair below was checked at ≥ 4.5:1 (see docs/THEMES.md).
 
 extension Theme {

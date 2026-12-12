@@ -1,9 +1,9 @@
 # Terpy 3.0 — the instrument, the studio, the floor, the vault
 
-Status: **planning settled; build prompt written** (`TERPY_V3_PROMPT.md`). The owner settled the open
+Status: **planning settled; build spec written** (`docs/spec/04-v3.md`). The owner settled the open
 questions in §9 on 2026-12-05. This note records what is actually cramped and boring in the current
 app, the proposed structure, the visual contract, the new systems, and the sequence. The build
-prompt turns this into seven slices with acceptance criteria.
+spec turns this into seven slices with acceptance criteria.
 
 Owner brief (2026-12-05): massive visual overhaul, new systems, new reasons to use the app. The UI
 is cramped and clustered; small cards lead to big features; Tune is three dead rows; many lighting
@@ -432,4 +432,4 @@ Order notes:
 6. **New theme:** additive only. A dithercore flagship ("Relic") may be built if the nine existing
    themes are not regressed; no theme is removed.
 
-The build sequence is in `TERPY_V3_PROMPT.md`.
+The build sequence is in `docs/spec/04-v3.md`.

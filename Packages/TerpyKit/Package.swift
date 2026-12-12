@@ -2,7 +2,7 @@
 // TerpyKit — the pure-Swift core of Terpy. Foundation only, so it builds and tests on
 // Windows and Linux (no UIKit/SwiftUI/CoreBluetooth/SwiftData). Keep it that way: hardware
 // is reached only through a PuffcoTransport protocol, implemented by the app (CoreBluetooth)
-// and by tests (a mock). See TERPY_MASTER_PROMPT.md §5.2.
+// and by tests (a mock). See docs/spec/01-core.md §5.2.
 import PackageDescription
 
 let package = Package(

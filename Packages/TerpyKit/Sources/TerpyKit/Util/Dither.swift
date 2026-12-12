@@ -1,6 +1,6 @@
 import Foundation
 
-// Pure logic behind the Alchemy theme engine (v2 R3, TERPY_V2_PROMPT.md §4.1; DESIGN.md §5, §9).
+// Pure logic behind the Alchemy theme engine (v2 R3, docs/spec/03-v2.md §4.1; DESIGN.md §5, §9).
 // No drawing here: the app's SwiftUI layer asks these types "is this cell ink?", "which frame is
 // this?" and "how many cells are filled?", so the rules are testable on Windows.
 

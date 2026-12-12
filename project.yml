@@ -1,5 +1,5 @@
-# XcodeGen spec â€” the source of truth for the Xcode project. Never hand-edit Terpy.xcodeproj
-# (it is gitignored and regenerated with `xcodegen generate`). See TERPY_MASTER_PROMPT.md Â§5.1, Â§8/Â§9.
+# XcodeGen spec — the source of truth for the Xcode project. Never hand-edit Terpy.xcodeproj
+# (it is gitignored and regenerated with `xcodegen generate`). See docs/spec/01-core.md §5.1, §8/§9.
 name: Terpy
 options:
   bundleIdPrefix: com.terpy

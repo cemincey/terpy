@@ -1,6 +1,6 @@
 # R9 — Aesthetic rehaul: audit, contract, slices
 
-Release v2.3.0 (build 11). The brief is `docs/R9_AESTHETIC_PROMPT.md`; this file records what the
+Release v2.3.0 (build 11). The brief was a private working note; this file records what the
 audit found, the contract the code now follows, and exactly what shipped, what did not, and what
 has not been seen on a phone.
 

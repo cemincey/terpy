@@ -6,7 +6,7 @@ import Foundation
 /// Rules:
 /// - **Heat Cycle**: requested when a cycle begins while Terpy is in the foreground (iOS only lets
 ///   apps *start* activities from the foreground). Until M4's cycle-event API is merged, "app-started"
-///   means "began while Terpy was foreground" — see docs/handoff/M9.md, Hook points.
+///   means "began while Terpy was foreground" — see docs/DECISIONS.md.
 /// - **Session** ("Proxy connected"): opt-in from Settings, started in the foreground while
 ///   connected; then mirrors every cycle, including device-button cycles while Terpy is backgrounded.
 ///   While a Session activity runs, cycles show in it instead of a second Heat Cycle activity.

@@ -1,6 +1,6 @@
 # Terpy — Protocol notes (device-verified)
 
-Record here what the Proxy actually does, with captured BLE frames, as features land. This is where the research's open questions (TERPY_MASTER_PROMPT.md §13) get resolved against real hardware. The research baseline is in `docs/research/` (03 = protocol source; 02 = official-app confirmation).
+Record here what the Proxy actually does, with captured BLE frames, as features land. This is where the research's open questions (docs/spec/01-core.md §13) get resolved against real hardware. The research baseline is in `docs/research/` (03 = protocol source; 02 = official-app confirmation).
 
 ## Open questions to answer on the Proxy (§13)
 - [ ] 1. Does the Proxy advertise the Lorax service UUID or manufacturer ID `0x0C03` (so CoreBluetooth can filter the scan)?

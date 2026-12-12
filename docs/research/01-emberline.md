@@ -11,7 +11,7 @@ Source: https://github.com/Emberlineapp/emberline (public, cloned shallow for an
 
 Emberline is a single-file web app that controls Puffco vaporizers (Peak Pro, original Peak / OG, Opal, Indiglow, Guardian, and Proxy) over Web Bluetooth, wrapped in a gamification layer (ranked points, 1v1, badges, leaderboards, cosmetics). It is pitched for use in Puffco's "Path" browser on iPhone, and there is a companion native iOS app that the same web bundle detects and drives.
 
-- **Author / owner:** GitHub org `Emberlineapp`, created 2026-10-02. One public repo (`emberline`). A linked test org is named in the repo's own `CLAUDE.md` (`taupespy-debug/test`) holding test builds and side tools (`oldpeak.html`, `proxylab.html`, `ember-flap.html`). Community hub is a Discord (`discord.gg/JSHyWbxrUV`). CONFIRMED (GitHub API; `repo/CLAUDE.md`).
+- **Author / owner:** GitHub org `Emberlineapp`, created 2026-10-02. One public repo (`emberline`). A linked test org is named in the repo's own agent-notes file (`taupespy-debug/test`) holding test builds and side tools (`oldpeak.html`, `proxylab.html`, `ember-flap.html`). Community hub is a Discord (`discord.gg/JSHyWbxrUV`). CONFIRMED (GitHub API; the repo's agent-notes file).
 - **Stack:** Front end is one hand-written ~961 KB `index.html` (inline CSS + vanilla JS, no framework/build step; a content-hash `VERSION='05434bca…'`). Back end is **Supabase**: one Edge Function `player` (leaderboard/profiles/social/notifications), one `stripe` Edge Function (Premium billing), and SQL table definitions. Realtime 1v1/sesh uses **Supabase Realtime** WebSocket broadcast channels. Auth/identity piggybacks on the user's **Puffco account** (ranked requires a Puffco login, verified server-side against `api.puffco.app`). CONFIRMED (`repo/supabase/functions/player/index.ts`; `index.html` `class Relay`).
 - **Hosting:** GitHub Pages (static); no PWA manifest or service worker present (both 404). CONFIRMED (curl 404 on `manifest.webmanifest`/`sw.js`).
 - **Version / recency:** No semver shown to users. Repo last pushed 2026-11-05; most recent commit "Blinkers are 8 seconds for everyone again (Champion and Legend no longer need 11s)". The app is under active, rapid iteration. CONFIRMED (git log).
@@ -167,7 +167,7 @@ Dark-first, neon/ember aesthetic over a near-black purple background (`#0b0a10`)
 
 Downloaded to: `…\scratchpad\dl\emberline\` (live `index.html`; repo clone under `repo\`). All line numbers are in `repo/index.html` unless noted.
 
-1. Stack/author/hosting — GitHub API (`users/Emberlineapp`, repo tree); `repo/CLAUDE.md` L3–L8; curl 404 on manifest/sw.
+1. Stack/author/hosting — GitHub API (`users/Emberlineapp`, repo tree); the repo's agent-notes file L3–L8; curl 404 on manifest/sw.
 2. Build/version — `VERSION='05434bca…'` L2483; git log head 2026-11-05.
 3. RP model — `/* Rank points (RP): monthly … */` L5246; `RANK_TIERS` L5249; `RANK_TAX`/`RANK_TAX_SECS` L5251; `rankFor` L5264–5294; `notCounted` L5257; `RANK_DAY_MAX` L5259; "How points work" L5355–5365.
 4. Server RP validation/tiers/bans/seasons — `player/index.ts`: `tierFor` L292, daily lock L296–333, drop guard L325–333, bans L147–160, month rollover + podium L302–324.
