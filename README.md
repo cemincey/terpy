@@ -89,4 +89,4 @@ Terpy is an independent personal project. It is **not affiliated with, endorsed 
 
 ## License
 
-[MIT](LICENSE). The bundled bot photos are credited in `App/Resources/Faceoff/Photos/BotPhotoCredits.json` and keep their own licenses.
+[MIT](LICENSE).

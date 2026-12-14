@@ -3,8 +3,8 @@ import TerpyKit
 import UIKit
 
 // Shared pieces for the 1v1 screens. Colors come from the theme, except persona emblems, whose
-// two palette colors are persona data (`Personas.json`). Emblems show the bot's bundled,
-// credited Commons photo when "Bot photos" is on (owner decision 2026-11-12; see BotPhotos).
+// two palette colors are persona data (`Personas.json`). Emblems are original vector
+// monograms; the app bundles no photos of real people.
 
 extension Color {
     /// "#RRGGBB" from persona JSON; falls back to grey.
@@ -14,11 +14,9 @@ extension Color {
     }
 }
 
-/// Bot avatar: the bot's credited photo (when "Bot photos" is on and one ships), otherwise the
-/// original vector emblem — a monogram on a two-tone disc in the persona's palette.
+/// Bot avatar: an original vector emblem, a monogram on a two-tone disc in the persona's palette.
 struct PersonaEmblem: View {
     @Environment(\.theme) private var theme
-    @AppStorage(BotPhotos.enabledKey) private var photosOn = true
     var persona: BotPersona
     var size: CGFloat = 52
     var locked = false
@@ -26,7 +24,6 @@ struct PersonaEmblem: View {
     var body: some View {
         let a = Color(personaHex: persona.palette.first ?? "#888888")
         let b = Color(personaHex: persona.palette.dropFirst().first ?? "#333333")
-        let photos = photosOn ? BotPhotos.portraits(for: persona.id) : []
         Group {
             if theme.surface == .plate {
                 VStack(spacing: Space.xs) {
@@ -41,26 +38,21 @@ struct PersonaEmblem: View {
                 .background(theme.palette.background)
                 .overlay(Rectangle().stroke(theme.palette.textSecondary, lineWidth: theme.shape.hairline))
             } else {
-                legacyEmblem(a: a, b: b, photos: photos)
+                legacyEmblem(a: a, b: b)
             }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
-    private func legacyEmblem(a: Color, b: Color, photos: [UIImage]) -> some View {
+    private func legacyEmblem(a: Color, b: Color) -> some View {
         ZStack {
             Circle().fill(LinearGradient(colors: [a, b], startPoint: .topLeading, endPoint: .bottomTrailing))
-            if photos.isEmpty {
-                Text(persona.monogram)
-                    .font(.system(size: size * 0.36, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.45), radius: 1, y: 1)
-                    .minimumScaleFactor(0.5)
-            } else {
-                // Persona palette ring around the photo keeps each bot's colors.
-                BotPortrait(images: photos, size: size * 0.88)
-            }
+            Text(persona.monogram)
+                .font(.system(size: size * 0.36, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.45), radius: 1, y: 1)
+                .minimumScaleFactor(0.5)
             Circle().strokeBorder(theme.palette.stroke, lineWidth: max(theme.shape.hairline, 1))
             if persona.isFinalBoss {
                 Circle().inset(by: size * 0.03)
