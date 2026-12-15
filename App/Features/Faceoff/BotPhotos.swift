@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Bundled, freely licensed portraits of the faceoff bots (owner decision 2026-11-12, amending
-/// §7.8.6): one Wikimedia Commons photo per person, cropped to 256×256, credited in
+/// §7.8.6): one Wikimedia Commons photo per person, cropped to a square around the face (up to 512×512), credited in
 /// Settings → About → Bot photo credits. Files live in `App/Resources/Faceoff/Photos/`
 /// (`bot-<id>.jpg` + `BotPhotoCredits.json`). Turned off in Settings → 1v1 → Roster, and
 /// automatically when "parody aliases" is switched on (for sharing the app).
@@ -79,7 +79,7 @@ struct BotPhotoCreditsView: View {
         let p = theme.palette
         TScreen(id: "about.botPhotos", title: "Bot photo credits",
                 subtitle: "Wikimedia Commons, Creative Commons licenses", showsNavBar: true, mode: .ritual) {
-            Text("Each faceoff bot photo is a freely licensed image from Wikimedia Commons, cropped and resized to 256×256 by Terpy. The people pictured are not affiliated with and do not endorse Terpy; the bots are parody.")
+            Text("Each faceoff bot photo is a freely licensed image from Wikimedia Commons, cropped around the face and resized by Terpy. The people pictured are not affiliated with and do not endorse Terpy; the bots are parody.")
                 .font(theme.type.caption)
                 .foregroundStyle(p.textSecondary)
             ForEach(BotPhotos.credits, id: \.id) { entry in
